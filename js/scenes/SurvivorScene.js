@@ -1,30 +1,30 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=10';
-import { SHOP_UPGRADES } from '../data/shop.js?v=10';
-import { loadMeta } from '../meta.js?v=10';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=10';
-import { buildAllTextures } from '../textures.js?v=10';
-import { installFrameLimiter } from '../frameLimiter.js?v=10';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=10';
-import { RunMethods } from './systems/run.js?v=10';
-import { UiMethods } from './systems/ui.js?v=10';
-import { HudMethods } from './systems/hud.js?v=10';
-import { InputMethods } from './systems/input.js?v=10';
-import { LevelUpMethods } from './systems/levelup.js?v=10';
-import { WeaponMethods } from './systems/weapons.js?v=10';
-import { CombatMethods } from './systems/combat.js?v=10';
-import { EnemyMethods } from './systems/enemies.js?v=10';
-import { BossMethods } from './systems/bosses.js?v=10';
-import { DimensionMethods } from './systems/dimension.js?v=10';
-import { CrowdMethods } from './systems/crowd.js?v=10';
-import { DebugMethods } from './systems/debug.js?v=10';
+import Phaser from '../phaser.js?v=21';
+import { SHOP_UPGRADES } from '../data/shop.js?v=21';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=21';
+import { loadMeta } from '../meta.js?v=21';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=21';
+import { buildAllTextures } from '../textures.js?v=21';
+import { installFrameLimiter } from '../frameLimiter.js?v=21';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=21';
+import { RunMethods } from './systems/run.js?v=21';
+import { UiMethods } from './systems/ui.js?v=21';
+import { HudMethods } from './systems/hud.js?v=21';
+import { InputMethods } from './systems/input.js?v=21';
+import { LevelUpMethods } from './systems/levelup.js?v=21';
+import { WeaponMethods } from './systems/weapons.js?v=21';
+import { CombatMethods } from './systems/combat.js?v=21';
+import { EnemyMethods } from './systems/enemies.js?v=21';
+import { BossMethods } from './systems/bosses.js?v=21';
+import { DimensionMethods } from './systems/dimension.js?v=21';
+import { CrowdMethods } from './systems/crowd.js?v=21';
+import { DebugMethods } from './systems/debug.js?v=21';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
     super({ key: 'SurvivorScene' });
     this._uiBound = false;
-    this._lastThermalDims = null;
     this._pausedByPortrait = false;
     this._toastTimeout = null;
   }
@@ -64,8 +64,16 @@ export class SurvivorScene extends Phaser.Scene {
     this.load.spritesheet('gsosito_walk_side', 'img/gsosito/walk_side_sheet.png', {
       frameWidth: 31, frameHeight: 48
     });
-    this.load.image('ticket_img', 'img/ticket.png');
     this.load.image('end_bg', 'img/end.jpg');
+
+    // Hojas de sprites de enemigos con imagen propia (ver data/enemies.js).
+    Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
+      if (img.frameRects) {
+        this.load.image(img.sheetKey, img.path); // los frames se recortan en registerEnemyImageFrames()
+      } else {
+        this.load.spritesheet(img.sheetKey, img.path, { frameWidth: img.frameWidth, frameHeight: img.frameHeight });
+      }
+    });
   }
 
   hasValidTexture(key) {
@@ -162,13 +170,7 @@ export class SurvivorScene extends Phaser.Scene {
     this.updatePauseButtonVisibility();
     checkOrientation();
 
-    this.scale.on('resize', () => {
-      if (this.gameState === 'LEVELUP' && this._lastThermalDims) {
-        const { finalW, finalH, finalY } = this._lastThermalDims;
-        this.syncThermalBoxToTicketGraphic(finalW, finalH, finalY);
-      }
-      this.updateHUD();
-    });
+    this.scale.on('resize', () => this.updateHUD());
   }
 
   isInActiveRun() {
@@ -182,6 +184,9 @@ export class SurvivorScene extends Phaser.Scene {
     const dmgMult = 1 + (meta.levels.perm_dmg || 0) * 0.15;
     const baseDmgReduction = Math.min(0.5, (meta.levels.perm_dmg_red || 0) * 0.05);
     const xpValueMult = 1 + (meta.levels.perm_xp || 0) * 0.15;
+    const revives = meta.levels.perm_revive || 0;
+    const rerolls = meta.levels.perm_reroll || 0;
+    const hpRegen = (meta.levels.perm_regen || 0) * 0.3;
 
     return {
       hp: 100 + hpBonus,
@@ -194,6 +199,9 @@ export class SurvivorScene extends Phaser.Scene {
       invulnTimer: 0,
       damageReduction: baseDmgReduction,
       xpValueMult: xpValueMult,
+      revives,      // resurrecciones restantes (Protocolo Lázaro)
+      rerolls,      // re-tiradas de ticket restantes (Reimpresora)
+      hpRegen,      // PS por segundo (Nanobots Médicos)
       veterancyLevel: 0,
       upgradeCounts: {},
       dronesEnabled: false,
@@ -232,13 +240,13 @@ export class SurvivorScene extends Phaser.Scene {
         level: 0,
         cooldown: 3.0,
         targets: 1,
-        damage: 26,
+        damage: 32,
         timer: 0
       },
       commLoss: {
         enabled: false,
         level: 0,
-        cooldown: 11.5,
+        cooldown: 8,
         minTargets: 1,
         maxTargets: 2,
         stunDuration: 2.4,
@@ -247,7 +255,19 @@ export class SurvivorScene extends Phaser.Scene {
     };
   }
 
+  // Recorta los frames 0, 1… de las hojas de enemigos definidas con frameRects.
+  registerEnemyImageFrames() {
+    Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
+      if (!img.frameRects || !this.hasValidTexture(img.sheetKey)) return;
+      const tex = this.textures.get(img.sheetKey);
+      img.frameRects.forEach(([x, y, w, h], i) => {
+        if (!tex.has(i)) tex.add(i, 0, x, y, w, h);
+      });
+    });
+  }
+
   createAnimations() {
+    this.registerEnemyImageFrames();
     this.anims.create({
       key: 'gsosito_down',
       frames: this.anims.generateFrameNumbers('gsosito_walk_down', { start: 0, end: 1 }),
@@ -282,6 +302,17 @@ export class SurvivorScene extends Phaser.Scene {
     ];
 
     animsList.forEach(a => {
+      // Enemigo con imagen propia cargada: la animación usa los frames de su hoja de sprites.
+      const img = ENEMY_IMAGE_SPRITES[a.prefix];
+      if (img && this.hasValidTexture(img.sheetKey) && !this.anims.exists(a.key)) {
+        this.anims.create({
+          key: a.key,
+          frames: Array.from({ length: img.frames }, (_, i) => ({ key: img.sheetKey, frame: i })),
+          frameRate: img.frameRate || a.rate,
+          repeat: -1
+        });
+        return;
+      }
       if (!this.anims.exists(a.key)) {
         this.anims.create({
           key: a.key,
@@ -407,6 +438,11 @@ export class SurvivorScene extends Phaser.Scene {
   // Invulnerabilidad, movimiento, límites de la sala CRA, portal, puerta de salida y animación.
   // Devuelve false si el jugador ha entrado en el portal o cruzado la puerta.
   updatePlayer(st, dt) {
+    // Regeneración pasiva (solo corre en PLAYING: update() sale antes en pausa y tickets).
+    if (st.hpRegen > 0 && st.hp > 0 && st.hp < st.maxHp) {
+      st.hp = Math.min(st.maxHp, st.hp + st.hpRegen * dt);
+    }
+
     if (st.invulnTimer > 0) {
       st.invulnTimer -= dt;
       this.player.setAlpha(Math.floor(st.invulnTimer * 18) % 2 === 0 ? 1 : 0.4);

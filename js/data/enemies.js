@@ -54,6 +54,79 @@ export const ENEMY_SPAWN_TABLE = [
   }
 ];
 
+// Enemigos que usan una imagen (hoja de sprites) en lugar del gráfico generado por código.
+// Si la imagen no carga, se sigue usando el gráfico de textures.js con los valores de la tabla.
+//   frameWidth/frameHeight: tamaño de cada frame en la hoja · frames: nº de frames de la animación
+//   scale: escala del sprite · facingLeftByDefault: hacia dónde mira el dibujo original
+//   radius / bodyOffset: círculo de colisión (en píxeles del frame, sin escalar)
+//   frameRects: opcional, para hojas cuyos frames no están a distancias iguales: [x, y, ancho, alto]
+//               de cada frame dentro de la imagen (sustituye a frameWidth/frameHeight).
+export const ENEMY_IMAGE_SPRITES = {
+  // img/carretilla.png mide 221x80: dibujos en x 0-107 y x 112-219.
+  forklift: {
+    sheetKey: 'forklift_sheet',
+    path: 'img/carretilla.png',
+    frameRects: [[0, 0, 109, 80], [112, 0, 109, 80]],
+    frames: 2,
+    frameRate: 8,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 29,
+    bodyOffset: [25, 19]
+  },
+  // img/ladron.png mide 95x50 y sus dos dibujos no están a la misma distancia (x 1-37 y x 57-94),
+  // así que se recortan a mano para que el personaje no "salte" al cambiar de frame.
+  thief: {
+    sheetKey: 'thief_sheet',
+    path: 'img/ladron.png',
+    frameRects: [[0, 0, 39, 50], [56, 0, 39, 50]],
+    frames: 2,
+    frameRate: 7,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 12,
+    bodyOffset: [8, 22]
+  },
+  // img/logistica_1.png mide 76x50: dibujos en x 1-33 y x 41-74.
+  logistics: {
+    sheetKey: 'logistics_sheet',
+    path: 'img/logistica_1.png',
+    frameRects: [[0, 0, 36, 50], [40, 0, 36, 50]],
+    frames: 2,
+    frameRate: 6,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 12,
+    bodyOffset: [6, 22]
+  },
+  // Capataz (la versión fuerte de logística). img/logistica_2.png mide 98x54: dibujos en x 0-45 y
+  // x 55-96 (más un píxel suelto en x 48). Los frames se alinean por el borde derecho (la caja),
+  // que es la parte que no se mueve al andar.
+  foreman: {
+    sheetKey: 'foreman_sheet',
+    path: 'img/logistica_2.png',
+    frameRects: [[0, 0, 47, 54], [51, 0, 47, 54]],
+    frames: 2,
+    frameRate: 5,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 15,
+    bodyOffset: [7, 21]
+  },
+  // img/cuervo.png mide 60x30: dibujos en x 0-25 y x 32-59.
+  crow: {
+    sheetKey: 'crow_sheet',
+    path: 'img/cuervo.png',
+    frameRects: [[0, 0, 28, 30], [32, 0, 28, 30]],
+    frames: 2,
+    frameRate: 10,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 10,
+    bodyOffset: [4, 5]
+  }
+};
+
 export function pickEnemySpawnConfig(elapsedTime, roll) {
   const bracket = ENEMY_SPAWN_TABLE.find(b => elapsedTime < b.until) || ENEMY_SPAWN_TABLE[ENEMY_SPAWN_TABLE.length - 1];
   const entry = bracket.entries.find(e => roll < e.upTo) || bracket.entries[bracket.entries.length - 1];

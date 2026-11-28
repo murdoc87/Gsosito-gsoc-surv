@@ -1,10 +1,16 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=10';
-import { AudioSys } from '../../audio.js?v=10';
-import { getXpValueByTier } from '../../data/enemies.js?v=10';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=10';
+import Phaser from '../../phaser.js?v=21';
+import { AudioSys } from '../../audio.js?v=21';
+import { getXpValueByTier } from '../../data/enemies.js?v=21';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=21';
+
+// Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
+// de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
+const GEM_MERGE_INTERVAL = 1;
+const GEM_MERGE_MIN = 30;
+const GEM_MERGE_VIEW_PAD = 80;
 
 export const CombatMethods = {
   damageEnemy(enemy, dmg) {
@@ -100,7 +106,7 @@ export const CombatMethods = {
             .setDisplaySize(16, 16);
           scrap.setData('gem', {
             type: 'scrap_chapa',
-            value: 1
+            value: 2
           });
         }
       }
@@ -134,12 +140,72 @@ export const CombatMethods = {
     if (st.hp <= 0) {
       if (this.inCraDimension) {
         this.exitCraDimension(false);
+      } else if ((st.revives || 0) > 0) {
+        this.revivePlayer(st);
       } else {
         st.hp = 0;
         this.endGame();
       }
     }
     return true;
+  },
+
+  // Protocolo Lázaro: vuelve con el 50 % de la vida, 2 s de invulnerabilidad y una onda expansiva
+  // que daña y aparta a los enemigos cercanos y destruye los proyectiles enemigos de la zona.
+  revivePlayer(st) {
+    st.revives = Math.max(0, (st.revives || 0) - 1);
+    st.hp = Math.max(1, Math.round(st.maxHp * 0.5));
+    st.invulnTimer = 2;
+
+    const px = this.player.x;
+    const py = this.player.y;
+    const radius = 150;
+    const radiusSq = radius * radius;
+    const push = 70;
+    const waveDamage = Math.round(120 * (1 + this.elapsedTime / 240));
+
+    [...this.enemies.getChildren()].forEach(enemy => {
+      if (!enemy || !enemy.active) return;
+      const eData = enemy.getData('enemy');
+      if (!eData) return;
+      const dx = enemy.x - px;
+      const dy = enemy.y - py;
+      const dsq = dx * dx + dy * dy;
+      if (dsq > radiusSq) return;
+      const dist = Math.sqrt(dsq) || 1;
+      enemy.x += (dx / dist) * push;
+      enemy.y += (dy / dist) * push;
+      this.damageEnemy(enemy, eData.isBoss ? Math.round(waveDamage * 0.55) : waveDamage);
+    });
+    // damageEnemy puede haber terminado el nivel (Coloso) y vaciado los grupos: se recorre una copia.
+    [...this.enemyProjectiles.getChildren()].forEach(p => {
+      if (p && p.active && (p.x - px) ** 2 + (p.y - py) ** 2 <= radiusSq) p.destroy();
+    });
+
+    // Efectos: destello, temblor, anillo que se expande y texto.
+    this.cameras.main.flash(320, 244, 114, 182, false);
+    this.cameras.main.shake(220, 0.014);
+    AudioSys.fusionUnlock();
+    const ring = this.add.graphics().setDepth(getWorldEntityDepth(py, 11500));
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 480,
+      ease: 'Cubic.easeOut',
+      onUpdate: (tw) => {
+        if (!ring || !ring.scene) return;
+        const t = tw.getValue();
+        ring.clear();
+        ring.fillStyle(0xf472b6, 0.18 * (1 - t));
+        ring.fillCircle(px, py, radius * t);
+        ring.lineStyle(4 * (1 - t * 0.6), 0xf472b6, 1 - t);
+        ring.strokeCircle(px, py, radius * t);
+        ring.lineStyle(2, 0xfce7f3, (1 - t) * 0.85);
+        ring.strokeCircle(px, py, radius * t * 0.65);
+      },
+      onComplete: () => { if (ring) ring.destroy(); }
+    });
+    this.addFloatingText(px, py - 30, `💖 ¡REVIVIDO! (quedan ${st.revives})`, '#f472b6');
   },
 
   onPlayerHit(player, enemy) {
@@ -229,6 +295,13 @@ export const CombatMethods = {
       });
       AudioSys.magnetPickup();
       this.addFloatingText(player.x, player.y - 20, '¡IMÁN ACTIVADO!', '#38bdf8');
+    } else if (gData.type === 'xp_pile') {
+      // La XP de la pila ya lleva aplicado el multiplicador de XP (se calculó al juntarla).
+      AudioSys.pickup();
+      const gainedXp = Math.max(1, Math.round(gData.value || 0));
+      this.score += gainedXp * 10;
+      this.addFloatingText(player.x, player.y - 20, `+${gainedXp} XP (PILA x${gData.count || 0})`, '#facc15');
+      this.addXp(gainedXp);
     } else if (gData.type === 'medkit') {
       AudioSys.pickup();
       st.hp = Math.min(st.maxHp, st.hp + 25);
@@ -397,6 +470,12 @@ export const CombatMethods = {
   //  · Se recogen cuando el círculo de colisión del jugador (radio 12) toca la caja de la gema,
   //    la misma prueba que hacía Arcade (punto más cercano de la caja dentro del círculo).
   updateGems(st, dt) {
+    this._gemMergeTimer = (this._gemMergeTimer ?? GEM_MERGE_INTERVAL) - dt;
+    if (this._gemMergeTimer <= 0) {
+      this._gemMergeTimer = GEM_MERGE_INTERVAL;
+      this.mergeOffscreenGems(st);
+    }
+
     const player = this.player;
     const pb = player.body;
     // Centro y radio del círculo de colisión del jugador, calculados desde el sprite.
@@ -448,5 +527,61 @@ export const CombatMethods = {
       if (touched[i].active) this.onCollectGem(player, touched[i]);
     }
     touched.length = 0;
+  },
+
+  // Junta las gemas de XP que hay fuera de la pantalla en una única pila (menos objetos que mover,
+  // comprobar y dibujar). Si ya existe una pila, se suman a ella; si no, se crea en la posición de
+  // la gema más cercana al jugador. No se tocan las gemas atraídas por el imán.
+  mergeOffscreenGems(st) {
+    const view = this.cameras.main.worldView;
+    const minX = view.x - GEM_MERGE_VIEW_PAD, maxX = view.right + GEM_MERGE_VIEW_PAD;
+    const minY = view.y - GEM_MERGE_VIEW_PAD, maxY = view.bottom + GEM_MERGE_VIEW_PAD;
+    const gems = this.gems.getChildren();
+    const offscreen = this._offscreenGems || (this._offscreenGems = []);
+    offscreen.length = 0;
+    let pile = null;
+
+    for (let i = 0; i < gems.length; i++) {
+      const gem = gems[i];
+      if (!gem.active) continue;
+      const gd = gem.getData('gem');
+      if (!gd) continue;
+      if (gd.type === 'xp_pile') {
+        if (!pile) pile = gem;
+        continue;
+      }
+      if (gd.type !== 'xp_tier' || gd.magnetPulled) continue;
+      if (gem.x >= minX && gem.x <= maxX && gem.y >= minY && gem.y <= maxY) continue;
+      offscreen.push(gem);
+    }
+    if (offscreen.length < GEM_MERGE_MIN) {
+      offscreen.length = 0;
+      return;
+    }
+
+    const mult = st?.xpValueMult || 1;
+    let total = 0;
+    let nearest = null;
+    let nearestSq = Infinity;
+    for (let i = 0; i < offscreen.length; i++) {
+      const gem = offscreen[i];
+      // Mismo redondeo que al recoger cada gema por separado: no se pierde ni se gana XP.
+      total += Math.max(1, Math.round((gem.getData('gem').value || 5) * mult));
+      const dx = gem.x - this.player.x;
+      const dy = gem.y - this.player.y;
+      const dsq = dx * dx + dy * dy;
+      if (dsq < nearestSq) { nearestSq = dsq; nearest = gem; }
+    }
+
+    if (!pile) {
+      pile = this.gems.create(nearest.x, nearest.y, 'xp_pile').setDepth(getWorldEntityDepth(nearest.y, -5));
+      pile.setData('gem', { type: 'xp_pile', value: 0, count: 0 });
+    }
+    const pd = pile.getData('gem');
+    pd.value += total;
+    pd.count += offscreen.length;
+
+    for (let i = 0; i < offscreen.length; i++) offscreen[i].destroy();
+    offscreen.length = 0;
   }
 };

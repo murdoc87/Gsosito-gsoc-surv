@@ -35,7 +35,7 @@ export function upgradeTamperAttack(p) {
   if (nextLvl === 1) {
     p.tamper.cooldown = 3.0;
     p.tamper.targets = 1;
-    p.tamper.damage = 26;
+    p.tamper.damage = 32;
     p.tamper.timer = 0.25;
   } else {
     p.tamper.damage = Math.round(p.tamper.damage * 1.24);
@@ -45,7 +45,7 @@ export function upgradeTamperAttack(p) {
 export function activateCommLoss(p) {
   p.commLoss.enabled = true;
   p.commLoss.level = 1;
-  p.commLoss.cooldown = 11.5;
+  p.commLoss.cooldown = 8;
   p.commLoss.minTargets = 1;
   p.commLoss.maxTargets = 2;
   p.commLoss.stunDuration = 2.4;
@@ -198,7 +198,7 @@ export const UPGRADES = [
     id: 'comm_loss_attack',
     icon: COMMLOSS_ICON,
     title: 'Pérdida de comunicación parcial',
-    desc: 'Cada 11.5s desconecta y aturde en el sitio a 1-2 enemigos aleatorios',
+    desc: 'Cada 8s desconecta y aturde en el sitio a 1-2 enemigos aleatorios',
     requires: (p) => !p.commLoss?.enabled,
     apply: (p) => { activateCommLoss(p); }
   },
@@ -207,7 +207,7 @@ export const UPGRADES = [
     icon: COMMLOSS_ICON,
     title: 'Interferencia Continua',
     desc: 'Reduce el tiempo de recarga de Pérdida de comunicación parcial',
-    requires: (p) => Boolean(p.commLoss?.enabled) && (p.commLoss.cooldown || 11.5) > 3.2,
+    requires: (p) => Boolean(p.commLoss?.enabled) && (p.commLoss.cooldown || 8) > 3.2,
     apply: (p) => { p.commLoss.cooldown = Math.max(3.2, Number((p.commLoss.cooldown * 0.82).toFixed(2))); }
   },
   {

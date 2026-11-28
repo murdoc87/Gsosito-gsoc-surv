@@ -561,8 +561,9 @@ h1.game-title {
   flex-direction: column;
   padding-top: 19%;
   padding-bottom: 18%;
-  padding-left: 5%;
-  padding-right: 21%;
+  /* Laterales algo menores que antes (5% / 21%) para que los productos sean un poco más grandes */
+  padding-left: 4%;
+  padding-right: 19.5%;
   box-sizing: border-box;
 }
 
@@ -574,7 +575,8 @@ h1.game-title {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  /* Separación entre productos (antes 7px) */
+  gap: 12px;
   width: 100%;
   height: 100%;
   background: transparent;
@@ -617,6 +619,27 @@ h1.game-title {
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.55), inset 0 0 8px rgba(250, 204, 21, 0.25);
 }
 
+/* Icono de "Protocolo Lázaro": corazón con un halo dorado encima (escala con el tamaño de letra) */
+.icon-halo-heart {
+  position: relative;
+  display: inline-block;
+  line-height: 1;
+}
+
+.icon-halo-heart::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.32em;
+  width: 0.72em;
+  height: 0.2em;
+  transform: translateX(-50%);
+  border: 0.08em solid #facc15;
+  border-radius: 50%;
+  box-shadow: 0 0 0.22em rgba(250, 204, 21, 0.9);
+  pointer-events: none;
+}
+
 .vending-slot-icon {
   font-size: 19px;
   line-height: 1.1;
@@ -652,21 +675,6 @@ h1.game-title {
 .vending-slot-price.is-max {
   color: #4ade80;
   border-color: #4ade80;
-}
-
-/* Fuegos artificiales y ticket raro de 4 mejoras */
-#levelup-screen .thermal-ticket.is-fireworks {
-  border-top-color: #eab308;
-  box-shadow: 0 0 26px rgba(250, 204, 21, 0.55), 0 12px 28px rgba(0, 0, 0, 0.45);
-}
-
-#levelup-screen .thermal-ticket.is-fireworks .thermal-items {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-#levelup-screen .thermal-ticket.is-fireworks .thermal-option {
-  padding: 6px 8px;
 }
 
 @media (max-width: 680px) {
@@ -781,13 +789,13 @@ body.shop-modal-open #top-right-controls {
     aspect-ratio: 375 / 500;
     padding-top: 19%;
     padding-bottom: 18%;
-    padding-left: 5%;
-    padding-right: 21%;
+    padding-left: 4%;
+    padding-right: 19.5%;
     gap: 0;
   }
 
   .vending-grid {
-    gap: 3px;
+    gap: 6px;
     padding: 2px;
   }
 
@@ -814,82 +822,112 @@ body.shop-modal-open #top-right-controls {
 }
 
 /* ===== Ticket térmico, controles superiores y aviso iOS (antes en un <style> de index.html) ===== */
+/* ===== Ticket térmico de subida de nivel =====
+   Todo en HTML/CSS: antes el papel era una imagen dibujada dentro del canvas (854x480 estirado a la
+   pantalla) y además el overlay le aplicaba backdrop-filter: blur, así que se veía borroso.
+   Formato apaisado: las opciones van en columnas, una al lado de otra. El ticket "sale" por la parte
+   inferior de la pantalla, como de una impresora. */
 #levelup-screen {
   background: rgba(8, 10, 15, 0.55) !important;
-  backdrop-filter: blur(2px);
+  justify-content: flex-end;
+  padding-bottom: 0;
 }
 
 #levelup-screen .thermal-panel {
-  width: min(640px, 92vw);
-  max-height: 78dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  width: min(820px, 94vw);
+  max-height: calc(100dvh - 54px);
+  min-height: 0;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
   pointer-events: auto;
   z-index: 60;
 }
 
+#levelup-screen #cards-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@keyframes thermal-print {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0); }
+}
+
 #levelup-screen .thermal-ticket {
+  --paper: #f8fafc;
+  --ink: #4b5563;
   position: relative;
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
-  overflow-x: hidden;
-  background: rgba(248, 250, 252, 0.90);
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--paper);
   color: #18181b;
   font-family: 'Silkscreen', 'Courier New', monospace;
-  padding: 10px 14px 11px;
-  border-radius: 4px;
-  border-top: 3px dashed #94a3b8;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
   text-align: left;
-  pointer-events: auto;
+  padding: 16px 18px 8px;
+  animation: thermal-print 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Borde superior "arrancado" del rollo de papel */
+  -webkit-mask: radial-gradient(circle 6px at 50% 0, transparent 97%, #000 100%) top / 14px 100% repeat-x;
+  mask: radial-gradient(circle 6px at 50% 0, transparent 97%, #000 100%) top / 14px 100% repeat-x;
 }
 
 #levelup-screen .thermal-header {
-  text-align: center;
-  border-bottom: 1.5px dashed #64748b;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 2px dashed #94a3b8;
 }
 
-#levelup-screen .thermal-brand {
-  font-size: clamp(11px, 1.9vw, 13.5px);
-  font-weight: 700;
-  color: #090d16;
-  letter-spacing: 0.4px;
+/* Código QR recortado de img/ticket.png (en la imagen ocupa x 88-256, y 58-226 de 1533 px de ancho) */
+#levelup-screen .thermal-qr {
+  --qr: 38px;
+  flex: 0 0 var(--qr);
+  width: var(--qr);
+  height: var(--qr);
+  background: url('../img/ticket.png') no-repeat;
+  background-size: calc(var(--qr) * 9.125) auto;
+  background-position: calc(var(--qr) * -0.524) calc(var(--qr) * -0.345);
+}
+
+#levelup-screen .thermal-header-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#levelup-screen .thermal-prompt {
+  font-size: clamp(13px, 2.2vw, 18px);
+  color: var(--ink);
+  line-height: 1.15;
 }
 
 #levelup-screen .thermal-meta {
-  font-size: 9.5px;
-  color: #334155;
-  margin-top: 2px;
+  font-size: 10px;
+  color: #64748b;
+  margin-top: 3px;
 }
 
 #levelup-screen .thermal-items {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 10px;
 }
 
 #levelup-screen .thermal-option {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: stretch;
-  gap: 5px;
+  justify-content: flex-start;
+  gap: 6px;
   width: 100%;
-  min-height: 0;
+  min-width: 0;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1.5px dashed #64748b;
-  border-radius: 5px;
-  padding: 8px 10px;
+  background: #ffffff;
+  border: 2px dashed #94a3b8;
+  border-radius: 4px;
+  padding: 10px;
   color: #0f172a;
   font-family: inherit;
   text-align: left;
@@ -901,10 +939,10 @@ body.shop-modal-open #top-right-controls {
 
 #levelup-screen .thermal-option:hover,
 #levelup-screen .thermal-option:active {
-  background: rgba(254, 240, 138, 0.96);
+  background: #fef08a;
   border-style: solid;
   border-color: #ca8a04;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 #levelup-screen .thermal-option-top {
@@ -912,38 +950,11 @@ body.shop-modal-open #top-right-controls {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-width: 0;
-}
-
-#levelup-screen .thermal-option-main {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  flex: 1 1 auto;
 }
 
 #levelup-screen .thermal-icon {
-  font-size: 17px;
+  font-size: 22px;
   line-height: 1;
-  flex-shrink: 0;
-}
-
-#levelup-screen .thermal-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: #090d16;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-#levelup-screen .thermal-desc {
-  font-family: 'Chakra Petch', sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  color: #334155;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
 }
 
 #levelup-screen .thermal-tag {
@@ -957,34 +968,103 @@ body.shop-modal-open #top-right-controls {
   white-space: nowrap;
 }
 
+#levelup-screen .thermal-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #090d16;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+#levelup-screen .thermal-desc {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 #levelup-screen .thermal-footer {
   display: flex;
   justify-content: space-between;
-  border-top: 1.5px dashed #64748b;
-  margin-top: 8px;
-  padding-top: 5px;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 3px solid var(--ink);
   font-size: 9px;
   color: #334155;
 }
 
-@media (max-width: 950px) and (max-height: 500px) {
+/* Botón de re-tirar (mejora de tienda "Reimpresora") */
+#levelup-screen .thermal-footer {
+  align-items: center;
+}
+
+#levelup-screen .thermal-reroll {
+  font-family: inherit;
+  font-size: 10px;
+  color: #f8fafc;
+  background: #1e293b;
+  border: 1.5px solid #0f172a;
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+#levelup-screen .thermal-reroll:hover,
+#levelup-screen .thermal-reroll:active {
+  background: #ca8a04;
+  border-color: #854d0e;
+}
+
+#levelup-screen .thermal-reroll:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Ticket dorado (evento raro de 4 mejoras) */
+#levelup-screen .thermal-ticket.is-fireworks {
+  --paper: #fef9c3;
+  --ink: #a16207;
+}
+
+#levelup-screen .thermal-ticket.is-fireworks .thermal-option {
+  background: #fffbeb;
+  border-color: #eab308;
+}
+
+/* Pantallas estrechas: 4 opciones en 2 filas de 2 */
+@media (max-width: 640px) {
+  #levelup-screen .thermal-items.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Móvil en horizontal (poca altura) */
+@media (max-height: 500px) {
   #levelup-screen .thermal-panel {
-    width: min(580px, 90vw);
-    max-height: 78dvh;
-    margin-top: 0;
+    max-height: calc(100dvh - 44px);
   }
 
   #levelup-screen .thermal-ticket {
-    padding: 5px 8px 6px;
+    padding: 12px 12px 5px;
   }
 
   #levelup-screen .thermal-header {
-    padding-bottom: 3px;
-    margin-bottom: 4px;
+    gap: 8px;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
   }
 
-  #levelup-screen .thermal-brand {
-    font-size: 9.5px;
+  #levelup-screen .thermal-qr {
+    --qr: 28px;
+  }
+
+  #levelup-screen .thermal-prompt {
+    font-size: 12px;
   }
 
   #levelup-screen .thermal-meta {
@@ -993,32 +1073,16 @@ body.shop-modal-open #top-right-controls {
   }
 
   #levelup-screen .thermal-items {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 6px;
+    gap: 6px;
   }
 
   #levelup-screen .thermal-option {
-    padding: 4px 6px;
-    gap: 2px;
-    border-radius: 4px;
-  }
-
-  #levelup-screen .thermal-option-main {
-    gap: 5px;
+    padding: 6px 8px;
+    gap: 3px;
   }
 
   #levelup-screen .thermal-icon {
-    font-size: 13px;
-  }
-
-  #levelup-screen .thermal-title {
-    font-size: 9px;
-    line-height: 1.1;
-  }
-
-  #levelup-screen .thermal-desc {
-    font-size: 9px;
-    line-height: 1.1;
+    font-size: 16px;
   }
 
   #levelup-screen .thermal-tag {
@@ -1026,10 +1090,25 @@ body.shop-modal-open #top-right-controls {
     padding: 1.5px 4px;
   }
 
+  #levelup-screen .thermal-title {
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  #levelup-screen .thermal-desc {
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+
   #levelup-screen .thermal-footer {
-    margin-top: 4px;
+    margin-top: 5px;
     padding-top: 3px;
     font-size: 7.5px;
+  }
+
+  #levelup-screen .thermal-reroll {
+    font-size: 8px;
+    padding: 2px 7px;
   }
 }
 

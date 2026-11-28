@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Armas del jugador (Domo-Fish, fusión, Tamper, Pérdida de comunicación, drones, bomba).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=10';
-import { AudioSys } from '../../audio.js?v=10';
-import { getWorldEntityDepth, setDepthIfChanged } from '../../utils.js?v=10';
+import Phaser from '../../phaser.js?v=21';
+import { AudioSys } from '../../audio.js?v=21';
+import { getWorldEntityDepth, setDepthIfChanged } from '../../utils.js?v=21';
 
 export const WeaponMethods = {
   fireDomoFish360(st) {
@@ -137,7 +137,7 @@ export const WeaponMethods = {
 
     const targetCount = Math.min(activeEnemies.length, Math.max(1, tp.targets || 1));
     const chosen = Phaser.Utils.Array.Shuffle([...activeEnemies]).slice(0, targetCount);
-    const finalDmg = Math.max(1, Math.round((tp.damage || 26) * (st.globalDamageMult || 1)));
+    const finalDmg = Math.max(1, Math.round((tp.damage || 32) * (st.globalDamageMult || 1)));
 
     if (this.tamperFxGraphics) {
       this.tamperFxGraphics.clear();
@@ -265,7 +265,7 @@ export const WeaponMethods = {
     if (st.commLoss && st.commLoss.enabled) {
       st.commLoss.timer = (st.commLoss.timer ?? 0) - dt * globalRate;
       if (st.commLoss.timer <= 0) {
-        st.commLoss.timer = st.commLoss.cooldown || 11.5;
+        st.commLoss.timer = st.commLoss.cooldown || 8;
         this.fireCommLossAttack(st);
       }
     }

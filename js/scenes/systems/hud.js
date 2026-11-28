@@ -1,9 +1,9 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=10';
-import { AudioSys } from '../../audio.js?v=10';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=10';
+import Phaser from '../../phaser.js?v=21';
+import { AudioSys } from '../../audio.js?v=21';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=21';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65;
@@ -73,6 +73,18 @@ export const HudMethods = {
       fontSize: '13px',
       color: '#fde047'
     }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2);
+
+    // Resurrecciones restantes (Protocolo Lázaro). Solo se ve si queda alguna.
+    this.hudReviveIcon = this.add.image(18, 108, 'hud_halo_heart')
+      .setScrollFactor(0)
+      .setDepth(HUD_BASE_DEPTH + 2)
+      .setVisible(false);
+
+    this.hudReviveText = this.add.text(30, 101, '', {
+      ...hudInfoStyle,
+      fontSize: '12px',
+      color: '#f472b6'
+    }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
     this.hordeBannerText = this.add.text(this.scale.width / 2, 92, '⚠️ SE ACERCA UNA HORDA DE ENEMIGOS ⚠️', {
       ...hudInfoStyle,
@@ -154,6 +166,13 @@ export const HudMethods = {
     this.hudKillsText.setPosition(10, 62).setText(`BAJAS: ${this.kills}`);
     if (this.hudChapaIcon) this.hudChapaIcon.setPosition(18, 87);
     if (this.hudChapaText) this.hudChapaText.setPosition(30, 80).setText(`${this.runChapasCollected || 0}`);
+    if (this.hudReviveText) {
+      const revives = st.revives || 0;
+      const showRevives = revives > 0 && this.isInActiveRun();
+      if (this.hudReviveText.visible !== showRevives) this.hudReviveText.setVisible(showRevives);
+      if (this.hudReviveIcon && this.hudReviveIcon.visible !== showRevives) this.hudReviveIcon.setVisible(showRevives);
+      if (showRevives && this.hudReviveText.text !== `x${revives}`) this.hudReviveText.setText(`x${revives}`);
+    }
 
     this.updateBossHUD();
     this.updatePortalArrowHUD();

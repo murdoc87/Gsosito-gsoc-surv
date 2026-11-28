@@ -1,35 +1,28 @@
 // @ts-nocheck
 // Progreso permanente (chatarra y mejoras compradas) guardado en localStorage.
 
+import { SHOP_UPGRADES } from './data/shop.js?v=21';
+
 export const META_STORAGE_KEY = 'gsosito_survivor_meta_v1';
 
+// Los niveles se generan a partir de SHOP_UPGRADES: una mejora nueva en data/shop.js se guarda
+// sola, sin tocar este archivo. Las mejoras que no estén en el guardado empiezan en 0.
 export function getEmptyMeta() {
-  return {
-    chapas: 0,
-    levels: {
-      perm_hp: 0,
-      perm_speed: 0,
-      perm_dmg: 0,
-      perm_dmg_red: 0,
-      perm_xp: 0
-    }
-  };
+  const levels = {};
+  SHOP_UPGRADES.forEach(upg => { levels[upg.id] = 0; });
+  return { chapas: 0, levels };
 }
 
 export function loadMeta() {
   try {
     const raw = localStorage.getItem(META_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return {
-      chapas: Number(parsed?.chapas) || 0,
-      levels: {
-        perm_hp: Number(parsed?.levels?.perm_hp) || 0,
-        perm_speed: Number(parsed?.levels?.perm_speed) || 0,
-        perm_dmg: Number(parsed?.levels?.perm_dmg) || 0,
-        perm_dmg_red: Number(parsed?.levels?.perm_dmg_red) || 0,
-        perm_xp: Number(parsed?.levels?.perm_xp) || 0
-      }
-    };
+    const meta = getEmptyMeta();
+    meta.chapas = Number(parsed?.chapas) || 0;
+    SHOP_UPGRADES.forEach(upg => {
+      meta.levels[upg.id] = Number(parsed?.levels?.[upg.id]) || 0;
+    });
+    return meta;
   } catch (e) {
     return getEmptyMeta();
   }

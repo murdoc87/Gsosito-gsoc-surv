@@ -56,5 +56,40 @@ export const SHOP_UPGRADES = [
     baseCost: 35,
     stepCost: 30,
     maxLevel: 5
+  },
+  {
+    id: 'perm_reroll',
+    icon: '🔄',
+    name: 'Reimpresora',
+    desc: 'Permite reimprimir el ticket de mejoras para obtener opciones distintas.',
+    effectLabel: '+1 re-tirada de ticket por partida por nivel',
+    getCurrentBonusLabel: (lvl) => `Bonificación actual: ${lvl} re-tirada${lvl === 1 ? '' : 's'} por partida`,
+    baseCost: 60,
+    stepCost: 60,
+    maxLevel: 3
+  },
+  {
+    id: 'perm_regen',
+    icon: '💉',
+    name: 'Nanobots Médicos',
+    desc: 'Reparan tu blindaje poco a poco durante el turno.',
+    effectLabel: '+0,3 PS por segundo por nivel',
+    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${(lvl * 0.3).toFixed(1).replace('.', ',')} PS/s`,
+    baseCost: 40,
+    stepCost: 35,
+    maxLevel: 5
+  },
+  {
+    id: 'perm_revive',
+    // Corazón con halo de ángel: el halo se dibuja con CSS (.icon-halo-heart en style.css).
+    icon: '<span class="icon-halo-heart">❤️</span>',
+    name: 'Protocolo Lázaro',
+    desc: 'Al caer en combate te reactivas con el 50% de la vida y una onda expansiva que aparta a los enemigos.',
+    effectLabel: '+1 resurrección por partida por nivel',
+    getCurrentBonusLabel: (lvl) => `Bonificación actual: ${lvl} resurrección${lvl === 1 ? '' : 'es'} por partida`,
+    // La mejora más cara de la tienda: 600 el primer nivel y 1200 el segundo (1800 en total).
+    baseCost: 600,
+    stepCost: 600,
+    maxLevel: 2
   }
 ];

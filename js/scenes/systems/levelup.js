@@ -1,12 +1,12 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y fusión de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=10';
-import { AudioSys } from '../../audio.js?v=10';
-import { canFuseWeapons, getUpgradeTagLabel, UPGRADES } from '../../data/upgrades.js?v=10';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=10';
-import { checkOrientation } from '../../orientation.js?v=10';
-import { HUD_BASE_DEPTH, formatTime } from '../../utils.js?v=10';
+import Phaser from '../../phaser.js?v=21';
+import { AudioSys } from '../../audio.js?v=21';
+import { canFuseWeapons, getUpgradeTagLabel, UPGRADES } from '../../data/upgrades.js?v=21';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=21';
+import { checkOrientation } from '../../orientation.js?v=21';
+import { formatTime } from '../../utils.js?v=21';
 
 export const LevelUpMethods = {
   // Suma XP y encola TODAS las subidas de nivel que alcance (antes solo se procesaba una).
@@ -17,7 +17,8 @@ export const LevelUpMethods = {
     while (st.xp >= st.xpToNext) {
       st.xp -= st.xpToNext;
       st.level++;
-      st.xpToNext = Math.round(st.xpToNext * 1.21 + 8);
+      // Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
+      st.xpToNext = Math.round(st.xpToNext * 1.13 + 14);
       this.pendingLevelUps = (this.pendingLevelUps || 0) + 1;
     }
     if (opts.holdSeconds) {
@@ -56,7 +57,7 @@ export const LevelUpMethods = {
       this.fireworkSpawnTimer = 0.25;
     }
 
-    const pool = Phaser.Utils.Array.Shuffle([...availableUpgrades]).slice(0, optionCount);
+    let pool = Phaser.Utils.Array.Shuffle([...availableUpgrades]).slice(0, optionCount);
     // Con varias subidas encoladas, st.level ya es el final: se muestra el nivel de ESTE ticket.
     const ticketLevel = st.level - (this.pendingLevelUps || 0);
     const ticketNum = String(ticketLevel).padStart(3, '0');
@@ -64,182 +65,105 @@ export const LevelUpMethods = {
     cardsContainer.innerHTML = `
       <div class="thermal-ticket${rareFourChoice ? ' is-fireworks' : ''}" id="thermal-ticket-box">
         <div class="thermal-header">
-          <div class="thermal-brand">${rareFourChoice ? '🎆 *** TICKET DORADO · 4 MEJORAS *** 🎆' : '*** CRA SUMINISTRO TÉRMICO ***'}</div>
-          <div class="thermal-meta">TICKET #${ticketNum} · NV.${ticketLevel} · TIEMPO ${formatTime(this.elapsedTime)}</div>
+          <div class="thermal-qr" aria-hidden="true"></div>
+          <div class="thermal-header-text">
+            <div class="thermal-prompt">${rareFourChoice ? '🎆 Ticket dorado: elige tu mejora, operador:' : 'Elige tu mejora, operador:'}</div>
+            <div class="thermal-meta">CRA SUMINISTRO TÉRMICO · TICKET #${ticketNum} · NV.${ticketLevel} · ${formatTime(this.elapsedTime)}</div>
+          </div>
         </div>
-        <div class="thermal-items" id="thermal-items-list"></div>
+        <div class="thermal-items cols-${pool.length}" id="thermal-items-list" style="--cols:${pool.length}"></div>
         <div class="thermal-footer">
           <span>${rareFourChoice ? 'EVENTO RARO: 4 OPCIONES' : 'SELECCIONA 1 MEJORA'}</span>
+          <button type="button" class="thermal-reroll hidden" id="thermal-reroll-btn"></button>
           <span>--UNION--</span>
         </div>
       </div>
     `;
 
     const itemsList = document.getElementById('thermal-items-list');
-    const allOptionButtons = [];
+    const rerollBtn = document.getElementById('thermal-reroll-btn');
+    let allOptionButtons = [];
 
-    pool.forEach((upg, idx) => {
-      const tagText = getUpgradeTagLabel(upg, st);
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'thermal-option';
-      btn.innerHTML = `
-        <div class="thermal-option-top">
-          <div class="thermal-option-main">
-            <span class="thermal-icon">${upg.icon}</span>
-            <div class="thermal-title">0${idx + 1}. ${upg.title}</div>
-          </div>
-          <span class="thermal-tag">${tagText}</span>
-        </div>
-        <div class="thermal-desc">${upg.desc}</div>
-      `;
-      btn.onclick = (e) => {
+    // Botón "re-tirar" (Reimpresora): solo se ve si quedan usos en esta partida.
+    const refreshRerollButton = () => {
+      if (!rerollBtn) return;
+      const left = st.rerolls || 0;
+      // Sin opciones distintas que ofrecer (todas las disponibles ya están en pantalla) no se muestra.
+      rerollBtn.classList.toggle('hidden', left <= 0 || availableUpgrades.length <= optionCount);
+      rerollBtn.textContent = `🔄 RE-TIRAR (${left})`;
+    };
+    if (rerollBtn) {
+      rerollBtn.onclick = (e) => {
         e.stopPropagation();
-        if (btn.disabled || this.gameState !== 'LEVELUP') return;
-        allOptionButtons.forEach(b => { b.disabled = true; });
-        removeDomElement('fusion-evolution-modal');
-
-        st.upgradeCounts = st.upgradeCounts || {};
-        st.upgradeCounts[upg.id] = (Number(st.upgradeCounts[upg.id]) || 0) + 1;
-        upg.apply(st);
-        const triggeredFusion = this.checkAndTriggerFusion(st);
-        this.syncDrones(st.dronesEnabled ? st.orbitals : 0);
-        this._currentTicketHasFireworks = false;
-        this.clearFireworks();
-        this.hideThermalPaperGraphic();
-        levelupScreen.classList.add('hidden');
-
-        if (triggeredFusion) {
-          this.physics.pause();
-          this.gameState = 'FUSION_MODAL';
-          this.updatePauseButtonVisibility();
-        } else {
-          this._pausedByPortrait = false;
-          this.gameState = 'PLAYING';
-          this.physics.resume();
-          this.updatePauseButtonVisibility();
-          checkOrientation();
-        }
+        if (this.gameState !== 'LEVELUP' || (st.rerolls || 0) <= 0) return;
+        if (allOptionButtons.some(b => b.disabled)) return;
+        st.rerolls--;
+        // Opciones nuevas: primero las que no estaban en pantalla; si no llegan, se completan con las anteriores.
+        const shownIds = new Set(pool.map(u => u.id));
+        const fresh = Phaser.Utils.Array.Shuffle(availableUpgrades.filter(u => !shownIds.has(u.id)));
+        const repeats = Phaser.Utils.Array.Shuffle([...pool]);
+        pool = fresh.concat(repeats).slice(0, optionCount);
+        AudioSys.ticketPrint();
+        renderOptions();
+        refreshRerollButton();
       };
-      allOptionButtons.push(btn);
-      itemsList.appendChild(btn);
-    });
-
-    levelupScreen.classList.remove('hidden');
-
-    const paperW = Math.min(520, this.scale.width * 0.72);
-    const paperH = Math.min(340, this.scale.height * 0.72);
-    this.createThermalPaperGraphic(this.scale.width / 2, this.scale.height / 2, paperW, paperH);
-  },
-
-  syncThermalBoxToTicketGraphic(finalW, finalH, finalY) {
-    const panel = document.querySelector('#levelup-screen .thermal-panel');
-    if (!panel) return;
-
-    this._lastThermalDims = { finalW, finalH, finalY };
-
-    const canvasRect = this.sys.game.canvas.getBoundingClientRect();
-    const viewW = this.scale.width || 854;
-    const viewH = this.scale.height || 480;
-    const scaleX = canvasRect.width / viewW;
-    const scaleY = canvasRect.height / viewH;
-
-    const isCompact = window.innerHeight <= 500 || canvasRect.height <= 420;
-    const topFactor = isCompact ? 0.21 : 0.32;
-    const bottomFactor = isCompact ? 0.47 : 0.45;
-    const minTopSafePx = canvasRect.top + Math.max(44, canvasRect.height * (isCompact ? 0.20 : 0.13));
-    const maxBottomSafePx = canvasRect.bottom - Math.max(6, canvasRect.height * 0.02);
-
-    const graphicTopPx = canvasRect.top + (finalY - finalH * topFactor) * scaleY;
-    const graphicBottomPx = canvasRect.top + (finalY + finalH * bottomFactor) * scaleY;
-
-    const clampedTopPx = Math.max(minTopSafePx, graphicTopPx);
-    const clampedBottomPx = Math.min(maxBottomSafePx, Math.max(clampedTopPx + 116, graphicBottomPx));
-    const availableCenterYPx = (clampedTopPx + clampedBottomPx) / 2;
-    const maxBoxHeightPx = Math.max(116, clampedBottomPx - clampedTopPx);
-
-    const widthRatio = isCompact ? 0.92 : 0.90;
-    const availableWidthPx = Math.min(680, Math.max(280, Math.max(finalW * widthRatio * scaleX, canvasRect.width * (isCompact ? 0.78 : 0.66))));
-
-    panel.style.position = 'fixed';
-    panel.style.left = `${Math.round(canvasRect.left + (this.scale.width / 2) * scaleX)}px`;
-    panel.style.top = `${Math.round(availableCenterYPx)}px`;
-    panel.style.transform = 'translate(-50%, -50%)';
-    panel.style.marginTop = '0px';
-    panel.style.width = `${Math.round(availableWidthPx)}px`;
-    panel.style.maxWidth = '90vw';
-    panel.style.maxHeight = `${Math.round(maxBoxHeightPx)}px`;
-    panel.style.overflowY = 'auto';
-  },
-
-  createThermalPaperGraphic(centerX, targetY, width, height) {
-    this.hideThermalPaperGraphic();
-
-    const topMargin = this.scale.height < 420 ? 34 : 68;
-    const maxAllowedH = Math.max(200, this.scale.height - topMargin);
-    let finalW = width;
-    let finalH = maxAllowedH;
-
-    const hasTicketTex = this.hasValidTexture('ticket_img');
-    if (hasTicketTex) {
-      const srcImg = this.textures.get('ticket_img').getSourceImage();
-      const aspect = (srcImg && srcImg.width && srcImg.height) ? (srcImg.width / srcImg.height) : (1533 / 1762);
-      finalH = maxAllowedH;
-      finalW = Math.round(finalH * aspect);
-      if (finalW > this.scale.width * 0.92) {
-        finalW = Math.round(this.scale.width * 0.92);
-        finalH = Math.round(finalW / aspect);
-      }
     }
 
-    const finalY = this.scale.height - finalH / 2 - 2;
-    const startY = this.scale.height + finalH / 2 + 12;
+    const renderOptions = () => {
+      itemsList.innerHTML = '';
+      allOptionButtons = [];
+      pool.forEach((upg, idx) => {
+        const tagText = getUpgradeTagLabel(upg, st);
 
-    this.syncThermalBoxToTicketGraphic(finalW, finalH, finalY);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'thermal-option';
+        btn.innerHTML = `
+          <div class="thermal-option-top">
+            <span class="thermal-icon">${upg.icon}</span>
+            <span class="thermal-tag">${tagText}</span>
+          </div>
+          <div class="thermal-title">0${idx + 1}. ${upg.title}</div>
+          <div class="thermal-desc">${upg.desc}</div>
+        `;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          if (btn.disabled || this.gameState !== 'LEVELUP') return;
+          allOptionButtons.forEach(b => { b.disabled = true; });
+          if (rerollBtn) rerollBtn.disabled = true;
+          removeDomElement('fusion-evolution-modal');
 
-    const container = this.add.container(centerX, startY).setScrollFactor(0).setDepth(HUD_BASE_DEPTH - 100);
+          st.upgradeCounts = st.upgradeCounts || {};
+          st.upgradeCounts[upg.id] = (Number(st.upgradeCounts[upg.id]) || 0) + 1;
+          upg.apply(st);
+          const triggeredFusion = this.checkAndTriggerFusion(st);
+          this.syncDrones(st.dronesEnabled ? st.orbitals : 0);
+          this._currentTicketHasFireworks = false;
+          this.clearFireworks();
+          levelupScreen.classList.add('hidden');
 
-    if (hasTicketTex) {
-      const ticketSprite = this.add.image(0, 0, 'ticket_img');
-      ticketSprite.setDisplaySize(finalW, finalH);
-      ticketSprite.setAlpha(1);
-      ticketSprite.setTint(this._currentTicketHasFireworks ? 0xfef08a : 0xf8fafc);
-      container.add(ticketSprite);
-    } else {
-      const g = this.add.graphics();
-      const left = -finalW / 2;
-      const top = -finalH / 2;
-      g.fillStyle(0xf8fafc, 1);
-      g.fillRect(left, top, finalW, finalH);
-      g.lineStyle(1.5, 0x94a3b8, 1);
-      g.strokeRect(left, top, finalW, finalH);
-      container.add(g);
-    }
-
-    this.thermalPaperObj = container;
-
-    return new Promise((resolve) => {
-      this.tweens.add({
-        targets: container,
-        y: finalY,
-        duration: 460,
-        ease: 'Cubic.easeOut',
-        onComplete: () => resolve()
+          if (triggeredFusion) {
+            this.physics.pause();
+            this.gameState = 'FUSION_MODAL';
+            this.updatePauseButtonVisibility();
+          } else {
+            this._pausedByPortrait = false;
+            this.gameState = 'PLAYING';
+            this.physics.resume();
+            this.updatePauseButtonVisibility();
+            checkOrientation();
+          }
+        };
+        allOptionButtons.push(btn);
+        itemsList.appendChild(btn);
       });
-    });
-  },
+    };
 
-  hideThermalPaperGraphic() {
-    this._lastThermalDims = null;
-    if (this.thermalPaperObj) {
-      this.tweens.killTweensOf(this.thermalPaperObj);
-      if (this.thermalPaperObj.clearMask) {
-        this.thermalPaperObj.clearMask(true);
-      }
-      this.thermalPaperObj.destroy();
-      this.thermalPaperObj = null;
-    }
+    renderOptions();
+    refreshRerollButton();
+
+    // El ticket es solo HTML/CSS (nítido a cualquier resolución); la animación de "impresión" es CSS.
+    levelupScreen.classList.remove('hidden');
   },
 
   // --- NOTIFICACIÓN MODAL ESPECTACULAR DE FUSIÓN DE ARMAMENTO ---

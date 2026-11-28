@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=10';
-import { SHOP_UPGRADES } from '../../data/shop.js?v=10';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=10';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, refreshMenuChatarraUI } from '../../meta.js?v=10';
+import { AudioSys } from '../../audio.js?v=21';
+import { SHOP_UPGRADES } from '../../data/shop.js?v=21';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=21';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, refreshMenuChatarraUI } from '../../meta.js?v=21';
 
 export const UiMethods = {
   updatePauseButtonVisibility() {
@@ -27,7 +27,6 @@ export const UiMethods = {
     if (charactersModal) charactersModal.classList.add('hidden');
     if (upgradesModal) upgradesModal.classList.add('hidden');
     document.body.classList.remove('shop-modal-open');
-    this.hideThermalPaperGraphic();
     levelupScreen.classList.add('hidden');
   },
 

@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=10';
-import { pickEnemySpawnConfig } from '../../data/enemies.js?v=10';
-import Phaser from '../../phaser.js?v=10';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged } from '../../utils.js?v=10';
+import { AudioSys } from '../../audio.js?v=21';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=21';
+import Phaser from '../../phaser.js?v=21';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged } from '../../utils.js?v=21';
 
 export const EnemyMethods = {
   computeCutOffSpawnPosition(slotIndex = 0, totalSlots = 1) {
@@ -109,6 +109,15 @@ export const EnemyMethods = {
 
     const baseCfg = pickEnemySpawnConfig(this.elapsedTime, Math.random());
     const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale };
+    // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
+    // orientación y círculo de colisión en lugar de los del gráfico generado por código.
+    const img = ENEMY_IMAGE_SPRITES[cfg.key];
+    const useImage = Boolean(img && this.hasValidTexture(img.sheetKey));
+    if (useImage) {
+      cfg.scale = img.scale;
+      cfg.facingLeftByDefault = img.facingLeftByDefault;
+      cfg.radius = img.radius;
+    }
 
     const speedMult = eliteOpts?.speedMult || 1;
     const dmgMult = eliteOpts?.dmgMult || 1;
@@ -116,13 +125,20 @@ export const EnemyMethods = {
     const finalDamage = Math.round(cfg.damage * dmgMult);
 
     const spriteScale = cfg.scale || 1;
-    const enemy = this.enemies.create(ex, ey, `${cfg.key}_0`).setDepth(getEnemyDepth({ y: ey }, false));
+    const enemy = useImage
+      ? this.enemies.create(ex, ey, img.sheetKey, 0)
+      : this.enemies.create(ex, ey, `${cfg.key}_0`);
+    enemy.setDepth(getEnemyDepth({ y: ey }, false));
     enemy.play(`${cfg.key}_walk`);
     enemy.setScale(spriteScale);
     if (eliteOpts?.tint) {
       enemy.setTint(eliteOpts.tint);
     }
-    enemy.body.setCircle(cfg.radius);
+    if (useImage && img.bodyOffset) {
+      enemy.body.setCircle(cfg.radius, img.bodyOffset[0], img.bodyOffset[1]);
+    } else {
+      enemy.body.setCircle(cfg.radius);
+    }
 
     enemy.setData('enemy', {
       hp: cfg.hp,
@@ -360,7 +376,8 @@ export const EnemyMethods = {
           enemy.x >= viewMinX && enemy.x <= viewMaxX && enemy.y >= viewMinY && enemy.y <= viewMaxY) {
         const bw = eData.isBoss ? 52 : 26;
         const bh = eData.isBoss ? 6 : 4;
-        const yOffset = eData.isBoss ? 36 : 22;
+        // Por encima del sprite: los enemigos grandes (p. ej. la carretilla, 80 px de alto) la llevan más arriba.
+        const yOffset = eData.isBoss ? 36 : Math.max(22, Math.round(enemy.displayHeight * 0.5) + 4);
         const bx = Math.round(enemy.x - bw / 2);
         const by = Math.round(enemy.y - yOffset);
         const pct = Math.max(0, Math.min(1, eData.hp / eData.maxHp));

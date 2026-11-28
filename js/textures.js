@@ -409,6 +409,47 @@ export function buildAllTextures(scene) {
     pxRect(g, 6, 6, 3, 3, '#ffffff');
   });
 
+  // Icono del HUD para "Protocolo Lázaro": corazón pixel-art con un halo dorado encima
+  // (el mismo motivo que el icono de la tienda, que allí se hace con CSS).
+  registerCanvasTexture(scene, 'hud_halo_heart', 16, 20, (g) => {
+    // Halo (anillo elíptico)
+    pxRect(g, 5, 0, 6, 1, '#fef08a');
+    pxRect(g, 3, 1, 2, 1, '#facc15');
+    pxRect(g, 11, 1, 2, 1, '#facc15');
+    pxRect(g, 5, 2, 6, 1, '#eab308');
+    // Corazón de 7x6 "píxeles" a escala 2, con contorno oscuro de 1 px
+    const heart = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+    const ox = 1, oy = 6;
+    const cell = (color, dx, dy) => heart.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === '#') pxRect(g, ox + x * 2 + dx, oy + y * 2 + dy, 2, 2, color);
+      }
+    });
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => cell('#090d14', dx, dy));
+    cell('#ef4444', 0, 0);
+    pxRect(g, ox + 2, oy + 2, 2, 2, '#fca5a5');
+    pxRect(g, ox + 8, oy + 8, 4, 2, '#b91c1c');
+  });
+
+  // Pila de gemas de XP: se forma al juntar muchas gemas fuera de pantalla (ver combat.js).
+  registerCanvasTexture(scene, 'xp_pile', 24, 22, (g) => {
+    pxRect(g, 3, 18, 18, 3, 'rgba(0,0,0,0.45)');
+    // gema izquierda
+    pxRect(g, 3, 9, 8, 10, '#0f1218');
+    pxRect(g, 4, 10, 6, 8, '#ca8a04');
+    pxRect(g, 5, 11, 3, 4, '#fde047');
+    // gema derecha
+    pxRect(g, 13, 9, 8, 10, '#0f1218');
+    pxRect(g, 14, 10, 6, 8, '#ca8a04');
+    pxRect(g, 15, 11, 3, 4, '#fde047');
+    // gema central (encima)
+    pxRect(g, 9, 1, 6, 17, '#0f1218');
+    pxRect(g, 7, 4, 10, 11, '#0f1218');
+    pxRect(g, 8, 5, 8, 9, '#eab308');
+    pxRect(g, 9, 6, 6, 7, '#facc15');
+    pxRect(g, 10, 7, 3, 3, '#fef9c3');
+  });
+
   registerCanvasTexture(scene, 'boss_chest', 32, 28, (g) => {
     pxRect(g, 4, 22, 24, 5, 'rgba(0,0,0,0.5)');
     pxRect(g, 3, 7, 26, 17, '#090d14');
