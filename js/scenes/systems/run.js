@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=33';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=33';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=33';
-import { checkOrientation } from '../../orientation.js?v=33';
-import { formatTime } from '../../utils.js?v=33';
-import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=33';
+import { AudioSys } from '../../audio.js?v=34';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=34';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=34';
+import { checkOrientation } from '../../orientation.js?v=34';
+import { formatTime } from '../../utils.js?v=34';
+import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=34';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -76,6 +76,7 @@ export const RunMethods = {
   clearRunEntities() {
     this.clearFloatingLabels();
     this.clearInspectorEffects();
+    this.clearMapEventVisuals();
     this.clearPortalVisuals();
     this.clearDimensionRoomVisuals();
     this.clearExitDoorVisuals();
@@ -151,6 +152,7 @@ export const RunMethods = {
     this.levelCleared = false;
     this.victoryFireworksActive = false;
     this.victoryFireworksTimer = 0;
+    this.resetMapEvents();
   },
 
   // Muestra/oculta los props del mapa exterior y activa/desactiva sus colisiones.
@@ -255,6 +257,7 @@ export const RunMethods = {
     if (this.gameState === 'VICTORY' || this.gameState === 'GAMEOVER') return;
     // Los fuegos artificiales de victoria siguen detrás del modal; se paran al volver al menú o reiniciar.
     this.freezeRun('VICTORY');
+    this.clearMapEventVisuals();
 
     AudioSys.fusionUnlock();
 

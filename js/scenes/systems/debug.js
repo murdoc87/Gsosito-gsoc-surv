@@ -2,7 +2,7 @@
 // Panel de diagnóstico de rendimiento. Solo aparece si la URL lleva ?debug=1
 // (por ejemplo: https://tu-sitio/index.html?debug=1). No afecta al juego normal.
 // Teclas de prueba (solo con ?debug=1): G = enemigo dorado · O = abrir el portal a la sala CRA ·
-// I = Inspector de EULEN (jefe final) al momento.
+// I = Inspector de EULEN (jefe final) al momento · E = evento ¡EVACUACIÓN!.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
 // Versión de los archivos que se están ejecutando (el ?v=N con el que se cargó este módulo).
@@ -72,6 +72,13 @@ export const DebugMethods = {
       if (this._inspector && this._inspector.active) return;
       this.supremeColossusSpawned = true;
       this.spawnInspectorBoss(this.player.x + 260, this.player.y - 40);
+    });
+
+    // Prueba: la tecla E lanza el evento ¡EVACUACIÓN! al momento.
+    this.input.keyboard?.on('keydown-E', () => {
+      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
+      if (this.mapEvents && this.mapEvents.active) return;
+      this.startEvacuation();
     });
 
     // Prueba: la tecla O abre el portal a la sala CRA al momento (sin esperar al 5 % ni al segundo 90).

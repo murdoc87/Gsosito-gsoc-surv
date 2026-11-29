@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=33';
-import { SHOP_UPGRADES } from '../../data/shop.js?v=33';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=33';
-import { LEVELS } from '../../data/levels.js?v=33';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, refreshMenuChatarraUI } from '../../meta.js?v=33';
+import { AudioSys } from '../../audio.js?v=34';
+import { SHOP_UPGRADES } from '../../data/shop.js?v=34';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=34';
+import { LEVELS } from '../../data/levels.js?v=34';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, refreshMenuChatarraUI } from '../../meta.js?v=34';
 
 export const UiMethods = {
   updatePauseButtonVisibility() {

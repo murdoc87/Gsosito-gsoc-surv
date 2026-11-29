@@ -1,35 +1,36 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=33';
-import { SHOP_UPGRADES } from '../data/shop.js?v=33';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=33';
-import { loadMeta } from '../meta.js?v=33';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=33';
-import { buildAllTextures } from '../textures.js?v=33';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=33';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=33';
-import { getParteMult } from '../data/inspector.js?v=33';
-import { FLOOR } from '../data/floor.js?v=33';
-import { ZDRINK } from '../data/powerups.js?v=33';
-import { installFrameLimiter } from '../frameLimiter.js?v=33';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=33';
-import { RunMethods } from './systems/run.js?v=33';
-import { UiMethods } from './systems/ui.js?v=33';
-import { HudMethods } from './systems/hud.js?v=33';
-import { InputMethods } from './systems/input.js?v=33';
-import { LevelUpMethods } from './systems/levelup.js?v=33';
-import { WeaponMethods } from './systems/weapons.js?v=33';
-import { CombatMethods } from './systems/combat.js?v=33';
-import { EnemyMethods } from './systems/enemies.js?v=33';
-import { BossMethods } from './systems/bosses.js?v=33';
-import { DimensionMethods } from './systems/dimension.js?v=33';
-import { CrowdMethods } from './systems/crowd.js?v=33';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=33';
-import { DebugMethods } from './systems/debug.js?v=33';
-import { FloorMethods } from './systems/floor.js?v=33';
-import { PropMethods } from './systems/props.js?v=33';
-import { PuppetMethods } from './systems/puppet.js?v=33';
-import { InspectorMethods } from './systems/inspector.js?v=33';
+import Phaser from '../phaser.js?v=34';
+import { SHOP_UPGRADES } from '../data/shop.js?v=34';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=34';
+import { loadMeta } from '../meta.js?v=34';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=34';
+import { buildAllTextures } from '../textures.js?v=34';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=34';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=34';
+import { getParteMult } from '../data/inspector.js?v=34';
+import { FLOOR } from '../data/floor.js?v=34';
+import { ZDRINK } from '../data/powerups.js?v=34';
+import { installFrameLimiter } from '../frameLimiter.js?v=34';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=34';
+import { RunMethods } from './systems/run.js?v=34';
+import { UiMethods } from './systems/ui.js?v=34';
+import { HudMethods } from './systems/hud.js?v=34';
+import { InputMethods } from './systems/input.js?v=34';
+import { LevelUpMethods } from './systems/levelup.js?v=34';
+import { WeaponMethods } from './systems/weapons.js?v=34';
+import { CombatMethods } from './systems/combat.js?v=34';
+import { EnemyMethods } from './systems/enemies.js?v=34';
+import { BossMethods } from './systems/bosses.js?v=34';
+import { DimensionMethods } from './systems/dimension.js?v=34';
+import { CrowdMethods } from './systems/crowd.js?v=34';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=34';
+import { DebugMethods } from './systems/debug.js?v=34';
+import { FloorMethods } from './systems/floor.js?v=34';
+import { PropMethods } from './systems/props.js?v=34';
+import { PuppetMethods } from './systems/puppet.js?v=34';
+import { InspectorMethods } from './systems/inspector.js?v=34';
+import { MapEventMethods } from './systems/mapEvents.js?v=34';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -225,6 +226,9 @@ export class SurvivorScene extends Phaser.Scene {
       luck: 1,          // multiplica la probabilidad de gemas raras y objetos (Suerte)
       veterancyLevel: 0,
       upgradeCounts: {},
+      // Huecos de armas y pasivas en el orden en que se consiguieron (ver data/upgrades.js).
+      weaponOrder: ['laser'],
+      passiveOrder: [],
       dronesEnabled: false,
       orbitals: 0,
       orbitalAngle: 0,
@@ -582,6 +586,8 @@ export class SurvivorScene extends Phaser.Scene {
     // en ese caso se corta el frame aquí, igual que antes.
     if (!this.updateLevelUpQueue(dt)) return this.updateHUD();
     this.updateRunEvents(dt);
+    // Eventos del mapa (¡EVACUACIÓN!).
+    this.updateMapEvents(dt);
     if (!this.updatePlayer(st, dt)) return this.updateHUD();
     this.updateEnemySpawning(dt);
 
@@ -593,6 +599,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateCorruptRoom(dt);
     // Inspector de EULEN (jefe final): sellos, zonas de protocolo, marcas y efectos.
     this.updateInspector(dt);
+    // Vida de los proyectiles del pool (jugador y enemigos).
+    this.updateProjectileLifetimes(dt);
     this.updateDrones(st, dt, enemies);
     this.updateGems(st, dt);
 
@@ -751,5 +759,6 @@ Object.assign(
   FloorMethods,
   PropMethods,
   PuppetMethods,
-  InspectorMethods
+  InspectorMethods,
+  MapEventMethods
 );

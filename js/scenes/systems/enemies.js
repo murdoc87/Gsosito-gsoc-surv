@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=33';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=33';
-import Phaser from '../../phaser.js?v=33';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
+import { AudioSys } from '../../audio.js?v=34';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=34';
+import Phaser from '../../phaser.js?v=34';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=34';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 const GOLDEN_FIRST_MIN = 75;           // segundos de partida antes del primero
@@ -67,6 +67,8 @@ export const EnemyMethods = {
     return true;
   },
 
+  // Devuelve el sprite del enemigo normal creado (los jefes no devuelven nada).
+  // eliteOpts: speedMult, dmgMult, tint y noGolden (nunca sale dorado, p. ej. la estampida).
   spawnEnemy(forceBoss = false, isSupremeColossus = false, customX = null, customY = null, hpScale = 1, eliteOpts = null) {
     const pos = (typeof customX === 'number' && typeof customY === 'number')
       ? { x: customX, y: customY }
@@ -123,7 +125,7 @@ export const EnemyMethods = {
       cfg.radius = img.radius;
     }
 
-    const isGolden = this.shouldSpawnGolden();
+    const isGolden = !eliteOpts?.noGolden && this.shouldSpawnGolden();
     if (isGolden) {
       // El dorado sustituye al tinte rojo de la 3ª horda, pero conserva su velocidad y daño extra.
       cfg.hp *= GOLDEN_MULT.hp;
@@ -177,6 +179,7 @@ export const EnemyMethods = {
       AudioSys.fireworkPop();
       this.addFloatingText(this.player.x, this.player.y - 38, '✨ ¡HA APARECIDO UN ENEMIGO DORADO!', '#facc15');
     }
+    return enemy;
   },
 
   // Ráfaga de 3 balas doradas en abanico hacia el jugador.
@@ -244,16 +247,25 @@ export const EnemyMethods = {
   // Crea un proyectil enemigo que viaja en línea recta y se autodestruye tras lifeMs.
   // opts: depth, scale, tint, bodyCircle [radio, offX, offY], angularVelocity,
   //       trail (color de la estela que le dibuja la Sala CRA).
+  // Sale del pool de proyectiles (ver acquireProjectile en weapons.js): todo lo que se puede
+  // cambiar se vuelve a fijar aquí, porque el sprite puede venir de un disparo anterior.
   spawnEnemyProjectile(x, y, texKey, angle, speed, damage, lifeMs, opts = {}) {
-    const proj = this.enemyProjectiles.create(x, y, texKey);
-    if (opts.depth != null) proj.setDepth(opts.depth);
+    const proj = this.acquireProjectile(this.enemyProjectiles, x, y, texKey);
+    proj.setDepth(opts.depth ?? 0);
     if (opts.scale != null) proj.setScale(opts.scale);
     if (opts.tint != null) proj.setTint(opts.tint);
     if (opts.bodyCircle) proj.body.setCircle(...opts.bodyCircle);
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     if (opts.angularVelocity) proj.setAngularVelocity(opts.angularVelocity);
-    proj.setData('enemyProj', { damage, trail: opts.trail ?? null });
-    this.time.delayedCall(lifeMs, () => { if (proj && proj.active) proj.destroy(); });
+    let d = proj.getData('enemyProj');
+    if (!d) {
+      d = {};
+      proj.setData('enemyProj', d);
+    }
+    d.damage = damage;
+    d.trail = opts.trail ?? null;
+    d.parte = false;
+    d.life = lifeMs / 1000;
     return proj;
   },
 
@@ -440,6 +452,10 @@ export const EnemyMethods = {
           enemy.x = Phaser.Math.Clamp(enemy.x, b.minX + 12, b.maxX - 12);
           enemy.y = Phaser.Math.Clamp(enemy.y, b.minY + 12, b.maxY - 12);
         }
+      } else if (eData.isStampede) {
+        // ¡EVACUACIÓN!: en línea recta por su carril (ver systems/mapEvents.js).
+        if (!this.updateStampedeEnemy(enemy, eData, moveSpeed)) continue;
+        applyEnemyFacing(enemy, eData.stampede.dirX, eData.facingLeftByDefault);
       } else {
         const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
 

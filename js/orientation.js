@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Detección de orientación vertical/horizontal y pausa automática.
-import { rotateScreen } from './dom.js?v=33';
+import { rotateScreen } from './dom.js?v=34';
 
 let activeSceneRef = null;
 

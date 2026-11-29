@@ -15,11 +15,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=33';
-import { AudioSys } from '../../audio.js?v=33';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
-import { removeDomElement } from '../../dom.js?v=33';
-import { checkOrientation } from '../../orientation.js?v=33';
+import Phaser from '../../phaser.js?v=34';
+import { AudioSys } from '../../audio.js?v=34';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=34';
+import { removeDomElement } from '../../dom.js?v=34';
+import { checkOrientation } from '../../orientation.js?v=34';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -1002,7 +1002,7 @@ export const CorruptOperatorMethods = {
       if (!pd || pd.trail == null) continue;
       if (p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY) {
         this.corruptSparks(Phaser.Math.Clamp(p.x, b.minX, b.maxX), Phaser.Math.Clamp(p.y, b.minY, b.maxY), 4, pd.trail, 110);
-        p.destroy();
+        this.releaseProjectile(p);
         continue;
       }
       const vx = p.body.velocity.x;

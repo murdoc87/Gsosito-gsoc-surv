@@ -1,6 +1,16 @@
 // @ts-nocheck
 // Mejoras de subida de nivel y reglas de la fusión de armas.
 
+export const DOMO_ICON = '🌐';
+
+export const DRONE_ICON = '🤖';
+
+export const TAMPER_ICON = '🌩️';
+
+export const COMMLOSS_ICON = '📡';
+
+export const VOCEO_ICON = '📢';
+
 export function applyVeterancyUpgrade(p) {
   p.veterancyLevel = (p.veterancyLevel || 0) + 1;
   const stepGain = 0.06 + (p.veterancyLevel - 1) * 0.025;
@@ -73,19 +83,115 @@ export function canFuseWeapons(stats) {
 }
 
 export function getUpgradeTagLabel(upg, stats) {
+  // Arma o pasiva nueva: indica qué hueco va a ocupar (p. ej. "ARMA NUEVA 3/4").
   if (ACTIVATOR_UPGRADE_IDS.has(upg.id)) {
-    return 'ACTIVAR';
+    return `ARMA NUEVA ${countOwnedWeapons(stats) + 1}/${MAX_WEAPON_SLOTS}`;
   }
   if (upg.isFallback) return 'EXTRA';
   const takenCount = Number(stats?.upgradeCounts?.[upg.id]) || 0;
+  if (upg.passive && takenCount === 0) {
+    return `PASIVA NUEVA ${countOwnedPassives(stats) + 1}/${MAX_PASSIVE_SLOTS}`;
+  }
   return upg.maxLevel ? `NV.${takenCount + 1}/${upg.maxLevel}` : `NV.${takenCount + 1}`;
 }
 
-// ¿Se puede ofrecer esta mejora? Cumple sus requisitos y no ha llegado a su nivel máximo.
+// ---------------------------------------------------------------------------
+// HUECOS DE ARMAS Y PASIVAS (como en Vampire Survivors)
+// Como mucho MAX_WEAPON_SLOTS armas y MAX_PASSIVE_SLOTS pasivas por partida. Con los huecos
+// llenos, el ticket ya no ofrece armas o pasivas NUEVAS, solo mejorar las que tienes: así cada
+// partida obliga a elegir build.
+// Cada mejora de UPGRADES lleva `weapon: '<id del arma>'` o `passive: true`.
+// La fusión (Rayo Omega Solar) junta el láser y el Domo-Fish en UN solo hueco: deja uno libre.
+// ---------------------------------------------------------------------------
+export const MAX_WEAPON_SLOTS = 4;
+export const MAX_PASSIVE_SLOTS = 4;
+
+// Armas posibles. isOwned dice si la llevas ahora mismo.
+export const WEAPON_SLOTS = [
+  { id: 'laser', icon: '🔴', name: 'Láser Táctico', isOwned: (p) => !p.fusionActive },
+  { id: 'fusion', icon: '☀️', name: 'Rayo Omega Solar', isOwned: (p) => Boolean(p.fusionActive) },
+  { id: 'domofish', icon: DOMO_ICON, name: 'Domo-Fish 360', isOwned: (p) => Boolean(p.domoFish?.enabled) && !p.fusionActive },
+  { id: 'tamper', icon: TAMPER_ICON, name: 'Ataque Tamper', isOwned: (p) => Boolean(p.tamper?.enabled) },
+  { id: 'comm_loss', icon: COMMLOSS_ICON, name: 'Pérdida de comunicación', isOwned: (p) => Boolean(p.commLoss?.enabled) },
+  { id: 'drones', icon: DRONE_ICON, name: 'Drones', isOwned: (p) => Boolean(p.dronesEnabled) },
+  { id: 'voceo', icon: VOCEO_ICON, name: 'Voceo', isOwned: (p) => Boolean(p.voceo?.enabled) }
+];
+
+const WEAPON_SLOT_BY_ID = new Map(WEAPON_SLOTS.map(w => [w.id, w]));
+
+export function isWeaponOwned(weaponId, stats) {
+  const w = WEAPON_SLOT_BY_ID.get(weaponId);
+  return Boolean(w && stats && w.isOwned(stats));
+}
+
+export function countOwnedWeapons(stats) {
+  let n = 0;
+  for (const w of WEAPON_SLOTS) if (w.isOwned(stats)) n++;
+  return n;
+}
+
+export function isPassiveOwned(upgId, stats) {
+  return (Number(stats?.upgradeCounts?.[upgId]) || 0) > 0;
+}
+
+export function countOwnedPassives(stats) {
+  let n = 0;
+  for (const u of UPGRADES) if (u.passive && isPassiveOwned(u.id, stats)) n++;
+  return n;
+}
+
+// Mantiene stats.weaponOrder / stats.passiveOrder en el orden en que se consiguieron (para el
+// HUD). Al fusionar, el Rayo Omega ocupa el hueco del láser y el del Domo-Fish queda libre.
+export function syncSlotOrder(p) {
+  let weapons = Array.isArray(p.weaponOrder) ? p.weaponOrder.slice() : ['laser'];
+  if (p.fusionActive && !weapons.includes('fusion')) {
+    const i = weapons.indexOf('laser');
+    if (i >= 0) weapons[i] = 'fusion';
+  }
+  weapons = weapons.filter(id => isWeaponOwned(id, p));
+  WEAPON_SLOTS.forEach(w => { if (w.isOwned(p) && !weapons.includes(w.id)) weapons.push(w.id); });
+  p.weaponOrder = weapons;
+
+  const passives = (Array.isArray(p.passiveOrder) ? p.passiveOrder : []).filter(id => isPassiveOwned(id, p));
+  UPGRADES.forEach(u => { if (u.passive && isPassiveOwned(u.id, p) && !passives.includes(u.id)) passives.push(u.id); });
+  p.passiveOrder = passives;
+  // El HUD solo redibuja los huecos cuando cambia este número.
+  p.slotVersion = (p.slotVersion || 0) + 1;
+}
+
+// Nivel de un arma para el HUD: 1 al activarla + cada mejora suya. Con la fusión se suman las
+// del láser y las del Domo-Fish. maxed = todas sus mejoras están al máximo.
+export function getWeaponSlotInfo(weaponId, stats) {
+  const counts = stats?.upgradeCounts || {};
+  const families = weaponId === 'fusion' ? ['laser', 'domofish'] : [weaponId];
+  let level = 1;
+  let maxed = true;
+  for (const u of UPGRADES) {
+    if (!families.includes(u.weapon) || ACTIVATOR_UPGRADE_IDS.has(u.id)) continue;
+    const c = Number(counts[u.id]) || 0;
+    level += c;
+    if (u.maxLevel && c < u.maxLevel) maxed = false;
+  }
+  // La fusión ya no admite mejoras del láser ni del Domo: se muestra como evolución.
+  if (weaponId === 'fusion') maxed = true;
+  return { ...WEAPON_SLOT_BY_ID.get(weaponId), level, maxed };
+}
+
+export function getPassiveSlotInfo(upgId, stats) {
+  const upg = UPGRADES.find(u => u.id === upgId);
+  const level = Number(stats?.upgradeCounts?.[upgId]) || 0;
+  return { id: upgId, icon: upg?.icon || '?', name: upg?.title || upgId, level, maxed: Boolean(upg?.maxLevel && level >= upg.maxLevel) };
+}
+
+// ¿Se puede ofrecer esta mejora? Cumple sus requisitos, no ha llegado a su nivel máximo y, si es
+// un arma o pasiva nueva, queda un hueco libre.
 export function isUpgradeAvailable(upg, stats) {
   if (upg.requires && !upg.requires(stats)) return false;
   const taken = Number(stats?.upgradeCounts?.[upg.id]) || 0;
-  return !upg.maxLevel || taken < upg.maxLevel;
+  if (upg.maxLevel && taken >= upg.maxLevel) return false;
+  if (upg.weapon && !isWeaponOwned(upg.weapon, stats) && countOwnedWeapons(stats) >= MAX_WEAPON_SLOTS) return false;
+  if (upg.passive && taken === 0 && countOwnedPassives(stats) >= MAX_PASSIVE_SLOTS) return false;
+  return true;
 }
 
 export function activateVoceo(p) {
@@ -93,19 +199,10 @@ export function activateVoceo(p) {
   p.voceo.timer = 0.3;
 }
 
-export const DOMO_ICON = '🌐';
-
-export const DRONE_ICON = '🤖';
-
-export const TAMPER_ICON = '🌩️';
-
-export const COMMLOSS_ICON = '📡';
-
-export const VOCEO_ICON = '📢';
-
 export const UPGRADES = [
   {
     id: 'firerate',
+    weapon: 'laser',
     maxLevel: 5,
     icon: '🔴',
     title: 'Overclocking',
@@ -115,6 +212,7 @@ export const UPGRADES = [
   },
   {
     id: 'damage',
+    weapon: 'laser',
     maxLevel: 5,
     icon: '🔴',
     title: 'Alta Potencia',
@@ -124,6 +222,7 @@ export const UPGRADES = [
   },
   {
     id: 'multishot',
+    weapon: 'laser',
     maxLevel: 4,
     icon: '🔴',
     title: 'Bi-Spectrum',
@@ -133,6 +232,7 @@ export const UPGRADES = [
   },
   {
     id: 'pierce',
+    weapon: 'laser',
     maxLevel: 4,
     icon: '🔴',
     title: 'Láser Perforante',
@@ -142,6 +242,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish360',
+    weapon: 'domofish',
     maxLevel: 1,
     icon: DOMO_ICON,
     title: 'Domo-Fish 360',
@@ -151,6 +252,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish_rays',
+    weapon: 'domofish',
     maxLevel: 5,
     icon: DOMO_ICON,
     title: 'Ráfaga Domo',
@@ -163,6 +265,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish_firerate',
+    weapon: 'domofish',
     maxLevel: 5,
     icon: DOMO_ICON,
     title: 'Cadencia Domo',
@@ -175,6 +278,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish_damage',
+    weapon: 'domofish',
     maxLevel: 5,
     icon: DOMO_ICON,
     title: 'Potencia Domo',
@@ -187,6 +291,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_attack',
+    weapon: 'tamper',
     maxLevel: 1,
     icon: TAMPER_ICON,
     title: 'Ataque Tamper',
@@ -196,6 +301,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_cd',
+    weapon: 'tamper',
     maxLevel: 5,
     icon: TAMPER_ICON,
     title: 'Pulso Tamper',
@@ -205,6 +311,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_targets',
+    weapon: 'tamper',
     maxLevel: 5,
     icon: TAMPER_ICON,
     title: 'Arco Tamper',
@@ -214,6 +321,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_dmg',
+    weapon: 'tamper',
     maxLevel: 5,
     icon: TAMPER_ICON,
     title: 'Voltaje Tamper',
@@ -223,6 +331,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_attack',
+    weapon: 'comm_loss',
     maxLevel: 1,
     icon: COMMLOSS_ICON,
     title: 'Pérdida de comunicación parcial',
@@ -232,6 +341,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_cd',
+    weapon: 'comm_loss',
     maxLevel: 5,
     icon: COMMLOSS_ICON,
     title: 'Interferencia Continua',
@@ -241,6 +351,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_targets',
+    weapon: 'comm_loss',
     maxLevel: 5,
     icon: COMMLOSS_ICON,
     title: 'Caída de Red Masiva',
@@ -253,6 +364,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_duration',
+    weapon: 'comm_loss',
     maxLevel: 5,
     icon: COMMLOSS_ICON,
     title: 'Reconexión Lenta',
@@ -262,6 +374,7 @@ export const UPGRADES = [
   },
   {
     id: 'orbital',
+    weapon: 'drones',
     maxLevel: 1,
     icon: DRONE_ICON,
     title: 'Dron de Vigilancia',
@@ -271,6 +384,7 @@ export const UPGRADES = [
   },
   {
     id: 'drone_count',
+    weapon: 'drones',
     maxLevel: 5,
     icon: DRONE_ICON,
     title: 'Enjambre de Drones',
@@ -280,6 +394,7 @@ export const UPGRADES = [
   },
   {
     id: 'drone_speed',
+    weapon: 'drones',
     maxLevel: 4,
     icon: DRONE_ICON,
     title: 'Propulsores de Dron',
@@ -289,6 +404,7 @@ export const UPGRADES = [
   },
   {
     id: 'drone_area',
+    weapon: 'drones',
     maxLevel: 5,
     icon: DRONE_ICON,
     title: 'Alcance de Dron',
@@ -298,6 +414,7 @@ export const UPGRADES = [
   },
   {
     id: 'global_damage',
+    passive: true,
     maxLevel: 5,
     icon: '☢️',
     title: 'Operativa',
@@ -306,6 +423,7 @@ export const UPGRADES = [
   },
   {
     id: 'global_firerate',
+    passive: true,
     maxLevel: 5,
     icon: '☕',
     title: 'Cafeína',
@@ -314,6 +432,7 @@ export const UPGRADES = [
   },
   {
     id: 'speed',
+    passive: true,
     maxLevel: 4,
     icon: '🥾',
     title: 'Botas de seguridad',
@@ -322,6 +441,7 @@ export const UPGRADES = [
   },
   {
     id: 'maxhp',
+    passive: true,
     maxLevel: 5,
     icon: '❤️',
     title: 'Blindaje Reforzado',
@@ -331,6 +451,7 @@ export const UPGRADES = [
   },
   {
     id: 'veterancy',
+    passive: true,
     maxLevel: 5,
     icon: '🛡️',
     title: 'Veteranía',
@@ -340,6 +461,7 @@ export const UPGRADES = [
   },
   {
     id: 'magnet',
+    passive: true,
     maxLevel: 4,
     icon: '🧲',
     title: 'Imán de Suministros',
@@ -348,6 +470,7 @@ export const UPGRADES = [
   },
   {
     id: 'voceo',
+    weapon: 'voceo',
     maxLevel: 1,
     icon: VOCEO_ICON,
     title: 'Voceo',
@@ -357,6 +480,7 @@ export const UPGRADES = [
   },
   {
     id: 'voceo_dmg',
+    weapon: 'voceo',
     maxLevel: 5,
     icon: VOCEO_ICON,
     title: 'Volumen',
@@ -366,6 +490,7 @@ export const UPGRADES = [
   },
   {
     id: 'voceo_area',
+    weapon: 'voceo',
     maxLevel: 5,
     icon: VOCEO_ICON,
     title: 'Megáfono',
@@ -375,6 +500,7 @@ export const UPGRADES = [
   },
   {
     id: 'luck',
+    passive: true,
     maxLevel: 5,
     icon: '🍀',
     title: 'Suerte',

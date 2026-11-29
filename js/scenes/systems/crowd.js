@@ -46,7 +46,8 @@ export const CrowdMethods = {
     for (let i = 0; i < n; i++) {
       const e = enemies[i];
       const b = e.body;
-      if (!e.active || !b || !b.enable) continue;
+      // _noCrowd: la estampida de ¡EVACUACIÓN! atraviesa a la multitud y los obstáculos.
+      if (!e.active || !b || !b.enable || e._noCrowd) continue;
       const left = e.x + e.scaleX * (b.offset.x - e.displayOriginX);
       const top = e.y + e.scaleY * (b.offset.y - e.displayOriginY);
       S.cx.push(left + b.halfWidth);

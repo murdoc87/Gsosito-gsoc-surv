@@ -1,12 +1,12 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y fusión de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=33';
-import { AudioSys } from '../../audio.js?v=33';
-import { canFuseWeapons, getUpgradeTagLabel, isUpgradeAvailable, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=33';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=33';
-import { checkOrientation } from '../../orientation.js?v=33';
-import { formatTime } from '../../utils.js?v=33';
+import Phaser from '../../phaser.js?v=34';
+import { AudioSys } from '../../audio.js?v=34';
+import { canFuseWeapons, getUpgradeTagLabel, isUpgradeAvailable, syncSlotOrder, countOwnedWeapons, countOwnedPassives, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=34';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=34';
+import { checkOrientation } from '../../orientation.js?v=34';
+import { formatTime } from '../../utils.js?v=34';
 
 // Sube un nivel y encola su ticket.
 // Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
@@ -92,6 +92,7 @@ export const LevelUpMethods = {
           <div class="thermal-header-text">
             <div class="thermal-prompt">${rareFourChoice ? '🎆 Ticket dorado: elige tu mejora, operador:' : 'Elige tu mejora, operador:'}</div>
             <div class="thermal-meta">CRA SUMINISTRO TÉRMICO · TICKET #${ticketNum} · NV.${ticketLevel} · ${formatTime(this.elapsedTime)}</div>
+            <div class="thermal-meta">ARMAS ${countOwnedWeapons(st)}/${MAX_WEAPON_SLOTS} · PASIVAS ${countOwnedPassives(st)}/${MAX_PASSIVE_SLOTS}</div>
           </div>
         </div>
         <div class="thermal-items cols-${pool.length}" id="thermal-items-list" style="--cols:${pool.length}"></div>
@@ -160,6 +161,8 @@ export const LevelUpMethods = {
           st.upgradeCounts[upg.id] = (Number(st.upgradeCounts[upg.id]) || 0) + 1;
           upg.apply(st, this);
           const triggeredFusion = this.checkAndTriggerFusion(st);
+          // Huecos del HUD (la fusión junta láser + Domo-Fish en un solo hueco).
+          syncSlotOrder(st);
           this.syncDrones(st.dronesEnabled ? st.orbitals : 0);
           this._currentTicketHasFireworks = false;
           this.clearFireworks();

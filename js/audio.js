@@ -102,6 +102,12 @@ export const AudioSys = {
     this.playTone(150, 'sawtooth', 0.36, 0.11, 32);
     setTimeout(() => this.playTone(95, 'square', 0.28, 0.08, 28), 55);
   },
+  // Sirena de ¡EVACUACIÓN!: dos tonos que suben y bajan, 4 veces.
+  evacuationSiren() {
+    [0, 1, 2, 3].forEach(i => setTimeout(() => {
+      this.playTone(i % 2 ? 660 : 880, 'square', 0.22, 0.04, i % 2 ? 880 : 660);
+    }, i * 240));
+  },
   hordeAlert() {
     [220, 180, 220].forEach((f, i) => {
       setTimeout(() => this.playTone(f, 'sawtooth', 0.22, 0.07, f * 0.75), i * 320);

@@ -1,10 +1,11 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=33';
-import { AudioSys } from '../../audio.js?v=33';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=33';
-import { PARTES } from '../../data/inspector.js?v=33';
+import Phaser from '../../phaser.js?v=34';
+import { AudioSys } from '../../audio.js?v=34';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=34';
+import { PARTES } from '../../data/inspector.js?v=34';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=34';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -31,6 +32,14 @@ const HUD_BAR_SEGMENT = 10; // separación de las muescas de las barras
 // Franjas de color de arriba abajo (9 px de relleno): brillo, tono, sombra.
 const HP_ROWS = [0xfecaca, 0xf87171, 0xef4444, 0xef4444, 0xdc2626, 0xdc2626, 0xb91c1c, 0x991b1b, 0x7f1d1d];
 const XP_ROWS = [0xe0f2fe, 0x7dd3fc, 0x38bdf8, 0x38bdf8, 0x0ea5e9, 0x0284c7, 0x2563eb, 0x1d4ed8, 0x1e3a8a];
+
+// Huecos de armas (fila de arriba) y pasivas (fila de abajo), a la derecha del panel de vida.
+const HUD_SLOTS = { x: HUD_PANEL.x + HUD_PANEL.w + 6, y: HUD_PANEL.y, size: 20, gap: 3, rowGap: 4 };
+const SLOT_COLORS = {
+  weapon: { border: 0xf97316, fill: 0x2a1608 },
+  passive: { border: 0x38bdf8, fill: 0x08182a },
+  maxed: 0xfacc15
+};
 
 export const HudMethods = {
   createHUD() {
@@ -141,6 +150,8 @@ export const HudMethods = {
       padding: { x: 10, y: 5 }
     }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
+    this.createHudSlots(fontStyle);
+
     this.bossHudGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH);
 
     this.bossHudNameText = this.add.text(this.scale.width / 2, this.scale.height - 42, '', {
@@ -154,6 +165,84 @@ export const HudMethods = {
       fontSize: '10px',
       color: '#ffffff'
     }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+  },
+
+  // Huecos de armas y pasivas: un Graphics para los marcos y, por hueco, un texto con el icono y
+  // otro con el nivel. Solo se redibujan cuando cambia algo (stats.slotVersion, ver syncSlotOrder).
+  createHudSlots(fontStyle) {
+    this.hudSlotGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH);
+    this.hudSlotItems = [];
+    const { x, y, size, gap, rowGap } = HUD_SLOTS;
+    const rows = [['weapon', MAX_WEAPON_SLOTS], ['passive', MAX_PASSIVE_SLOTS]];
+    rows.forEach(([kind, count], row) => {
+      for (let i = 0; i < count; i++) {
+        const sx = x + i * (size + gap);
+        const sy = y + row * (size + rowGap);
+        const icon = this.add.text(sx + size / 2, sy + size / 2, '', {
+          fontFamily: 'sans-serif',
+          fontSize: '12px',
+          resolution: fontStyle.resolution
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+        const level = this.add.text(sx + size + 1, sy + size + 2, '', {
+          ...fontStyle,
+          fontSize: '8px',
+          color: '#ffffff'
+        }).setOrigin(1, 1).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 3).setVisible(false);
+        this.hudSlotItems.push({ kind, sx, sy, icon, level });
+      }
+    });
+    this._hudSlotsKey = null;
+  },
+
+  updateHudSlots(st) {
+    if (!this.hudSlotGraphics) return;
+    const show = this.isInActiveRun();
+    const key = show ? `${st.slotVersion || 0}|${(st.weaponOrder || []).join(',')}|${(st.passiveOrder || []).join(',')}` : 'hidden';
+    // Partida nueva = objeto stats nuevo: se redibuja aunque coincida la clave.
+    if (key === this._hudSlotsKey && this._hudSlotsStats === st) return;
+    this._hudSlotsKey = key;
+    this._hudSlotsStats = st;
+
+    const g = this.hudSlotGraphics;
+    g.clear();
+    if (!show) {
+      this.hudSlotItems.forEach(it => { it.icon.setVisible(false); it.level.setVisible(false); });
+      return;
+    }
+
+    const weapons = (st.weaponOrder || []).map(id => getWeaponSlotInfo(id, st));
+    const passives = (st.passiveOrder || []).map(id => getPassiveSlotInfo(id, st));
+    let wi = 0;
+    let pi = 0;
+    const size = HUD_SLOTS.size;
+    this.hudSlotItems.forEach(it => {
+      const info = it.kind === 'weapon' ? weapons[wi++] : passives[pi++];
+      const colors = SLOT_COLORS[it.kind];
+      // Sombra + fondo
+      g.fillStyle(0x000000, 0.55);
+      g.fillRect(it.sx + 1, it.sy + 1, size, size);
+      g.fillStyle(info ? colors.fill : 0x0b0f17, info ? 0.92 : 0.6);
+      g.fillRect(it.sx, it.sy, size, size);
+      if (info) {
+        const border = info.maxed ? SLOT_COLORS.maxed : colors.border;
+        g.lineStyle(1, 0x000000, 1);
+        g.strokeRect(it.sx - 0.5, it.sy - 0.5, size + 1, size + 1);
+        g.lineStyle(1, border, 1);
+        g.strokeRect(it.sx + 0.5, it.sy + 0.5, size - 1, size - 1);
+        // Brillo arriba a la izquierda (pixel art)
+        g.fillStyle(0xffffff, 0.18);
+        g.fillRect(it.sx + 1, it.sy + 1, size - 2, 1);
+        it.icon.setText(info.icon).setVisible(true);
+        const label = info.maxed ? 'MAX' : String(info.level);
+        it.level.setText(label).setColor(info.maxed ? '#facc15' : '#ffffff').setVisible(true);
+      } else {
+        // Hueco vacío: marco gris apagado
+        g.lineStyle(1, 0x334155, 0.9);
+        g.strokeRect(it.sx + 0.5, it.sy + 0.5, size - 1, size - 1);
+        it.icon.setVisible(false);
+        it.level.setVisible(false);
+      }
+    });
   },
 
   // Placa del panel en pixel art: metal oscuro con degradado tramado, bisel, líneas de escaneo,
@@ -439,6 +528,7 @@ export const HudMethods = {
       }
     }
 
+    this.updateHudSlots(st);
     this.updateBossHUD();
     this.updatePortalArrowHUD();
 

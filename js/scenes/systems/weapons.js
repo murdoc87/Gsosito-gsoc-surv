@@ -1,13 +1,81 @@
 // @ts-nocheck
 // Armas del jugador (Domo-Fish, fusión, Tamper, Pérdida de comunicación, drones, bomba).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=33';
-import { AudioSys } from '../../audio.js?v=33';
-import { ZDRINK } from '../../data/powerups.js?v=33';
-import { getParteMult } from '../../data/inspector.js?v=33';
-import { getWorldEntityDepth, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
+import Phaser from '../../phaser.js?v=34';
+import { AudioSys } from '../../audio.js?v=34';
+import { ZDRINK } from '../../data/powerups.js?v=34';
+import { getParteMult } from '../../data/inspector.js?v=34';
+import { getWorldEntityDepth, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=34';
 
 export const WeaponMethods = {
+  // ---------------------------------------------------------------------------
+  // POOL DE PROYECTILES (jugador y enemigos)
+  // Antes cada disparo creaba un sprite con cuerpo de física nuevo y un temporizador para
+  // destruirlo: con Domo-Fish a 36 rayos, la fusión y los jefes disparando, en móvil eso generaba
+  // mucha basura para el recolector. Ahora un proyectil "muerto" se desactiva (sin cuerpo, oculto)
+  // y el siguiente disparo lo reutiliza. El tiempo de vida se descuenta en updateProjectileLifetimes()
+  // (desde update(), así que se para en pausa y en los tickets, igual que antes el temporizador).
+  // ---------------------------------------------------------------------------
+  acquireProjectile(group, x, y, texKey) {
+    const children = group.getChildren();
+    let proj = null;
+    for (let i = 0; i < children.length; i++) {
+      if (!children[i].active) { proj = children[i]; break; }
+    }
+    if (!proj) return group.create(x, y, texKey);
+    proj.setTexture(texKey);
+    proj.setScale(1).setRotation(0).setAlpha(1).clearTint();
+    // Caja de colisión del tamaño de la textura nueva (quita también el círculo si lo tenía).
+    proj.body.setSize();
+    proj.body.setAngularVelocity(0);
+    proj.enableBody(true, x, y, true, true);
+    return proj;
+  },
+
+  // Devuelve el proyectil al pool (en lugar de destroy()).
+  releaseProjectile(proj) {
+    if (!proj || !proj.active) return;
+    proj.disableBody(true, true);
+  },
+
+  // Proyectil del jugador. Reutiliza el objeto de datos para no crear basura en cada disparo.
+  spawnPlayerProjectile(texKey, angle, speed, depth, damage, pierce, lifeMs, opts = {}) {
+    const proj = this.acquireProjectile(this.projectiles, this.player.x, this.player.y - 8, texKey);
+    proj.setDepth(depth);
+    if (opts.scale != null) proj.setScale(opts.scale);
+    proj.setRotation(angle);
+    proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+    let d = proj.getData('proj');
+    if (!d) {
+      d = { hitList: [] };
+      proj.setData('proj', d);
+    }
+    d.damage = damage;
+    d.pierce = pierce;
+    d.isFusion = Boolean(opts.isFusion);
+    d.life = lifeMs / 1000;
+    d.hitList.length = 0;
+    return proj;
+  },
+
+  // Cuenta atrás de la vida de los proyectiles de los dos grupos.
+  updateProjectileLifetimes(dt) {
+    this.tickProjectileGroup(this.projectiles, 'proj', dt);
+    this.tickProjectileGroup(this.enemyProjectiles, 'enemyProj', dt);
+  },
+
+  tickProjectileGroup(group, dataKey, dt) {
+    const list = group.getChildren();
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p.active) continue;
+      const d = p.getData(dataKey);
+      if (!d || d.life == null) continue;
+      d.life -= dt;
+      if (d.life <= 0) this.releaseProjectile(p);
+    }
+  },
+
   fireDomoFish360(st) {
     if (st?.fusionActive) return;
     const df = st?.domoFish;
@@ -20,11 +88,7 @@ export const WeaponMethods = {
 
     for (let i = 0; i < rays; i++) {
       const angle = offset + i * step;
-      const proj = this.projectiles.create(this.player.x, this.player.y - 8, 'domo_laser').setDepth(getWorldEntityDepth(this.player.y, 6000));
-      proj.setRotation(angle);
-      proj.setVelocity(Math.cos(angle) * df.projectileSpeed, Math.sin(angle) * df.projectileSpeed);
-      proj.setData('proj', { damage: finalDmg, pierce: df.pierce, hitList: [] });
-      this.time.delayedCall(1200, () => { if (proj.active) proj.destroy(); });
+      this.spawnPlayerProjectile('domo_laser', angle, df.projectileSpeed, getWorldEntityDepth(this.player.y, 6000), finalDmg, df.pierce, 1200);
     }
 
     df.ringOffset = offset + step * 0.5;
@@ -49,17 +113,7 @@ export const WeaponMethods = {
 
     for (let i = 0; i < ringRays; i++) {
       const angle = ringOffset + i * step;
-      const proj = this.projectiles.create(this.player.x, this.player.y - 8, 'fusion_laser').setDepth(getWorldEntityDepth(this.player.y, 6010));
-      proj.setScale(0.95);
-      proj.setRotation(angle);
-      proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
-      proj.setData('proj', {
-        damage: combinedBaseDmg,
-        pierce,
-        isFusion: true,
-        hitList: []
-      });
-      this.time.delayedCall(1050, () => { if (proj.active) proj.destroy(); });
+      this.spawnPlayerProjectile('fusion_laser', angle, speed, getWorldEntityDepth(this.player.y, 6010), combinedBaseDmg, pierce, 1050, { scale: 0.95, isFusion: true });
     }
     st.fusionRingOffset = ringOffset + step * 0.5;
 
@@ -76,17 +130,8 @@ export const WeaponMethods = {
       const spread = 0.18;
       for (let j = 0; j < extraCount; j++) {
         const aimAngle = baseAngle + (j - (extraCount - 1) / 2) * spread;
-        const proj = this.projectiles.create(this.player.x, this.player.y - 8, 'fusion_laser').setDepth(getWorldEntityDepth(this.player.y, 6015));
-        proj.setScale(1.0);
-        proj.setRotation(aimAngle);
-        proj.setVelocity(Math.cos(aimAngle) * (speed * 1.02), Math.sin(aimAngle) * (speed * 1.02));
-        proj.setData('proj', {
-          damage: Math.round(combinedBaseDmg * 0.85),
-          pierce: Math.min(3, pierce),
-          isFusion: true,
-          hitList: []
-        });
-        this.time.delayedCall(920, () => { if (proj.active) proj.destroy(); });
+        this.spawnPlayerProjectile('fusion_laser', aimAngle, speed * 1.02, getWorldEntityDepth(this.player.y, 6015),
+          Math.round(combinedBaseDmg * 0.85), Math.min(3, pierce), 920, { isFusion: true });
       }
     }
 
@@ -286,7 +331,7 @@ export const WeaponMethods = {
 
     this.damageEnemy(enemy, pData.damage);
     pData.pierce--;
-    if (pData.pierce <= 0) proj.destroy();
+    if (pData.pierce <= 0) this.releaseProjectile(proj);
   },
 
   // Temporizadores y disparo de todas las armas del jugador.
@@ -371,11 +416,7 @@ export const WeaponMethods = {
         const overflowIdx = i - targets.length;
         angle = primaryAngle + (overflowIdx + 1) * spread * (overflowIdx % 2 === 0 ? 1 : -1);
       }
-      const proj = this.projectiles.create(this.player.x, this.player.y - 8, 'laser').setDepth(getWorldEntityDepth(this.player.y, 6000));
-      proj.setRotation(angle);
-      proj.setVelocity(Math.cos(angle) * st.weapon.projectileSpeed, Math.sin(angle) * st.weapon.projectileSpeed);
-      proj.setData('proj', { damage: finalLaserDmg, pierce: st.weapon.pierce, hitList: [] });
-      this.time.delayedCall(900, () => { if (proj.active) proj.destroy(); });
+      this.spawnPlayerProjectile('laser', angle, st.weapon.projectileSpeed, getWorldEntityDepth(this.player.y, 6000), finalLaserDmg, st.weapon.pierce, 900);
     }
     AudioSys.shoot();
   },
@@ -388,6 +429,15 @@ export const WeaponMethods = {
     const droneDmg = Math.max(1, Math.round(14 * (st.globalDamageMult || 1)));
     const hitR = 26;
     const hitRSq = hitR * hitR;
+    // Reloj propio de los drones (solo avanza jugando). Cada enemigo guarda a partir de qué
+    // momento puede volver a recibir un golpe de dron (DRONE_HIT_INTERVAL s, venga del dron que venga).
+    // Antes el enfriamiento solo bajaba mientras el enemigo tocaba un dron, y una vez por cada
+    // dron que lo tocara: tras un golpe se quedaba "congelado" hasta el siguiente contacto (el
+    // siguiente dron tenía que estar 0,35 s encima para golpear) y con varios drones encima bajaba
+    // el doble o el triple de rápido.
+    this._droneClock = (this._droneClock || 0) + dt;
+    const clock = this._droneClock;
+    const DRONE_HIT_INTERVAL = 0.35;
 
     for (let idx = 0; idx < this.drones.length; idx++) {
       const drone = this.drones[idx];
@@ -412,10 +462,8 @@ export const WeaponMethods = {
         if (dx * dx + dy * dy >= hitRSq) continue;
         const eData = enemy.getData('enemy');
         if (!eData || eData.hp <= 0) continue;
-        // Contador propio (antes compartía orbCd con los orbes del jefe).
-        eData.droneHitCd = (eData.droneHitCd ?? 0) - dt;
-        if (eData.droneHitCd <= 0) {
-          eData.droneHitCd = 0.35;
+        if (eData.droneNextHitAt == null || clock >= eData.droneNextHitAt) {
+          eData.droneNextHitAt = clock + DRONE_HIT_INTERVAL;
           this.damageEnemy(enemy, droneDmg);
         }
       }

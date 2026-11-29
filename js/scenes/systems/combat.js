@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=33';
-import { AudioSys } from '../../audio.js?v=33';
-import { getXpValueByTier } from '../../data/enemies.js?v=33';
-import { ZDRINK } from '../../data/powerups.js?v=33';
-import { getParteMult } from '../../data/inspector.js?v=33';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=33';
+import Phaser from '../../phaser.js?v=34';
+import { AudioSys } from '../../audio.js?v=34';
+import { getXpValueByTier } from '../../data/enemies.js?v=34';
+import { ZDRINK } from '../../data/powerups.js?v=34';
+import { getParteMult } from '../../data/inspector.js?v=34';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=34';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -258,7 +258,7 @@ export const CombatMethods = {
     });
     // damageEnemy puede haber terminado el nivel (Coloso) y vaciado los grupos: se recorre una copia.
     [...this.enemyProjectiles.getChildren()].forEach(p => {
-      if (p && p.active && (p.x - px) ** 2 + (p.y - py) ** 2 <= radiusSq) p.destroy();
+      if (p && p.active && (p.x - px) ** 2 + (p.y - py) ** 2 <= radiusSq) this.releaseProjectile(p);
     });
 
     // Efectos: destello, temblor, anillo que se expande y texto.
@@ -299,7 +299,7 @@ export const CombatMethods = {
     const pData = saw.getData('enemyProj');
     if (!st || !pData) return;
 
-    saw.destroy();
+    this.releaseProjectile(saw);
     const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012 });
     // Hojas del Inspector: además del daño, te ponen un parte.
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
