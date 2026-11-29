@@ -3,7 +3,8 @@
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 import { AudioSys } from '../../audio.js?v=33';
 import { SHOP_UPGRADES } from '../../data/shop.js?v=33';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=33';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=33';
+import { LEVELS } from '../../data/levels.js?v=33';
 import { loadMeta, saveMeta, resetMeta, getUpgradeCost, refreshMenuChatarraUI } from '../../meta.js?v=33';
 
 export const UiMethods = {
@@ -25,6 +26,7 @@ export const UiMethods = {
     if (confirmResetModal) confirmResetModal.classList.add('hidden');
     if (optionsModal) optionsModal.classList.add('hidden');
     if (charactersModal) charactersModal.classList.add('hidden');
+    if (levelSelectModal) levelSelectModal.classList.add('hidden');
     if (upgradesModal) upgradesModal.classList.add('hidden');
     document.body.classList.remove('shop-modal-open');
     levelupScreen.classList.add('hidden');
@@ -162,11 +164,20 @@ export const UiMethods = {
     if (this._uiBound) return;
     this._uiBound = true;
 
+    // "Empezar turno" abre la selección de turno; la partida empieza al elegir uno.
     const startBtn = document.getElementById('start-btn');
     if (startBtn) {
       startBtn.onclick = (e) => {
         e.stopPropagation();
-        this.startGame();
+        this.openLevelSelect();
+      };
+    }
+
+    const closeLevelSelectBtn = document.getElementById('close-level-select-btn');
+    if (closeLevelSelectBtn) {
+      closeLevelSelectBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (levelSelectModal) levelSelectModal.classList.add('hidden');
       };
     }
 
@@ -331,6 +342,78 @@ export const UiMethods = {
         toastEl.classList.add('hidden');
       };
     }
+  },
+
+  // Selección de turno: una tarjeta por cada turno de data/levels.js. Los bloqueados no se pueden elegir.
+  openLevelSelect() {
+    if (!levelSelectModal) {
+      this.startGame();
+      return;
+    }
+    this.renderLevelSelect();
+    levelSelectModal.classList.remove('hidden');
+  },
+
+  renderLevelSelect() {
+    const container = document.getElementById('level-cards');
+    const hint = document.getElementById('level-select-hint');
+    if (!container) return;
+    container.innerHTML = '';
+    if (hint) hint.textContent = 'Elige un turno para empezar.';
+
+    LEVELS.forEach(level => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `level-card${level.unlocked ? '' : ' is-locked'}`;
+      card.setAttribute('aria-label', level.unlocked ? level.name : `${level.name} (bloqueado)`);
+
+      // Ilustración: degradado + icono de fondo, y encima la imagen si existe.
+      const art = document.createElement('div');
+      art.className = 'level-card-art';
+      art.style.background = level.gradient;
+      const artIcon = document.createElement('span');
+      artIcon.className = 'level-card-art-icon';
+      artIcon.textContent = level.icon;
+      art.appendChild(artIcon);
+      if (level.img) {
+        const img = document.createElement('img');
+        img.className = 'level-card-img';
+        img.alt = '';
+        img.onerror = () => img.remove();
+        img.src = level.img;
+        art.appendChild(img);
+      }
+      if (!level.unlocked) {
+        const lock = document.createElement('div');
+        lock.className = 'level-card-lock';
+        lock.innerHTML = '<span>🔒</span><small>BLOQUEADO</small>';
+        art.appendChild(lock);
+      }
+      card.appendChild(art);
+
+      const info = document.createElement('div');
+      info.className = 'level-card-info';
+      info.innerHTML = `<strong>${level.name}</strong><small>${level.hours}</small>`;
+      card.appendChild(info);
+
+      card.onclick = (e) => {
+        e.stopPropagation();
+        AudioSys.init();
+        if (!level.unlocked) {
+          card.classList.remove('shake');
+          void card.offsetWidth; // reinicia la animación
+          card.classList.add('shake');
+          if (hint) hint.textContent = `🔒 ${level.name}: bloqueado. ¡Próximamente!`;
+          return;
+        }
+        if (levelSelectModal) levelSelectModal.classList.add('hidden');
+        this.startGame(level.id);
+      };
+      card.onmouseenter = () => {
+        if (hint) hint.textContent = level.unlocked ? `${level.name} · ${level.desc}` : `🔒 ${level.name}: próximamente.`;
+      };
+      container.appendChild(card);
+    });
   },
 
   openUpgradesModal() {

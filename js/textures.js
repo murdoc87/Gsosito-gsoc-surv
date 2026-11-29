@@ -485,6 +485,57 @@ export function buildAllTextures(scene) {
     pxRect(g, 15, 14, 2, 2, '#38bdf8');
   });
 
+  // Flecha de brújula del HUD (apunta a la derecha; se gira y se tiñe al usarla). Va en blanco y
+  // grises para que el tinte dé el color (portal cian, cofre/puerta dorado) y conserve el volumen.
+  // Columnas de la punta: x 11-21, cada una 1 px más baja por arriba y por abajo; cola: x 2-11.
+  registerCanvasTexture(scene, 'hud_arrow', 24, 24, (g) => {
+    const spans = [];
+    for (let x = 2; x <= 10; x++) spans.push([x, 9, 14]);              // cola (6 px de alto)
+    for (let x = 11; x <= 21; x++) { const h = 22 - x; spans.push([x, 12 - h, 11 + h]); } // punta
+    // Contorno oscuro de 1 px
+    spans.forEach(([x, y0, y1]) => pxRect(g, x - 1, y0 - 1, 3, y1 - y0 + 3, '#0b0f17'));
+    // Relleno: claro arriba, medio en el centro, sombra abajo
+    spans.forEach(([x, y0, y1]) => {
+      const mid = Math.round((y0 + y1) / 2);
+      pxRect(g, x, y0, 1, mid - y0 + 1, '#ffffff');
+      pxRect(g, x, mid + 1, 1, y1 - mid, '#b8bcc6');
+    });
+    // Brillo en el borde superior de la punta y muesca en la cola
+    for (let x = 12; x <= 18; x++) pxRect(g, x, 12 - (22 - x) + 1, 1, 1, '#ffffff');
+    pxRect(g, 2, 11, 2, 2, '#0b0f17');
+  });
+
+  // Cofre del Operador Corrupto: madera morada, herrajes dorados y cerradura que brilla.
+  registerCanvasTexture(scene, 'corrupt_chest', 36, 32, (g) => {
+    pxRect(g, 4, 27, 28, 4, 'rgba(0,0,0,0.5)');
+    pxRect(g, 2, 7, 32, 22, '#090d14');
+    // tapa
+    pxRect(g, 3, 8, 30, 7, '#3b0764');
+    pxRect(g, 4, 9, 28, 3, '#6b21a8');
+    pxRect(g, 4, 8, 28, 1, '#c084fc');
+    // cuerpo
+    pxRect(g, 3, 16, 30, 12, '#2e1065');
+    pxRect(g, 4, 17, 28, 4, '#4c1d95');
+    pxRect(g, 3, 15, 30, 1, '#090d14');
+    // herrajes
+    pxRect(g, 3, 8, 3, 20, '#facc15');
+    pxRect(g, 30, 8, 3, 20, '#facc15');
+    pxRect(g, 4, 8, 1, 20, '#fef08a');
+    pxRect(g, 3, 26, 30, 2, '#ca8a04');
+    pxRect(g, 6, 14, 24, 1, '#ca8a04');
+    // runas
+    pxRect(g, 9, 20, 2, 5, '#e879f9');
+    pxRect(g, 8, 22, 4, 1, '#e879f9');
+    pxRect(g, 25, 20, 2, 5, '#e879f9');
+    pxRect(g, 24, 22, 4, 1, '#e879f9');
+    // cerradura
+    pxRect(g, 14, 12, 8, 10, '#090d14');
+    pxRect(g, 15, 13, 6, 8, '#facc15');
+    pxRect(g, 16, 14, 4, 5, '#a21caf');
+    pxRect(g, 17, 15, 2, 2, '#f5d0fe');
+    pxRect(g, 17, 18, 2, 2, '#090d14');
+  });
+
   registerCanvasTexture(scene, 'chapa_fallback', 16, 16, (g) => {
     pxRect(g, 4, 1, 8, 14, '#090d14');
     pxRect(g, 1, 4, 14, 8, '#090d14');

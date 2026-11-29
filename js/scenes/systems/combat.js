@@ -27,6 +27,8 @@ export const CombatMethods = {
         isCrit = true;
       }
     }
+    // Escudo temporal (p. ej. la sobrecarga del Operador Corrupto).
+    if (eData.damageTakenMult != null) dmg = Math.max(1, Math.round(dmg * eData.damageTakenMult));
     eData.hp -= dmg;
 
     if (eData.isBoss) {
@@ -62,9 +64,13 @@ export const CombatMethods = {
       this.score += eData.xp * 20;
       AudioSys.kill();
 
+      // El Operador no te devuelve al mapa: deja un cofre en la sala (ver corruptOperator.js).
       if (wasCorruptOperator && this.inCraDimension) {
+        const { x, y, flipX } = enemy;
+        const texKey = enemy.texture.key;
+        const frameName = enemy.frame.name;
         enemy.destroy();
-        this.exitCraDimension(true);
+        this.onCorruptOperatorDefeated(x, y, texKey, frameName, flipX);
         return;
       }
 
@@ -322,6 +328,14 @@ export const CombatMethods = {
     const gData = gem.getData('gem');
     if (!st || !gData) return;
 
+    // Cofre del Operador Corrupto: no se puede coger mientras cae.
+    if (gData.type === 'corrupt_chest') {
+      if (!gData.ready) return;
+      gem.destroy();
+      this.openCorruptRewardChest(gem.x, gem.y);
+      return;
+    }
+
     gem.destroy();
 
     if (gData.type === 'boss_chest') {
@@ -348,7 +362,7 @@ export const CombatMethods = {
       this.gems.getChildren().forEach(otherGem => {
         if (!otherGem || !otherGem.active) return;
         const ogData = otherGem.getData('gem');
-        if (!ogData || ogData.type === 'boss_chest') return;
+        if (!ogData || ogData.isChest) return;
         ogData.magnetPulled = true;
       });
       AudioSys.magnetPickup();
@@ -384,6 +398,7 @@ export const CombatMethods = {
 
     chest.setData('gem', {
       type: 'boss_chest',
+      isChest: true,
       value: scrapAmount,
       beamGfx: null,
       beamTween: null
@@ -553,7 +568,8 @@ export const CombatMethods = {
       const gem = gems[i];
       if (!gem.active) continue;
       const gData = gem.getData('gem');
-      if (gData && gData.type === 'boss_chest') {
+      // Los cofres no se atraen hacia el jugador: hay que ir a por ellos.
+      if (gData && gData.isChest) {
         setDepthIfChanged(gem, getWorldEntityDepth(gem.y, 5));
         if (gData.beamGfx) setDepthIfChanged(gData.beamGfx, getWorldEntityDepth(gem.y, 4));
       } else {

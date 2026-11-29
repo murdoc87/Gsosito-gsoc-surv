@@ -266,7 +266,8 @@ export const EnemyMethods = {
   },
 
   // Crea un proyectil enemigo que viaja en línea recta y se autodestruye tras lifeMs.
-  // opts: depth, scale, tint, bodyCircle [radio, offX, offY], angularVelocity.
+  // opts: depth, scale, tint, bodyCircle [radio, offX, offY], angularVelocity,
+  //       trail (color de la estela que le dibuja la Sala CRA).
   spawnEnemyProjectile(x, y, texKey, angle, speed, damage, lifeMs, opts = {}) {
     const proj = this.enemyProjectiles.create(x, y, texKey);
     if (opts.depth != null) proj.setDepth(opts.depth);
@@ -275,7 +276,7 @@ export const EnemyMethods = {
     if (opts.bodyCircle) proj.body.setCircle(...opts.bodyCircle);
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     if (opts.angularVelocity) proj.setAngularVelocity(opts.angularVelocity);
-    proj.setData('enemyProj', { damage });
+    proj.setData('enemyProj', { damage, trail: opts.trail ?? null });
     this.time.delayedCall(lifeMs, () => { if (proj && proj.active) proj.destroy(); });
     return proj;
   },
@@ -447,16 +448,13 @@ export const EnemyMethods = {
       if (eData.stunTimer && eData.stunTimer > 0) {
         eData.stunTimer = Math.max(0, eData.stunTimer - dt);
         enemy.setVelocity(0, 0);
-        // Las zonas ya lanzadas por el Operador siguen su curso aunque esté aturdido.
-        if (eData.isCorruptOperator && !this.updateCorruptAreaZones(enemy, dt)) continue;
+        // Aturdir al Operador cancela el ataque que esté preparando (sus runas siguen: updateCorruptRoom).
+        if (eData.isCorruptOperator) this.onCorruptOperatorStunned(enemy, eData);
         this.drawStunIcon(enemy, eData, time);
       } else if (eData.isCorruptOperator) {
-        this.updateCorruptOperatorAttacks(enemy, eData, dt);
-        if (!enemy.active) continue;
-        if (!this.corruptDashState) {
-          const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
-          applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);
-        }
+        // Se mueve solo cuando presiona (teletransporte y embestida): ver corruptOperator.js.
+        this.updateCorruptOperatorAI(enemy, eData, dt);
+        if (!enemy.active || !this.inCraDimension) continue;
         if (this.dimensionRoomBounds) {
           const b = this.dimensionRoomBounds;
           enemy.x = Phaser.Math.Clamp(enemy.x, b.minX + 12, b.maxX - 12);
@@ -517,7 +515,7 @@ export const EnemyMethods = {
         const bw = eData.isBoss ? 52 : (eData.isGolden ? 36 : 26);
         const bh = eData.isBoss ? 6 : (eData.isGolden ? 5 : 4);
         // Por encima del sprite: los enemigos grandes (p. ej. la carretilla, 80 px de alto) la llevan más arriba.
-        const yOffset = eData.isBoss ? 36 : Math.max(22, Math.round(enemy.displayHeight * 0.5) + 4);
+        const yOffset = eData.isBoss ? Math.max(36, Math.round(enemy.displayHeight * 0.5) + 6) : Math.max(22, Math.round(enemy.displayHeight * 0.5) + 4);
         const bx = Math.round(enemy.x - bw / 2);
         const by = Math.round(enemy.y - yOffset);
         const pct = Math.max(0, Math.min(1, eData.hp / eData.maxHp));
@@ -531,7 +529,7 @@ export const EnemyMethods = {
         this.enemyHpBarsGraphics.fillRect(bx, by, Math.round(bw * pct), bh);
       }
 
-      if (eData.isBoss && !eData.isTolcrap && !eData.isSupremeBoss) {
+      if (eData.isBoss && !eData.isTolcrap && !eData.isSupremeBoss && !eData.isCorruptOperator) {
         eData.orbCd -= dt;
         if (eData.orbCd <= 0) {
           eData.orbCd = 2.4;

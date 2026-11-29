@@ -5,7 +5,40 @@ import Phaser from '../../phaser.js?v=33';
 import { AudioSys } from '../../audio.js?v=33';
 import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=33';
 
+// Sala CRA: 800x560 centrada en (0, 0).
+const ROOM_HALF_W = 400;
+const ROOM_HALF_H = 280;
+// Suelo pisable de img/cra_white_floor.png, medido sobre la imagen (coordenadas de la imagen):
+// la pared de arriba llega hasta y=124, la de abajo empieza en y=544, la izquierda llega hasta
+// x=56 y la derecha empieza en x=744. Se pasa a coordenadas del mundo restando el centro (400, 280).
+const CRA_FLOOR_IMG = { minX: 56 - ROOM_HALF_W, maxX: 744 - ROOM_HALF_W, minY: 124 - ROOM_HALF_H, maxY: 544 - ROOM_HALF_H };
+
+// Límites para el CENTRO del jugador dentro de unas paredes dadas. El jugador mide 32x48 y pisa
+// con los pies (su círculo de colisión va 12 px por debajo del centro): arriba puede meter la
+// cabeza delante de la pared, pero los pies se quedan siempre sobre el suelo.
+function playerBoundsForWalls(w) {
+  return { minX: w.minX + 12, maxX: w.maxX - 12, minY: w.minY - 6, maxY: w.maxY - 24 };
+}
+
 export const DimensionMethods = {
+  // Paredes de la sala (lo que frena proyectiles y láseres). Con la imagen, son las de la imagen.
+  getCraRoomWalls() {
+    return this.hasValidTexture('cra_white_floor_img')
+      ? { ...CRA_FLOOR_IMG }
+      : { minX: -ROOM_HALF_W, maxX: ROOM_HALF_W, minY: -ROOM_HALF_H, maxY: ROOM_HALF_H };
+  },
+
+  // ¿Están los pies del jugador sobre el remolino del portal? (elipse del 90 % del dibujo)
+  isPlayerInPortal() {
+    const s = this.dimensionPortalSprite;
+    if (!s || !s.active) return false;
+    const rx = s.displayWidth * 0.45;
+    const ry = s.displayHeight * 0.45;
+    const dx = (this.player.x - s.x) / rx;
+    const dy = (this.player.y + 12 - s.y) / ry;
+    return dx * dx + dy * dy <= 1;
+  },
+
   clearPortalVisuals() {
     if (this.dimensionPortalSprite) {
       this.tweens.killTweensOf(this.dimensionPortalSprite);
@@ -34,6 +67,7 @@ export const DimensionMethods = {
       this.dimensionRoomGraphics = null;
     }
     this.dimensionRoomBounds = null;
+    this.dimensionRoomWalls = null;
   },
 
   tryRollDimensionPortal(dt) {
@@ -70,13 +104,18 @@ export const DimensionMethods = {
     const py = Math.round(this.player.y + Math.sin(angle) * dist);
 
     this.dimensionPortalPos = { x: px, y: py };
-    const portalTex = this.resolveCustomOrFallbackTexture('dim_portal_img', 'dim_portal');
-    this.dimensionPortalSprite = this.add.sprite(px, py, portalTex)
+    const hasPortalImg = this.hasValidTexture('dim_portal_img') && this.anims.exists('dim_portal_spin');
+    // La imagen propia (52x60 por frame) va a tamaño real y animada; el gráfico generado, a 1,1.
+    const baseScale = hasPortalImg ? 1 : 1.1;
+    this.dimensionPortalSprite = hasPortalImg
+      ? this.add.sprite(px, py, 'dim_portal_img', 0).play('dim_portal_spin')
+      : this.add.sprite(px, py, 'dim_portal');
+    this.dimensionPortalSprite
       .setDepth(getWorldEntityDepth(py, -2))
-      .setScale(1.1);
+      .setScale(baseScale);
 
     const dpr = getDpr();
-    this.dimensionPortalCountdownText = this.add.text(px, py - 40, '01:00', {
+    this.dimensionPortalCountdownText = this.add.text(px, py - 44, '01:00', {
       fontFamily: '"Chakra Petch", monospace',
       fontSize: '12px',
       fontStyle: 'bold',
@@ -90,7 +129,7 @@ export const DimensionMethods = {
 
     this.tweens.add({
       targets: this.dimensionPortalSprite,
-      scale: { from: 1.02, to: 1.2 },
+      scale: { from: baseScale * 0.96, to: baseScale * 1.06 },
       alpha: { from: 0.88, to: 1 },
       duration: 650,
       yoyo: true,
@@ -116,7 +155,7 @@ export const DimensionMethods = {
     if (this.dimensionPortalCountdownText && this.dimensionPortalCountdownText.active && this.dimensionPortalPos) {
       const rem = Math.ceil(this.dimensionPortalTimer);
       this.dimensionPortalCountdownText
-        .setPosition(this.dimensionPortalPos.x, this.dimensionPortalPos.y - 40)
+        .setPosition(this.dimensionPortalPos.x, this.dimensionPortalPos.y - 44)
         .setText(formatTime(rem))
         .setColor(rem <= 10 ? '#fca5a5' : '#e0f2fe');
     }
@@ -173,16 +212,9 @@ export const DimensionMethods = {
       this.portalArrowGraphics.clear();
     }
 
-    const roomHalfW = 400;
-    const roomHalfH = 280;
-    const playerRadiusPad = 14;
-    this.dimensionRoomBounds = {
-      minX: -roomHalfW + playerRadiusPad,
-      maxX: roomHalfW - playerRadiusPad,
-      minY: -roomHalfH + playerRadiusPad,
-      maxY: roomHalfH - playerRadiusPad
-    };
-
+    const roomHalfW = ROOM_HALF_W;
+    const roomHalfH = ROOM_HALF_H;
+    const walls = this.getCraRoomWalls();
     this.clearDimensionRoomVisuals();
     const rg = this.add.graphics().setDepth(-500);
 
@@ -190,7 +222,8 @@ export const DimensionMethods = {
     rg.fillRect(-roomHalfW - 600, -roomHalfH - 600, (roomHalfW + 600) * 2, (roomHalfH + 600) * 2);
 
     if (this.hasValidTexture('cra_white_floor_img')) {
-      const floorTile = this.add.tileSprite(0, 0, roomHalfW * 2, roomHalfH * 2, 'cra_white_floor_img')
+      // Imagen fija de 800x560 (no se repite): ya trae dibujadas las paredes.
+      const floorTile = this.add.image(0, 0, 'cra_white_floor_img')
         .setOrigin(0.5, 0.5)
         .setDepth(-499);
       this.dimensionRoomFloorTile = floorTile;
@@ -217,22 +250,23 @@ export const DimensionMethods = {
     rg.strokeRect(-roomHalfW + 4, -roomHalfH + 4, roomHalfW * 2 - 8, roomHalfH * 2 - 8);
 
     this.dimensionRoomGraphics = rg;
+    // Después de clearDimensionRoomVisuals(), que los borra.
+    this.dimensionRoomWalls = walls;
+    this.dimensionRoomBounds = playerBoundsForWalls(walls);
     this.bgTile.setVisible(false);
     // Ocultar Y desactivar colisiones: si no, los props del mapa exterior serían muros invisibles en la sala.
     this.setOverworldPropsActive(false);
 
     this.inCraDimension = true;
     this.lastHitBossSprite = null;
-    this.corruptAttackTimer = 1.6;
-    this.corruptAttackIndex = 0;
-    this.corruptDashState = null;
-    this.player.setPosition(0, 120);
+    this.resetCorruptBossState();
+    this.player.setPosition(0, 150);
     this.player.setVelocity(0, 0);
 
     AudioSys.dimensionShift();
     this.cameras.main.flash(260, 240, 249, 255, false);
 
-    this.spawnCorruptOperatorBoss(0, -65);
+    this.spawnCorruptOperatorBoss(0, -40);
 
     this.time.delayedCall(250, () => {
       this.dimensionTransitionLock = false;
@@ -303,28 +337,15 @@ export const DimensionMethods = {
     st.invulnTimer = Math.max(st.invulnTimer || 0, 1.4);
 
     if (defeatedBoss) {
-      const rewardChapas = Phaser.Math.Between(18, 26);
-      this.score += 2500;
-      st.hp = Math.min(st.maxHp, st.hp + Math.round(st.maxHp * 0.45));
-
-      this.spawnBossLootChest(retPos.x + 28, retPos.y - 10, rewardChapas);
-
-      const drop = this.gems.create(retPos.x - 24, retPos.y - 20, 'bolt')
-        .setDepth(getWorldEntityDepth(retPos.y - 20, -5))
-        .setTint(0xef4444)
-        .setScale(1.35);
-      drop.setData('gem', { type: 'xp_tier', tier: 'red', value: 45 });
-
+      // El botín ya se ha dado en la sala (cofre del Operador Corrupto: corruptOperator.js).
       AudioSys.levelUp();
+      this.cameras.main.flash(260, 216, 180, 254, false);
       this.addFloatingText(
         retPos.x,
         retPos.y - 38,
-        '🏆 ¡OPERADOR CORRUPTO DERROTADO! RECOGE EL COFRE',
+        '🏆 ¡SALA CRA SUPERADA! DE VUELTA AL PERÍMETRO',
         '#4ade80'
       );
-
-      // Pequeña espera antes de abrir el ticket para que se vea la vuelta al mapa.
-      this.addXp(45, { holdSeconds: 0.26 });
     } else {
       st.hp = Math.max(30, Math.round(st.maxHp * 0.35));
       AudioSys.dimensionShift();

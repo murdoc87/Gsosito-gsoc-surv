@@ -443,6 +443,12 @@ export const HudMethods = {
     g.fillStyle(0xd8b4fe, 0.35);
     g.fillRect(barX, barY, Math.round(barW * pct), 4);
 
+    // Operador Corrupto: marca del 50 % (ahí entra en sobrecarga).
+    if (bossData.isCorruptOperator) {
+      g.fillStyle(bossData.ai && bossData.ai.phase === 2 ? 0xef4444 : 0xffffff, 0.9);
+      g.fillRect(barX + Math.round(barW * 0.5) - 1, barY - 3, 2, barH + 6);
+    }
+
     const bossTitle = bossData.name || 'JEFE PERIMETRAL';
     this.bossHudNameText
       .setPosition(this.scale.width / 2, barY - 5)
@@ -455,83 +461,96 @@ export const HudMethods = {
       .setVisible(true);
   },
 
-  updatePortalArrowHUD() {
-    if (!this.portalArrowGraphics) return;
-    const g = this.portalArrowGraphics;
-    g.clear();
-
-    if (this.gameState !== 'PLAYING' || this.inCraDimension) return;
-
-    let targetPos = null;
-    let arrowColor = 0x38bdf8;
-
-    let activeChest = null;
+  // Objetivo al que apunta la brújula: cofre de jefe > puerta de salida > portal.
+  // Devuelve { x, y, color, halfH } (halfH: media altura del dibujo, para poner la flecha encima).
+  getCompassTarget() {
     if (this.gems) {
-      for (const gm of this.gems.getChildren()) {
-        if (gm && gm.active) {
-          const gd = gm.getData('gem');
-          if (gd && gd.type === 'boss_chest') {
-            activeChest = gm;
-            break;
-          }
+      const gems = this.gems.getChildren();
+      for (let i = 0; i < gems.length; i++) {
+        const gm = gems[i];
+        if (!gm || !gm.active) continue;
+        const gd = gm.getData('gem');
+        if (gd && gd.type === 'boss_chest') {
+          return { x: gm.x, y: gm.y, color: 0xfacc15, halfH: gm.displayHeight / 2 };
         }
       }
     }
+    if (this.levelCleared && this.exitDoorPos && this.exitDoorSprite && this.exitDoorSprite.active) {
+      return { x: this.exitDoorSprite.x, y: this.exitDoorSprite.y, color: 0xfacc15, halfH: this.exitDoorSprite.displayHeight / 2 };
+    }
+    const portal = this.dimensionPortalSprite;
+    if (this.dimensionPortalSpawned && portal && portal.active && portal.visible) {
+      // + 18: la flecha va por encima de la cuenta atrás del portal, no encima de ella.
+      return { x: portal.x, y: portal.y, color: 0x38bdf8, halfH: portal.displayHeight / 2 + 18 };
+    }
+    return null;
+  },
 
-    if (activeChest) {
-      targetPos = { x: activeChest.x, y: activeChest.y };
-      arrowColor = 0xfacc15;
-    } else if (this.levelCleared && this.exitDoorPos && this.exitDoorSprite && this.exitDoorSprite.active) {
-      targetPos = this.exitDoorPos;
-      arrowColor = 0xfacc15;
-    } else if (
-      this.dimensionPortalSpawned &&
-      this.dimensionPortalPos &&
-      this.dimensionPortalSprite &&
-      this.dimensionPortalSprite.active
-    ) {
-      targetPos = this.dimensionPortalPos;
-      arrowColor = 0x38bdf8;
+  // Brújula: si el objetivo está fuera de la pantalla, una flecha pixel art en el borde, colocada
+  // EXACTAMENTE sobre la línea que va del jugador al objetivo y apuntando a él. Si está en pantalla,
+  // la flecha se pone encima del objetivo apuntando hacia abajo y dando saltitos.
+  // (Antes la flecha iba en una elipse fija alrededor del centro: no quedaba sobre esa línea, y si el
+  // objetivo estaba cerca podía quedar incluso más lejos que él, así que señalaba a otro sitio.)
+  updatePortalArrowHUD() {
+    if (this.portalArrowGraphics) this.portalArrowGraphics.clear();
+    if (!this.hudArrow) {
+      this.hudArrow = this.add.image(0, 0, 'hud_arrow')
+        .setScrollFactor(0)
+        .setDepth(HUD_BASE_DEPTH + 4)
+        .setVisible(false);
+    }
+    const arrow = this.hudArrow;
+
+    const target = this.gameState === 'PLAYING' && !this.inCraDimension ? this.getCompassTarget() : null;
+    if (!target) {
+      arrow.setVisible(false);
+      return;
     }
 
-    if (!targetPos) return;
+    const cam = this.cameras.main;
+    const view = cam.worldView;
+    const W = cam.width;
+    const H = cam.height;
+    // Posiciones en pantalla (la cámara no tiene zoom: pantalla = mundo - esquina de la vista).
+    const tx = target.x - view.x;
+    const ty = target.y - view.y;
+    const ox = this.player.x - view.x;
+    const oy = this.player.y - view.y;
+    const t = (this.time.now || 0) / 1000;
+    const bob = Math.sin(t * 7) * 3;
 
-    const dx = targetPos.x - this.player.x;
-    const dy = targetPos.y - this.player.y;
-    const dist = Math.hypot(dx, dy);
+    arrow.setVisible(true).setTint(target.color);
 
-    if (dist > 150) {
-      const angle = Math.atan2(dy, dx);
-      const centerX = this.scale.width / 2;
-      const centerY = this.scale.height / 2;
-      const radiusX = Math.max(80, this.scale.width * 0.34);
-      const radiusY = Math.max(60, this.scale.height * 0.32);
+    // Márgenes: el panel de vida y el reloj arriba, la barra del jefe abajo.
+    const M = { left: 26, right: 26, top: 64, bottom: 52 };
+    const onScreen = tx >= M.left && tx <= W - M.right && ty >= M.top && ty <= H - M.bottom;
 
-      const ax = centerX + Math.cos(angle) * radiusX;
-      const ay = centerY + Math.sin(angle) * radiusY;
-
-      const tipX = ax + Math.cos(angle) * 9;
-      const tipY = ay + Math.sin(angle) * 9;
-      const leftX = ax + Math.cos(angle + 2.42) * 8.5;
-      const leftY = ay + Math.sin(angle + 2.42) * 8.5;
-      const backX = ax + Math.cos(angle + Math.PI) * 4.5;
-      const backY = ay + Math.sin(angle + Math.PI) * 4.5;
-      const rightX = ax + Math.cos(angle - 2.42) * 8.5;
-      const rightY = ay + Math.sin(angle - 2.42) * 8.5;
-
-      g.fillStyle(0x090d14, 0.88);
-      g.fillCircle(ax, ay, 14);
-      g.lineStyle(2, arrowColor, 1);
-      g.strokeCircle(ax, ay, 14);
-
-      g.fillStyle(arrowColor, 1);
-      g.fillPoints([
-        { x: tipX, y: tipY },
-        { x: leftX, y: leftY },
-        { x: backX, y: backY },
-        { x: rightX, y: rightY }
-      ], true);
+    if (onScreen) {
+      // Encima del dibujo, apuntando hacia abajo.
+      arrow
+        .setRotation(Math.PI / 2)
+        .setScale(1)
+        .setPosition(Math.round(tx), Math.round(ty - target.halfH - 14 + bob));
+      return;
     }
+
+    // Punto donde la línea jugador -> objetivo corta el rectángulo de la pantalla (con márgenes).
+    const dx = tx - ox;
+    const dy = ty - oy;
+    let k = 1;
+    if (dx > 0) k = Math.min(k, (W - M.right - ox) / dx);
+    else if (dx < 0) k = Math.min(k, (M.left - ox) / dx);
+    if (dy > 0) k = Math.min(k, (H - M.bottom - oy) / dy);
+    else if (dy < 0) k = Math.min(k, (M.top - oy) / dy);
+    k = Math.max(0, k);
+    const angle = Math.atan2(dy, dx);
+    // Saltito en la dirección a la que apunta, y un pulso de tamaño.
+    const ax = ox + dx * k + Math.cos(angle) * bob;
+    const ay = oy + dy * k + Math.sin(angle) * bob;
+    arrow
+      .setRotation(angle)
+      .setScale(1.25 + Math.max(0, Math.sin(t * 7)) * 0.15)
+      .setPosition(Math.round(ax), Math.round(ay));
   },
 
   // ---------------------------------------------------------------------------

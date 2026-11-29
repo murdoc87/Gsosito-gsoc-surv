@@ -19,6 +19,7 @@ import { EnemyMethods } from './systems/enemies.js?v=33';
 import { BossMethods } from './systems/bosses.js?v=33';
 import { DimensionMethods } from './systems/dimension.js?v=33';
 import { CrowdMethods } from './systems/crowd.js?v=33';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=33';
 import { DebugMethods } from './systems/debug.js?v=33';
 
 export class SurvivorScene extends Phaser.Scene {
@@ -174,7 +175,7 @@ export class SurvivorScene extends Phaser.Scene {
   }
 
   isInActiveRun() {
-    return this.gameState === 'PLAYING' || this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'VICTORY';
+    return this.gameState === 'PLAYING' || this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'REWARD_MODAL' || this.gameState === 'VICTORY';
   }
 
   getDefaultStats() {
@@ -268,6 +269,75 @@ export class SurvivorScene extends Phaser.Scene {
     };
   }
 
+  // img/dim_portal.png mide 112x60 y lleva 2 frames: el remolino ocupa x 0-50 en el primero y
+  // x 62-110 en el segundo (no están a la misma distancia). Se recortan de 52x60 desde x 0 y x 60
+  // para que el remolino quede en el mismo sitio en los dos y no "salte" al animarse.
+  registerPortalFrames() {
+    if (!this.hasValidTexture('dim_portal_img')) return;
+    const tex = this.textures.get('dim_portal_img');
+    if (!tex.has(0)) tex.add(0, 0, 0, 0, 52, 60);
+    if (!tex.has(1)) tex.add(1, 0, 60, 0, 52, 60);
+    if (!this.anims.exists('dim_portal_spin')) {
+      this.anims.create({
+        key: 'dim_portal_spin',
+        frames: [{ key: 'dim_portal_img', frame: 0 }, { key: 'dim_portal_img', frame: 1 }],
+        frameRate: 6,
+        repeat: -1
+      });
+    }
+  }
+
+  // img/corrupt_operator.png: tira con 3 poses en orden frente, lado y espaldas. Los dibujos se
+  // localizan solos (grupos de columnas con píxeles, separados por columnas transparentes), así que
+  // no hace falta que estén a la misma distancia. Cada pose se recorta con el mismo ancho, centrada
+  // en su dibujo y con todo el alto de la imagen, para que los pies queden siempre en el mismo sitio.
+  // Si no hay exactamente 3 dibujos, se reparte la imagen en tercios.
+  registerCorruptOperatorFrames() {
+    if (!this.hasValidTexture('corrupt_operator_img')) return;
+    const tex = this.textures.get('corrupt_operator_img');
+    if (tex.has('front')) return;
+    const src = tex.getSourceImage();
+    const W = src.width;
+    const H = src.height;
+
+    let groups = [];
+    try {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d');
+      g.drawImage(src, 0, 0);
+      const data = g.getImageData(0, 0, W, H).data;
+      let start = -1;
+      for (let x = 0; x <= W; x++) {
+        let filled = false;
+        if (x < W) {
+          for (let y = 0; y < H; y++) {
+            if (data[(y * W + x) * 4 + 3] > 20) { filled = true; break; }
+          }
+        }
+        if (filled && start < 0) start = x;
+        if (!filled && start >= 0) { groups.push([start, x - 1]); start = -1; }
+      }
+    } catch (e) {
+      groups = [];
+    }
+    if (groups.length !== 3) {
+      const third = W / 3;
+      groups = [0, 1, 2].map(i => [Math.round(i * third), Math.round((i + 1) * third) - 1]);
+    }
+
+    const frameW = Math.min(W, Math.max(...groups.map(([a, b]) => b - a + 1)) + 2);
+    const rects = groups.map(([a, b]) => {
+      const x = Math.max(0, Math.min(W - frameW, Math.round((a + b + 1) / 2 - frameW / 2)));
+      return [x, 0, frameW, H];
+    });
+    ['front', 'side', 'back'].forEach((name, i) => tex.add(name, 0, ...rects[i]));
+    if (new URLSearchParams(window.location.search).has('debug')) {
+      console.info('[Operador Corrupto] frames frente/lado/espaldas:', JSON.stringify(rects));
+    }
+  }
+
   // Recorta los frames 0, 1… de las hojas de enemigos definidas con frameRects.
   registerEnemyImageFrames() {
     Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
@@ -316,6 +386,8 @@ export class SurvivorScene extends Phaser.Scene {
 
   createAnimations() {
     this.registerEnemyImageFrames();
+    this.registerPortalFrames();
+    this.registerCorruptOperatorFrames();
     this.anims.create({
       key: 'gsosito_down',
       frames: this.anims.generateFrameNumbers('gsosito_walk_down', { start: 0, end: 1 }),
@@ -463,7 +535,9 @@ export class SurvivorScene extends Phaser.Scene {
       return;
     }
 
-    this.elapsedTime += dt;
+    // El reloj del turno se para dentro de la Sala CRA: el combate con el Operador Corrupto no
+    // cuenta para hordas, jefes ni dificultad, y al salir el turno sigue donde lo dejaste.
+    if (!this.inCraDimension) this.elapsedTime += dt;
     const st = this.player.getData('stats');
 
     // Cada uno de estos pasos puede abrir un ticket, entrar en la sala CRA o terminar el nivel:
@@ -477,6 +551,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateCrowdCollisions(enemies);
     this.updatePlayerWeapons(st, dt, enemies);
     this.updateEnemies(time, dt, enemies);
+    // Sala CRA: avisos, runas y efectos del Operador Corrupto, y su cofre (puede expulsar al jugador).
+    this.updateCorruptRoom(dt);
     this.updateDrones(st, dt, enemies);
     this.updateGems(st, dt);
 
@@ -537,13 +613,8 @@ export class SurvivorScene extends Phaser.Scene {
       this.dimensionPortalSprite &&
       this.dimensionPortalSprite.active
     ) {
-      const distPortal = Phaser.Math.Distance.Between(
-        this.player.x,
-        this.player.y,
-        this.dimensionPortalPos.x,
-        this.dimensionPortalPos.y
-      );
-      if (distPortal <= 34) {
+      // Se entra al pisar el remolino (ver isPlayerInPortal en dimension.js).
+      if (this.isPlayerInPortal()) {
         this.enterCraWhiteDimension();
         return false;
       }
@@ -627,6 +698,7 @@ Object.assign(
   CombatMethods,
   EnemyMethods,
   BossMethods,
+  CorruptOperatorMethods,
   DimensionMethods,
   CrowdMethods,
   DebugMethods

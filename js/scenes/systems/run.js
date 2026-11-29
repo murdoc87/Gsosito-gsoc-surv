@@ -6,6 +6,7 @@ import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScre
 import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=33';
 import { checkOrientation } from '../../orientation.js?v=33';
 import { formatTime } from '../../utils.js?v=33';
+import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=33';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -32,9 +33,9 @@ export const RunMethods = {
 
   // physics.pause() no detiene this.time ni los tweens. Esto los sincroniza con el estado:
   // - PAUSED: se congelan temporizadores y tweens (sierras, cargas del Coloso, textos…).
-  // - LEVELUP / FUSION_MODAL: solo temporizadores (el ticket térmico se anima con tweens).
+  // - LEVELUP / FUSION_MODAL / REWARD_MODAL: solo temporizadores (el ticket térmico se anima con tweens).
   syncWorldClock() {
-    const timersPaused = this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL';
+    const timersPaused = this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'REWARD_MODAL';
     if (this.time.paused !== timersPaused) this.time.paused = timersPaused;
     const tweensPaused = this.gameState === 'PAUSED';
     if (tweensPaused && !this.tweens.paused) this.tweens.pauseAll();
@@ -78,6 +79,7 @@ export const RunMethods = {
     this.clearDimensionRoomVisuals();
     this.clearExitDoorVisuals();
     removeDomElement('fusion-evolution-modal');
+    removeDomElement('corrupt-reward-modal');
     removeDomElement('victory-screen-modal');
     this.clearFireworks();
     this.victoryFireworksActive = false;
@@ -140,10 +142,7 @@ export const RunMethods = {
     this.dimensionEventChecked = false;
     this.dimensionPortalSpawned = false;
     this.portalCheckTimer = 8;
-    this.corruptAreaZones = [];
-    this.corruptAttackTimer = 1.6;
-    this.corruptAttackIndex = 0;
-    this.corruptDashState = null;
+    this.resetCorruptBossState();
 
     this.horde1Triggered = false;
     this.horde2Triggered = false;
@@ -171,6 +170,7 @@ export const RunMethods = {
     this.clearDimensionRoomVisuals();
     this.clearExitDoorVisuals();
     removeDomElement('fusion-evolution-modal');
+    removeDomElement('corrupt-reward-modal');
     removeDomElement('victory-screen-modal');
     this._currentTicketHasFireworks = false;
     this.inCraDimension = false;
@@ -191,7 +191,11 @@ export const RunMethods = {
     return earnedChapas;
   },
 
-  startGame() {
+  // Empieza (o reinicia) una partida. Sin levelId se repite el turno que se estaba jugando:
+  // así "Reiniciar partida" (opciones), "Jugar de nuevo" (fin de turno) y el de victoria
+  // reinician el mismo nivel.
+  startGame(levelId = null) {
+    this.currentLevelId = levelId || this.currentLevelId || DEFAULT_LEVEL_ID;
     AudioSys.init();
     if (screen.orientation && screen.orientation.lock) {
       screen.orientation.lock('landscape').catch(() => {});

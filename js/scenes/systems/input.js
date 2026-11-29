@@ -16,7 +16,7 @@ export const InputMethods = {
     this.input.on('pointerdown', (pointer) => {
       if (this.gameState !== 'PLAYING' || this.joystick.active) return;
       const targetEl = pointer.event && pointer.event.target;
-      if (targetEl && targetEl.closest && targetEl.closest('button, .modern-panel, .overlay:not(.hidden), #ios-fs-toast, #fusion-evolution-modal')) {
+      if (targetEl && targetEl.closest && targetEl.closest('button, .modern-panel, .overlay:not(.hidden), #ios-fs-toast, #fusion-evolution-modal, #corrupt-reward-modal')) {
         return;
       }
       AudioSys.init();

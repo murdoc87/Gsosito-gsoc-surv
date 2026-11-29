@@ -8,6 +8,14 @@ import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=
 import { checkOrientation } from '../../orientation.js?v=33';
 import { formatTime } from '../../utils.js?v=33';
 
+// Sube un nivel y encola su ticket.
+// Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
+function levelUpOnce(scene, st) {
+  st.level++;
+  st.xpToNext = Math.round(st.xpToNext * 1.13 + 14);
+  scene.pendingLevelUps = (scene.pendingLevelUps || 0) + 1;
+}
+
 export const LevelUpMethods = {
   // Suma XP y encola TODAS las subidas de nivel que alcance (antes solo se procesaba una).
   addXp(amount, opts = {}) {
@@ -16,13 +24,21 @@ export const LevelUpMethods = {
     st.xp += amount;
     while (st.xp >= st.xpToNext) {
       st.xp -= st.xpToNext;
-      st.level++;
-      // Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
-      st.xpToNext = Math.round(st.xpToNext * 1.13 + 14);
-      this.pendingLevelUps = (this.pendingLevelUps || 0) + 1;
+      levelUpOnce(this, st);
     }
     if (opts.holdSeconds) {
       this.levelUpHoldTimer = Math.max(this.levelUpHoldTimer || 0, opts.holdSeconds);
+    }
+    this.tryOpenPendingLevelUp();
+  },
+
+  // Niveles regalados (cofre del Operador Corrupto): cada uno abre su ticket, tras `holdSeconds`.
+  grantFreeLevelUps(count, holdSeconds = 0) {
+    const st = this.player.getData('stats');
+    if (!st || count <= 0) return;
+    for (let i = 0; i < count; i++) levelUpOnce(this, st);
+    if (holdSeconds) {
+      this.levelUpHoldTimer = Math.max(this.levelUpHoldTimer || 0, holdSeconds);
     }
     this.tryOpenPendingLevelUp();
   },

@@ -1,0 +1,1437 @@
+// @ts-nocheck
+// Operador Corrupto: el jefe de la Sala CRA (es raro, solo sale por el portal dimensional).
+// Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
+//
+// Comportamiento:
+//   · Se queda ANCLADO en su sitio lanzando ataques con aviso previo (todos se pueden esquivar).
+//   · Solo se mueve para PRESIONAR: si el jugador se queda lejos un rato, se teletransporta a su lado
+//     y le dispara; y la Embestida le lanza en línea recta hacia él.
+//   · Con el 50 % de vida entra en SOBRECARGA: escudo breve, onda que empuja, ataques más rápidos y
+//     densos y un ataque nuevo (Barrido de cortafuegos).
+//   · Pérdida de comunicación solo le aturde 1,2 s y luego es inmune un rato (si no, se le podía
+//     tener aturdido siempre). Aturdirle cancela el ataque que esté preparando.
+//   · Al morir deja un cofre con un halo morado; al cogerlo se muestra el botín en un aviso y, al
+//     aceptar, se vuelve al mapa.
+//
+// Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
+// updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
+import { removeDomElement } from '../../dom.js?v=33';
+import { checkOrientation } from '../../orientation.js?v=33';
+
+// Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
+// personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
+const FX_GROUND_DEPTH = WORLD_BASE_DEPTH - 6;
+const FX_AIR_DEPTH = getWorldEntityDepth(0, 10500);
+const MAX_FX = 260;
+
+const BOSS_BASE_HP = 2400;           // antes 1150
+const BOSS_HP_TIME_SCALE = 200;      // vida x(1 + t/200): a los 90 s ~3500, a los 300 s ~6000
+const PHASE2_AT = 0.5;               // fracción de vida a la que entra en sobrecarga
+const PRESSURE_DIST = 230;           // más lejos que esto cuenta como "alejarse"...
+const PRESSURE_TIME = [2.4, 1.7];    // ...durante este tiempo (fase 1 / fase 2): teletransporte
+const BLINK_COOLDOWN = [5, 3.5];
+const ATTACK_GAP = [1.2, 0.8];       // descanso entre ataques
+const ROTATION = [
+  ['fan', 'zones', 'nova', 'dash'],
+  ['fan', 'zones', 'sweep', 'nova', 'dash', 'zones']
+];
+const STUN_DURATION = 1.2;
+
+// Gráfico: img/corrupt_operator.png con 3 poses (frente, lado, espaldas; ver
+// registerCorruptOperatorFrames en SurvivorScene.js). La pose de lado del dibujo mira a la derecha.
+const CORRUPT_SIDE_FACES_LEFT = false;
+const CORRUPT_TARGET_HEIGHT = 82;   // alto aproximado en pantalla (se usa escala entera: pixel art nítido)
+const POSE_AXIS_MARGIN = 1.2;       // margen para no alternar poses en diagonal
+const CHARGE_TYPES = new Set(['fan', 'nova', 'dash', 'sweep']);
+const STUN_IMMUNITY = 6;
+
+const PURPLE = 0xa855f7;
+const LILAC = 0xd8b4fe;
+const RED = 0xef4444;
+const CYAN = 0x38bdf8;
+
+function phaseIdx(ai) { return ai.phase === 2 ? 1 : 0; }
+
+// Distancia de un punto a un segmento (para el láser del barrido).
+function distToSegment(px, py, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const len2 = abx * abx + aby * aby || 1;
+  const t = Phaser.Math.Clamp(((px - ax) * abx + (py - ay) * aby) / len2, 0, 1);
+  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+}
+
+// Distancia desde (ox, oy) hasta la pared de la sala en la dirección `angle` (como máximo maxLen).
+function rayToWall(ox, oy, angle, b, maxLen) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  let len = maxLen;
+  if (c > 1e-6) len = Math.min(len, (b.maxX - ox) / c);
+  else if (c < -1e-6) len = Math.min(len, (b.minX - ox) / c);
+  if (s > 1e-6) len = Math.min(len, (b.maxY - oy) / s);
+  else if (s < -1e-6) len = Math.min(len, (b.minY - oy) / s);
+  return Math.max(0, len);
+}
+
+export const CorruptOperatorMethods = {
+  // ---------------------------------------------------------------------------
+  // APARICIÓN Y ESTADO
+  // ---------------------------------------------------------------------------
+
+  resetCorruptBossState() {
+    this.clearCorruptBossEffects();
+    this._corruptT = 0;
+  },
+
+  spawnCorruptOperatorBoss(bx, by) {
+    const diff = 1 + this.elapsedTime / BOSS_HP_TIME_SCALE;
+    // Con la imagen propia: 3 poses. Si no, el dibujo generado (una sola pose, se voltea).
+    const hasPoses = this.hasValidTexture('corrupt_operator_img') && this.textures.get('corrupt_operator_img').has('front');
+    const texKey = hasPoses ? 'corrupt_operator_img' : 'corrupt_operator_boss';
+    const boss = this.enemies.create(bx, by, texKey, hasPoses ? 'front' : undefined)
+      .setDepth(getEnemyDepth({ y: by }, true));
+    const fw = boss.frame.width;
+    const fh = boss.frame.height;
+    const baseScale = hasPoses ? Math.max(1, Math.round(CORRUPT_TARGET_HEIGHT / fh)) : 1.2;
+    boss.setScale(baseScale);
+    if (hasPoses) {
+      // Círculo de colisión en la mitad baja del cuerpo (torso y piernas), centrado.
+      const r = Math.round(fw * 0.38);
+      boss.body.setCircle(r, Math.round(fw / 2 - r), Math.round(fh * 0.68 - r));
+    } else {
+      boss.body.setCircle(20, 12, 22);
+    }
+    // El sprite con física se queda invisible: lo que se ve es la "marioneta" (updateCorruptPuppet).
+    boss.setVisible(false);
+
+    const maxHp = Math.round(BOSS_BASE_HP * Math.max(1, diff));
+
+    boss.setData('enemy', {
+      name: 'OPERADOR CORRUPTO',
+      hp: maxHp,
+      maxHp,
+      speed: 0,
+      damage: 28,
+      xp: 220,
+      isBoss: true,
+      isCorruptOperator: true,
+      facingLeftByDefault: false,
+      orbCd: 0,
+      stunImmune: 0,
+      hasPoses,
+      baseScale,
+      pose: 'front',
+      anim: { lastKey: null, pop: 0, land: 0 },
+      ai: {
+        phase: 1,
+        action: null,
+        gap: 1.4,          // primer ataque a los 1,4 s
+        index: 0,
+        pressure: 0,
+        blinkCd: 3,
+        forceNext: null
+      }
+    });
+
+    this._corruptBoss = boss;
+    this.lastHitBossSprite = boss;
+    if (this._corruptPuppet) this._corruptPuppet.destroy();
+    this._corruptPuppet = this.add.image(bx, by + boss.displayHeight / 2, texKey, hasPoses ? 'front' : undefined)
+      .setOrigin(0.5, 1)
+      .setScale(baseScale)
+      .setDepth(boss.depth);
+    this.ensureCorruptFxGraphics();
+    this.corruptBurst(bx, by, PURPLE, { rings: 2, sparks: 18, radius: 70 });
+    this.addFloatingText(this.player.x, this.player.y - 36, '⚠️ SALA CRA BLANCA · OPERADOR CORRUPTO', '#c084fc');
+  },
+
+  ensureCorruptFxGraphics() {
+    if (!this.corruptGroundGfx || !this.corruptGroundGfx.scene) {
+      this.corruptGroundGfx = this.add.graphics().setDepth(FX_GROUND_DEPTH);
+    }
+    if (!this.corruptAirGfx || !this.corruptAirGfx.scene) {
+      this.corruptAirGfx = this.add.graphics().setDepth(FX_AIR_DEPTH);
+    }
+    if (!Array.isArray(this.corruptFx)) this.corruptFx = [];
+    if (!Array.isArray(this.corruptHazards)) this.corruptHazards = [];
+  },
+
+  clearCorruptBossEffects() {
+    if (this._corruptPuppet) this._corruptPuppet.destroy();
+    this._corruptPuppet = null;
+    if (this.corruptGroundGfx) this.corruptGroundGfx.destroy();
+    if (this.corruptAirGfx) this.corruptAirGfx.destroy();
+    this.corruptGroundGfx = null;
+    this.corruptAirGfx = null;
+    this.corruptFx = [];
+    this.corruptHazards = [];
+    this._corruptBoss = null;
+    this.corruptChest = null;
+    this._corruptChestOpening = false;
+    this._corruptPendingLevelUps = 0;
+  },
+
+  // Límites para el centro del jefe y del jugador (posiciones, runas, teletransporte).
+  getCorruptRoomBounds() {
+    return this.dimensionRoomBounds || { minX: -386, maxX: 386, minY: -266, maxY: 266 };
+  },
+
+  // Paredes de la sala: donde se deshacen los proyectiles y se corta el láser.
+  getCorruptRoomWalls() {
+    return this.dimensionRoomWalls || { minX: -400, maxX: 400, minY: -280, maxY: 280 };
+  },
+
+  clampToCorruptRoom(x, y, pad = 16) {
+    const b = this.getCorruptRoomBounds();
+    return {
+      x: Phaser.Math.Clamp(x, b.minX + pad, b.maxX - pad),
+      y: Phaser.Math.Clamp(y, b.minY + pad, b.maxY - pad)
+    };
+  },
+
+  // Daño escalado por fase (la sobrecarga pega un 15 % más).
+  corruptDmg(eData, mult) {
+    const phaseMult = eData.ai.phase === 2 ? 1.15 : 1;
+    return Math.max(8, Math.round((eData.damage || 28) * mult * phaseMult));
+  },
+
+  // ---------------------------------------------------------------------------
+  // IA (se llama desde updateEnemies cuando no está aturdido)
+  // ---------------------------------------------------------------------------
+
+  updateCorruptOperatorAI(boss, eData, dt) {
+    if (!boss.active || !this.player || !this.player.active) return;
+    const ai = eData.ai;
+    const pi = phaseIdx(ai);
+
+    if (eData.stunImmune > 0) eData.stunImmune = Math.max(0, eData.stunImmune - dt);
+    if (ai.blinkCd > 0) ai.blinkCd -= dt;
+
+    // Sobrecarga: interrumpe lo que esté haciendo.
+    if (ai.phase === 1 && eData.hp <= eData.maxHp * PHASE2_AT) {
+      this.startCorruptOverload(boss, eData);
+    }
+
+    const dxP = this.player.x - boss.x;
+    const dyP = this.player.y - boss.y;
+    const distP = Math.hypot(dxP, dyP);
+
+    // Contador de "presión": cuánto tiempo lleva el jugador manteniéndose lejos.
+    if (distP > PRESSURE_DIST) ai.pressure += dt;
+    else ai.pressure = Math.max(0, ai.pressure - dt * 2);
+
+    if (ai.action) {
+      this.runCorruptAction(boss, eData, ai.action, dt);
+      if (!boss.active || !this.inCraDimension) return;
+    } else {
+      boss.setVelocity(0, 0);
+
+      if (ai.pressure >= PRESSURE_TIME[pi] && ai.blinkCd <= 0) {
+        this.startCorruptAction(boss, eData, 'blink');
+      } else {
+        ai.gap -= dt;
+        if (ai.gap <= 0) {
+          let type = ai.forceNext;
+          ai.forceNext = null;
+          if (!type) {
+            const rot = ROTATION[pi];
+            type = rot[ai.index % rot.length];
+            ai.index++;
+          }
+          this.startCorruptAction(boss, eData, type);
+        }
+      }
+    }
+  },
+
+  startCorruptAction(boss, eData, type) {
+    const ai = eData.ai;
+    const p2 = ai.phase === 2;
+    const act = { type, stage: 'charge', t: 0 };
+
+    if (type === 'fan') {
+      act.chargeDur = p2 ? 0.45 : 0.55;
+      act.volleys = p2 ? 2 : 1;
+      act.fired = 0;
+      AudioSys.corruptCharge();
+    } else if (type === 'zones') {
+      act.chargeDur = 0.5;
+      this.spawnCorruptRunes(boss, eData);
+    } else if (type === 'nova') {
+      act.chargeDur = 0.7;
+      act.rings = p2 ? 2 : 1;
+      act.fired = 0;
+      AudioSys.corruptCharge();
+      this.addFloatingText(boss.x, boss.y - 40, '📡 PULSO DE INTERFERENCIA', '#38bdf8');
+    } else if (type === 'dash') {
+      const angle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
+      // Apunta un poco más allá del jugador: quedarse quieto no sirve, hay que apartarse.
+      const reach = Phaser.Math.Distance.Between(boss.x, boss.y, this.player.x, this.player.y) + 70;
+      const target = this.clampToCorruptRoom(boss.x + Math.cos(angle) * reach, boss.y + Math.sin(angle) * reach, 24);
+      act.tx = target.x;
+      act.ty = target.y;
+      act.chargeDur = p2 ? 0.6 : 0.78;
+      AudioSys.corruptCharge();
+      this.addFloatingText(boss.x, boss.y - 40, '🌀 ¡EMBESTIDA!', '#f87171');
+    } else if (type === 'sweep') {
+      const toPlayer = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
+      act.arc = Phaser.Math.DegToRad(150);
+      act.dir = Math.random() < 0.5 ? 1 : -1;
+      act.a0 = toPlayer - act.dir * act.arc / 2;
+      act.length = 270;
+      act.chargeDur = 0.95;
+      act.fireDur = 1.35;
+      act.hit = false;
+      AudioSys.corruptCharge();
+      this.addFloatingText(boss.x, boss.y - 40, '🔥 BARRIDO DE CORTAFUEGOS', '#f87171');
+    } else if (type === 'blink') {
+      // Aparece a ~110 px del jugador, por el lado que da al centro de la sala (nunca contra la pared).
+      const toCenter = Math.atan2(-this.player.y, -this.player.x) + Phaser.Math.FloatBetween(-1, 1);
+      const dest = this.clampToCorruptRoom(this.player.x + Math.cos(toCenter) * 110, this.player.y + Math.sin(toCenter) * 110, 30);
+      act.dx = dest.x;
+      act.dy = dest.y;
+      act.stage = 'out';
+      act.outDur = 0.4;
+      act.inDur = 0.3;
+      ai.pressure = 0;
+      ai.blinkCd = BLINK_COOLDOWN[phaseIdx(ai)];
+      AudioSys.corruptBlink();
+      this.addFloatingText(boss.x, boss.y - 40, '⚡ ¡REUBICACIÓN!', '#c084fc');
+    }
+
+    ai.action = act;
+  },
+
+  // Termina la acción actual y fija el descanso hasta la siguiente.
+  endCorruptAction(boss, eData, gap = null) {
+    const ai = eData.ai;
+    ai.action = null;
+    ai.gap = gap != null ? gap : ATTACK_GAP[phaseIdx(ai)];
+    boss.setVelocity(0, 0);
+  },
+
+  runCorruptAction(boss, eData, act, dt) {
+    act.t += dt;
+    const p2 = eData.ai.phase === 2;
+
+    switch (act.type) {
+      case 'fan': {
+        boss.setVelocity(0, 0);
+        if (act.stage === 'charge' && act.t >= act.chargeDur) {
+          act.stage = 'fire';
+          act.t = 0;
+        }
+        if (act.stage === 'fire') {
+          // Segunda ráfaga (fase 2) 0,35 s después, desplazada medio hueco.
+          const due = act.fired === 0 ? 0 : 0.35;
+          if (act.fired < act.volleys && act.t >= due) {
+            this.fireCorruptFan(boss, eData, act.fired);
+            act.fired++;
+          }
+          if (act.fired >= act.volleys && act.t >= due + 0.15) this.endCorruptAction(boss, eData);
+        }
+        break;
+      }
+
+      case 'zones': {
+        boss.setVelocity(0, 0);
+        if (act.t >= act.chargeDur) this.endCorruptAction(boss, eData, ATTACK_GAP[p2 ? 1 : 0] + 0.3);
+        break;
+      }
+
+      case 'nova': {
+        boss.setVelocity(0, 0);
+        if (act.stage === 'charge' && act.t >= act.chargeDur) {
+          act.stage = 'fire';
+          act.t = 0;
+        }
+        if (act.stage === 'fire') {
+          const due = act.fired === 0 ? 0 : 0.32;
+          if (act.fired < act.rings && act.t >= due) {
+            this.fireCorruptNova(boss, eData, act.fired);
+            act.fired++;
+          }
+          if (act.fired >= act.rings && act.t >= due + 0.2) this.endCorruptAction(boss, eData);
+        }
+        break;
+      }
+
+      case 'dash': {
+        if (act.stage === 'charge') {
+          boss.setVelocity(0, 0);
+          if (act.t >= act.chargeDur) {
+            const angle = Phaser.Math.Angle.Between(boss.x, boss.y, act.tx, act.ty);
+            const dist = Phaser.Math.Distance.Between(boss.x, boss.y, act.tx, act.ty);
+            const speed = p2 ? 520 : 460;
+            act.vx = Math.cos(angle) * speed;
+            act.vy = Math.sin(angle) * speed;
+            act.dashDur = Math.max(0.12, dist / speed);
+            act.stage = 'dash';
+            act.t = 0;
+            act.ghostT = 0;
+            AudioSys.corruptDash();
+            this.cameras.main.shake(90, 0.005);
+          }
+        } else if (act.stage === 'dash') {
+          boss.setVelocity(act.vx, act.vy);
+          act.ghostT -= dt;
+          if (act.ghostT <= 0) {
+            act.ghostT = 0.035;
+            this.spawnCorruptAfterimage(boss, p2 ? RED : PURPLE);
+          }
+          if (act.t >= act.dashDur) {
+            boss.setVelocity(0, 0);
+            act.stage = 'recover';
+            act.t = 0;
+            this.corruptShockwave(boss.x, boss.y, 72, this.corruptDmg(eData, 0.6), p2 ? RED : PURPLE);
+            if (!this.inCraDimension) return;
+            if (p2) this.fireCorruptRadial(boss, eData, 10, 165, 0, 'purple_orb', PURPLE);
+          }
+        } else if (act.t >= 0.45) {
+          this.endCorruptAction(boss, eData);
+        }
+        break;
+      }
+
+      case 'sweep': {
+        boss.setVelocity(0, 0);
+        if (act.stage === 'charge' && act.t >= act.chargeDur) {
+          act.stage = 'fire';
+          act.t = 0;
+          AudioSys.corruptLaser();
+          this.cameras.main.shake(act.fireDur * 1000, 0.003);
+        }
+        if (act.stage === 'fire') {
+          const p = Math.min(1, act.t / act.fireDur);
+          act.angle = act.a0 + act.dir * act.arc * p;
+          // El láser se corta en la pared de la sala.
+          act.curLength = rayToWall(boss.x, boss.y - 6, act.angle, this.getCorruptRoomWalls(), act.length);
+          if (!act.hit) {
+            const ex = boss.x + Math.cos(act.angle) * act.curLength;
+            const ey = boss.y - 6 + Math.sin(act.angle) * act.curLength;
+            if (distToSegment(this.player.x, this.player.y, boss.x, boss.y - 6, ex, ey) < 20) {
+              act.hit = true;
+              this.damagePlayer(this.corruptDmg(eData, 0.75), { color: '#f87171', shakeIntensity: 0.014 });
+              if (!this.inCraDimension) return;
+            }
+          }
+          if (act.t >= act.fireDur) this.endCorruptAction(boss, eData, ATTACK_GAP[1] + 0.2);
+        }
+        break;
+      }
+
+      case 'blink': {
+        boss.setVelocity(0, 0);
+        if (act.stage === 'out') {
+          boss.setAlpha(Math.max(0, 1 - act.t / act.outDur));
+          if (Math.random() < 0.5) this.addCorruptFx({ k: 'glitch', x: boss.x, y: boss.y, dur: 0.12 });
+          if (act.t >= act.outDur) {
+            boss.x = act.dx;
+            boss.y = act.dy;
+            act.stage = 'in';
+            act.t = 0;
+          }
+        } else {
+          boss.setAlpha(Math.min(1, act.t / act.inDur));
+          if (!act.landed) {
+            act.landed = true;
+            this.corruptShockwave(boss.x, boss.y, 62, this.corruptDmg(eData, 0.6), PURPLE);
+            if (!this.inCraDimension) return;
+          }
+          if (act.t >= act.inDur) {
+            boss.setAlpha(1);
+            // Tras plantarse a tu lado, dispara enseguida.
+            eData.ai.forceNext = 'fan';
+            this.endCorruptAction(boss, eData, 0.2);
+          }
+        }
+        break;
+      }
+
+      case 'overload': {
+        boss.setVelocity(0, 0);
+        if (act.t >= act.dur) {
+          eData.damageTakenMult = null;
+          this.endCorruptAction(boss, eData, 0.6);
+        }
+        break;
+      }
+
+      default:
+        this.endCorruptAction(boss, eData);
+    }
+  },
+
+  // Llamado desde updateEnemies mientras está aturdido: cancela lo que estuviera preparando.
+  onCorruptOperatorStunned(boss, eData) {
+    const act = eData.ai.action;
+    if (!act || act.type === 'overload') return;
+    if (act.type === 'blink' && act.stage === 'out') {
+      boss.x = act.dx;
+      boss.y = act.dy;
+    }
+    boss.setAlpha(1);
+    this.endCorruptAction(boss, eData, 0.5);
+  },
+
+  // Pérdida de comunicación contra el Operador: aturdimiento corto y luego inmunidad.
+  // Devuelve la duración del aturdimiento, o 0 si lo resiste.
+  getCorruptStunDuration(eData) {
+    if (eData.stunImmune > 0) return 0;
+    eData.stunImmune = STUN_IMMUNITY;
+    return STUN_DURATION;
+  },
+
+  // ---------------------------------------------------------------------------
+  // MARIONETA: pose (frente/lado/espaldas), volteo y animación por código
+  // ---------------------------------------------------------------------------
+
+  // Elige la pose mirando en la dirección (dx, dy), con margen para no alternar en diagonal.
+  pickCorruptPose(eData, dx, dy) {
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (ax < 0.5 && ay < 0.5) return eData.pose;
+    const goSide = eData.pose === 'side' ? !(ay > ax * POSE_AXIS_MARGIN) : ax > ay * POSE_AXIS_MARGIN;
+    if (goSide) return 'side';
+    return dy < 0 ? 'back' : 'front';
+  },
+
+  // Coloca y anima la marioneta sobre el sprite con física. Tres poses estáticas no dan para
+  // andar, así que el movimiento se hace estirando, aplastando, inclinando y haciendo temblar el
+  // dibujo (el origen está en los pies: se deforma desde el suelo).
+  updateCorruptPuppet(boss, eData, dt, T) {
+    const puppet = this._corruptPuppet;
+    if (!puppet || !puppet.scene) return;
+    const ai = eData.ai;
+    const act = ai.action;
+    const anim = eData.anim;
+    const stunned = eData.stunTimer > 0;
+
+    // Momentos clave: estirón al disparar o lanzar runas, aplastamiento al aterrizar.
+    const key = act ? `${act.type}:${act.stage}` : null;
+    if (key !== anim.lastKey) {
+      if (act && (act.stage === 'fire' || act.type === 'zones')) anim.pop = 0.14;
+      if (act && act.type === 'blink' && act.stage === 'in') anim.land = 0.22;
+      if (anim.lastKey === 'dash:dash') anim.land = 0.18;
+      anim.lastKey = key;
+    }
+    anim.pop = Math.max(0, anim.pop - dt);
+    anim.land = Math.max(0, anim.land - dt);
+
+    // Hacia dónde mira: hacia donde embiste, o hacia el jugador.
+    let dx = this.player.x - boss.x;
+    let dy = this.player.y - boss.y;
+    if (act && act.type === 'dash' && act.stage === 'dash') { dx = act.vx; dy = act.vy; }
+    else if (act && act.type === 'dash' && act.stage === 'charge') { dx = act.tx - boss.x; dy = act.ty - boss.y; }
+
+    let pose = 'front';
+    let flip = false;
+    if (eData.hasPoses) {
+      pose = stunned ? 'front' : this.pickCorruptPose(eData, dx, dy);
+      if (pose === 'side') flip = CORRUPT_SIDE_FACES_LEFT ? dx > 0 : dx < 0;
+    } else {
+      flip = eData.facingLeftByDefault ? dx > 0 : dx < 0;
+    }
+    eData.pose = pose;
+
+    let sx = 1;
+    let sy = 1;
+    let rot = 0;
+    let ox = 0;
+    let oy = 0;
+    const p2 = ai.phase === 2;
+
+    if (stunned) {
+      // Mareado: se balancea despacio, algo hundido.
+      rot = Math.sin(T * 3.2) * 0.14;
+      sy = 0.96;
+      sx = 1.02;
+    } else if (act && act.type === 'overload') {
+      // Sobrecarga: tiembla con fuerza y vibra.
+      ox = Phaser.Math.Between(-2, 2);
+      oy = Phaser.Math.Between(-1, 0);
+      sy = 1 + Math.sin(T * 40) * 0.035;
+      sx = 1 - Math.sin(T * 40) * 0.02;
+    } else if (act && act.stage === 'charge' && CHARGE_TYPES.has(act.type)) {
+      // Carga: se agacha poco a poco y tiembla.
+      const k = Math.min(1, act.t / (act.chargeDur || 0.5));
+      sy = 1 - 0.07 * k;
+      sx = 1 + 0.05 * k;
+      ox = (Math.random() < 0.5 ? -1 : 1) * Math.round(k);
+    } else if (act && act.type === 'dash' && act.stage === 'dash') {
+      // Embestida: inclinado hacia donde va, estirado y botando.
+      const dir = Math.abs(act.vx) > Math.abs(act.vy) * 0.4 ? Math.sign(act.vx) : 0;
+      rot = dir * 0.18;
+      sx = 1.08;
+      sy = 0.94;
+      oy = -Math.abs(Math.sin(T * 24)) * 4;
+    } else {
+      // Reposo: respira (más deprisa en sobrecarga) y se mece un poco.
+      const speed = p2 ? 4.4 : 2.8;
+      const b = Math.sin(T * speed);
+      sy = 1 + 0.025 * b;
+      sx = 1 - 0.012 * b;
+      rot = Math.sin(T * speed * 0.5) * 0.03;
+    }
+
+    if (anim.pop > 0) {
+      const k = anim.pop / 0.14;
+      sy *= 1 + 0.08 * k;
+      sx *= 1 - 0.04 * k;
+    }
+    if (anim.land > 0) {
+      const k = anim.land / 0.22;
+      sy *= 1 - 0.12 * k;
+      sx *= 1 + 0.1 * k;
+    }
+    // Golpe recibido: sacudida mientras dura el parpadeo blanco.
+    if (eData.hitFlashTimer > 0) ox += Phaser.Math.Between(-2, 2);
+
+    // El sprite con física lleva la misma pose (la copian las estelas y la silueta al morir).
+    if (eData.hasPoses && boss.frame.name !== pose) boss.setFrame(pose);
+    if (boss.flipX !== flip) boss.setFlipX(flip);
+
+    const base = eData.baseScale || 1;
+    if (eData.hasPoses && puppet.frame.name !== pose) puppet.setFrame(pose);
+    puppet
+      .setFlipX(flip)
+      .setPosition(Math.round(boss.x + ox), Math.round(boss.y + boss.displayHeight / 2 + oy))
+      .setScale(base * sx, base * sy)
+      .setRotation(rot)
+      .setAlpha(boss.alpha);
+    if (puppet.depth !== boss.depth) puppet.setDepth(boss.depth);
+
+    // Mismo tinte que el sprite con física (parpadeo blanco al recibir daño, rojizo en sobrecarga).
+    if (boss.isTinted) {
+      puppet.setTint(boss.tintTopLeft);
+      if (typeof puppet.setTintMode === 'function' && boss.tintMode !== undefined && puppet.tintMode !== boss.tintMode) {
+        puppet.setTintMode(boss.tintMode);
+      }
+    } else if (puppet.isTinted) {
+      puppet.clearTint();
+    }
+  },
+
+  // ---------------------------------------------------------------------------
+  // ATAQUES
+  // ---------------------------------------------------------------------------
+
+  fireCorruptFan(boss, eData, volleyIdx) {
+    const p2 = eData.ai.phase === 2;
+    const count = p2 ? 7 : 5;
+    const spread = p2 ? 1.35 : 1.05;
+    const speed = p2 ? 215 : 190;
+    const dmg = this.corruptDmg(eData, 0.55);
+    const base = Phaser.Math.Angle.Between(boss.x, boss.y - 6, this.player.x, this.player.y);
+    const shift = volleyIdx % 2 === 1 ? spread / (count - 1) / 2 : 0;
+
+    for (let i = 0; i < count; i++) {
+      const a = base - spread / 2 + (spread * i) / (count - 1) + shift;
+      this.spawnEnemyProjectile(boss.x + Math.cos(a) * 22, boss.y - 6 + Math.sin(a) * 22, 'purple_orb', a, speed, dmg, 3200, {
+        depth: getEnemyDepth(boss, true) + 2,
+        bodyCircle: [6, 2, 2],
+        scale: 1.25,
+        trail: PURPLE
+      });
+    }
+    // Fogonazo en la mano
+    this.addCorruptFx({ k: 'flash', x: boss.x + Math.cos(base) * 20, y: boss.y - 6 + Math.sin(base) * 20, r: 20, dur: 0.16, color: LILAC });
+    this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y - 6, r0: 10, r1: 46, w: 3, dur: 0.28, color: PURPLE });
+    this.corruptSparks(boss.x + Math.cos(base) * 20, boss.y - 6 + Math.sin(base) * 20, 7, PURPLE, 160, base, 0.9);
+    AudioSys.bossOrbShoot();
+  },
+
+  fireCorruptNova(boss, eData, ringIdx) {
+    const p2 = eData.ai.phase === 2;
+    const count = p2 ? 18 : 14;
+    const offset = ringIdx * Math.PI / count + Math.random() * 0.3;
+    this.fireCorruptRadial(boss, eData, count, p2 ? 170 : 150, offset, 'bolt', CYAN);
+    this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y, r0: 16, r1: 220, w: 5, dur: 0.5, color: CYAN });
+    this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y, r0: 8, r1: 140, w: 2, dur: 0.38, color: 0xe0f2fe });
+    this.addCorruptFx({ k: 'flash', x: boss.x, y: boss.y, r: 42, dur: 0.2, color: 0xe0f2fe });
+    this.cameras.main.shake(120, 0.006);
+    AudioSys.novaShoot();
+  },
+
+  fireCorruptRadial(boss, eData, count, speed, offset, tex, color) {
+    const dmg = this.corruptDmg(eData, 0.45);
+    for (let i = 0; i < count; i++) {
+      const a = offset + (i * Math.PI * 2) / count;
+      this.spawnEnemyProjectile(boss.x + Math.cos(a) * 18, boss.y + Math.sin(a) * 18, tex, a, speed, dmg, 3200, {
+        depth: getEnemyDepth(boss, true) + 2,
+        bodyCircle: tex === 'bolt' ? [6, 2, 2] : [6, 2, 2],
+        tint: tex === 'bolt' ? 0x7dd3fc : null,
+        scale: 1.2,
+        trail: color
+      });
+    }
+  },
+
+  // Runas de impacto: una sobre el jugador, otra donde va a estar, y el resto al azar.
+  spawnCorruptRunes(boss, eData) {
+    const p2 = eData.ai.phase === 2;
+    const count = p2 ? 5 : 3;
+    const radius = p2 ? 60 : 56;
+    const pv = this.player.body ? this.player.body.velocity : { x: 0, y: 0 };
+    const spots = [
+      this.clampToCorruptRoom(this.player.x, this.player.y, radius),
+      this.clampToCorruptRoom(this.player.x + pv.x * 0.9, this.player.y + pv.y * 0.9, radius)
+    ];
+    const b = this.getCorruptRoomBounds();
+    while (spots.length < count) {
+      spots.push({
+        x: Phaser.Math.Between(b.minX + radius, b.maxX - radius),
+        y: Phaser.Math.Between(b.minY + radius, b.maxY - radius)
+      });
+    }
+    const dmg = this.corruptDmg(eData, 0.8);
+    spots.forEach((sp, i) => {
+      this.corruptHazards.push({
+        k: 'rune',
+        x: sp.x,
+        y: sp.y,
+        radius,
+        damage: dmg,
+        // Escalonadas un poco: no estallan todas a la vez.
+        warn: (p2 ? 1.0 : 1.15) + i * 0.12,
+        t: 0,
+        spin: Math.random() * Math.PI * 2
+      });
+    });
+    this.addFloatingText(boss.x, boss.y - 40, '🎯 ¡RUNAS DE IMPACTO!', '#f97316');
+    AudioSys.hordeAlert();
+  },
+
+  startCorruptOverload(boss, eData) {
+    const ai = eData.ai;
+    ai.phase = 2;
+    ai.index = 0;
+    ai.pressure = 0;
+    boss.setAlpha(1);
+    eData.name = 'OPERADOR CORRUPTO · SOBRECARGA';
+    eData.baseTint = 0xffb4b4;
+    eData.damageTakenMult = 0.25; // escudo mientras dura la transición
+    if (!(eData.hitFlashTimer > 0)) this.restoreEnemyTint(boss);
+    ai.action = { type: 'overload', stage: 'charge', t: 0, dur: 1.4 };
+
+    // Onda que limpia los proyectiles y aparta al jugador.
+    this.enemyProjectiles.clear(true, true);
+    const dx = this.player.x - boss.x;
+    const dy = this.player.y - boss.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d < 170) {
+      const push = 170 - d;
+      const dest = this.clampToCorruptRoom(this.player.x + (dx / d) * push, this.player.y + (dy / d) * push, 16);
+      this.player.setPosition(dest.x, dest.y);
+    }
+    this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y, r0: 20, r1: 320, w: 7, dur: 0.7, color: RED });
+    this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y, r0: 10, r1: 220, w: 3, dur: 0.55, color: 0xfecaca });
+    this.addCorruptFx({ k: 'pillar', x: boss.x, y: boss.y, w: 60, h: 320, dur: 0.7, color: RED });
+    this.corruptSparks(boss.x, boss.y, 26, RED, 260);
+    this.cameras.main.flash(380, 239, 68, 68, false);
+    this.cameras.main.shake(420, 0.018);
+    AudioSys.corruptPhase();
+    this.addFloatingText(boss.x, boss.y - 48, '⚠️ ¡SOBRECARGA DEL SISTEMA!', '#ef4444');
+  },
+
+  // Onda de choque instantánea: daña si el jugador está dentro y deja efectos.
+  corruptShockwave(x, y, radius, damage, color) {
+    this.addCorruptFx({ k: 'ring', x, y, r0: 8, r1: radius * 1.35, w: 5, dur: 0.35, color });
+    this.addCorruptFx({ k: 'flash', x, y, r: radius * 0.7, dur: 0.18, color: 0xffffff });
+    this.addCorruptFx({ k: 'scorch', x, y, r: radius * 0.6, dur: 1.4 });
+    this.corruptSparks(x, y, 12, color, 200);
+    this.cameras.main.shake(140, 0.009);
+    AudioSys.corruptBlast();
+    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, x, y) <= radius) {
+      this.damagePlayer(damage, { color: '#f87171', shakeIntensity: 0.014 });
+    }
+  },
+
+  spawnCorruptAfterimage(boss, color) {
+    const img = this.add.image(boss.x, boss.y, boss.texture.key, boss.frame.name)
+      .setScale(boss.scaleX, boss.scaleY)
+      .setFlipX(boss.flipX)
+      .setAlpha(0.55)
+      .setDepth(boss.depth - 1);
+    img.setTint(color);
+    if (typeof img.setTintMode === 'function' && Phaser.TintModes && Phaser.TintModes.FILL !== undefined) {
+      img.setTintMode(Phaser.TintModes.FILL);
+    }
+    this.tweens.add({
+      targets: img,
+      alpha: 0,
+      scaleX: boss.scaleX * 1.1,
+      scaleY: boss.scaleY * 1.1,
+      duration: 280,
+      onComplete: () => img.destroy()
+    });
+  },
+
+  // ---------------------------------------------------------------------------
+  // EFECTOS (lista de partículas y anillos dibujados a mano; nada de objetos por partícula)
+  // ---------------------------------------------------------------------------
+
+  addCorruptFx(fx) {
+    if (!Array.isArray(this.corruptFx)) this.corruptFx = [];
+    if (this.corruptFx.length >= MAX_FX) this.corruptFx.shift();
+    fx.t = 0;
+    this.corruptFx.push(fx);
+  },
+
+  // Chispas que salen de (x, y). Con `dir` y `cone` salen en abanico en esa dirección.
+  corruptSparks(x, y, count, color, speed = 180, dir = null, cone = Math.PI * 2) {
+    for (let i = 0; i < count; i++) {
+      const a = dir == null ? Math.random() * Math.PI * 2 : dir + (Math.random() - 0.5) * cone;
+      const s = speed * Phaser.Math.FloatBetween(0.4, 1);
+      this.addCorruptFx({
+        k: 'spark', x, y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s,
+        dur: Phaser.Math.FloatBetween(0.3, 0.6),
+        size: Math.random() < 0.3 ? 3 : 2,
+        color: Math.random() < 0.35 ? 0xffffff : color
+      });
+    }
+  },
+
+  corruptBurst(x, y, color, opts = {}) {
+    const radius = opts.radius || 60;
+    for (let i = 0; i < (opts.rings || 1); i++) {
+      this.addCorruptFx({ k: 'ring', x, y, r0: 6 + i * 6, r1: radius * (1 - i * 0.25), w: 4 - i, dur: 0.42 + i * 0.1, color: i % 2 ? 0xffffff : color });
+    }
+    this.addCorruptFx({ k: 'flash', x, y, r: radius * 0.55, dur: 0.22, color: 0xffffff });
+    this.corruptSparks(x, y, opts.sparks || 12, color, opts.sparkSpeed || 220);
+  },
+
+  // ---------------------------------------------------------------------------
+  // BUCLE DE LA SALA: runas, avisos, auras, estelas, efectos y cofre (llamado desde update())
+  // ---------------------------------------------------------------------------
+
+  updateCorruptRoom(dt) {
+    if (!this.inCraDimension) return;
+    this.ensureCorruptFxGraphics();
+    this._corruptT = (this._corruptT || 0) + dt;
+    const T = this._corruptT;
+    const gg = this.corruptGroundGfx;
+    const ag = this.corruptAirGfx;
+    gg.clear();
+    ag.clear();
+
+    const boss = this._corruptBoss && this._corruptBoss.active ? this._corruptBoss : null;
+    const eData = boss ? boss.getData('enemy') : null;
+    if (boss) this.updateCorruptPuppet(boss, eData, dt, T);
+    else if (this._corruptPuppet) { this._corruptPuppet.destroy(); this._corruptPuppet = null; }
+
+    // Borde de la sala en rojo durante la sobrecarga.
+    if (eData && eData.ai.phase === 2) {
+      const b = this.getCorruptRoomWalls();
+      const pulse = 0.35 + Math.sin(T * 6) * 0.25;
+      gg.lineStyle(4, RED, pulse);
+      gg.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+    }
+
+    if (boss) {
+      this.drawCorruptAura(gg, ag, boss, eData, T);
+      if (eData.ai.action) this.drawCorruptAction(gg, ag, boss, eData, eData.ai.action, T);
+    }
+
+    // Runas (siguen aunque el jefe esté aturdido).
+    if (!this.updateCorruptHazards(gg, ag, dt, T)) return;
+
+    this.drawCorruptProjectileTrails(gg);
+    this.updateCorruptFx(gg, ag, dt);
+    if (this.corruptChest && this.corruptChest.active) this.drawCorruptChestHalo(gg, ag, this.corruptChest, T);
+  },
+
+  drawCorruptAura(gg, ag, boss, eData, T) {
+    const p2 = eData.ai.phase === 2;
+    const col = p2 ? RED : PURPLE;
+    const alpha = boss.alpha;
+    const fx = boss.x;
+    const fy = boss.y + boss.displayHeight * 0.45;
+    const pulse = 0.5 + Math.sin(T * 4) * 0.5;
+
+    gg.fillStyle(col, (0.16 + pulse * 0.1) * alpha);
+    gg.fillEllipse(fx, fy, 86 + pulse * 10, 30 + pulse * 4);
+    gg.fillStyle(0x090d14, 0.45 * alpha);
+    gg.fillEllipse(fx, fy, 50, 16);
+
+    // Tres arcos que giran a sus pies (como un círculo de invocación).
+    gg.lineStyle(2, p2 ? 0xfca5a5 : LILAC, 0.75 * alpha);
+    for (let i = 0; i < 3; i++) {
+      const a = T * (p2 ? 2.6 : 1.6) + (i * Math.PI * 2) / 3;
+      gg.beginPath();
+      gg.arc(fx, fy, 40, a, a + 1.3);
+      gg.strokePath();
+    }
+
+    // Motas que suben a su alrededor.
+    for (let i = 0; i < 6; i++) {
+      const life = (T * 0.8 + i / 6) % 1;
+      const ang = i * 1.7 + T * 0.6;
+      const mx = boss.x + Math.cos(ang) * 26;
+      const my = boss.y + 20 - life * 60;
+      ag.fillStyle(i % 2 ? col : 0xffffff, (1 - life) * 0.8 * alpha);
+      ag.fillRect(Math.round(mx), Math.round(my), 2, 2);
+    }
+
+    // Aviso de inmunidad al aturdimiento: un pequeño anillo cian sobre la cabeza.
+    if (eData.stunImmune > 0) {
+      ag.lineStyle(1.5, CYAN, 0.35 + Math.sin(T * 10) * 0.15);
+      ag.strokeEllipse(boss.x, boss.y - boss.displayHeight / 2 - 6, 22, 7);
+    }
+  },
+
+  drawCorruptAction(gg, ag, boss, eData, act, T) {
+    const p2 = eData.ai.phase === 2;
+    const hx = boss.x;
+    const hy = boss.y - 6;
+
+    if (act.type === 'fan' && act.stage === 'charge') {
+      const p = Math.min(1, act.t / act.chargeDur);
+      // Energía que converge en el Operador y esfera que crece.
+      for (let i = 0; i < 8; i++) {
+        const a = i * (Math.PI / 4) + T * 3;
+        const r0 = 70 * (1 - p) + 14;
+        ag.lineStyle(2, i % 2 ? LILAC : PURPLE, 0.3 + p * 0.6);
+        ag.beginPath();
+        ag.moveTo(hx + Math.cos(a) * r0, hy + Math.sin(a) * r0);
+        ag.lineTo(hx + Math.cos(a) * (r0 * 0.55), hy + Math.sin(a) * (r0 * 0.55));
+        ag.strokePath();
+      }
+      ag.fillStyle(PURPLE, 0.35);
+      ag.fillCircle(hx, hy, 6 + p * 14);
+      ag.fillStyle(0xffffff, 0.5 + p * 0.4);
+      ag.fillCircle(hx, hy, 2 + p * 5);
+      // Línea de puntería tenue
+      const aim = Phaser.Math.Angle.Between(hx, hy, this.player.x, this.player.y);
+      gg.lineStyle(2, PURPLE, 0.15 + p * 0.25);
+      gg.beginPath();
+      gg.moveTo(hx, hy);
+      gg.lineTo(hx + Math.cos(aim) * 200, hy + Math.sin(aim) * 200);
+      gg.strokePath();
+    } else if (act.type === 'zones') {
+      const p = Math.min(1, act.t / act.chargeDur);
+      ag.lineStyle(3, 0xf97316, 1 - p);
+      ag.strokeCircle(hx, hy, 12 + p * 40);
+    } else if (act.type === 'nova' && act.stage === 'charge') {
+      const p = Math.min(1, act.t / act.chargeDur);
+      ag.lineStyle(3, CYAN, 0.2 + p * 0.7);
+      ag.strokeCircle(boss.x, boss.y, 140 * (1 - p) + 14);
+      ag.lineStyle(1.5, 0xe0f2fe, p * 0.8);
+      ag.strokeCircle(boss.x, boss.y, 90 * (1 - p) + 10);
+      ag.fillStyle(CYAN, 0.2 + p * 0.3);
+      ag.fillCircle(boss.x, boss.y, 10 + p * 18);
+    } else if (act.type === 'dash' && act.stage === 'charge') {
+      const p = Math.min(1, act.t / act.chargeDur);
+      const ang = Phaser.Math.Angle.Between(boss.x, boss.y, act.tx, act.ty);
+      const len = Phaser.Math.Distance.Between(boss.x, boss.y, act.tx, act.ty);
+      const nx = -Math.sin(ang);
+      const ny = Math.cos(ang);
+      const half = 20;
+      const blink = 0.5 + Math.sin(T * 26) * 0.5;
+      // Franja del recorrido
+      gg.fillStyle(RED, 0.1 + p * 0.18 + blink * 0.06);
+      gg.fillPoints([
+        { x: boss.x + nx * half, y: boss.y + ny * half },
+        { x: act.tx + nx * half, y: act.ty + ny * half },
+        { x: act.tx - nx * half, y: act.ty - ny * half },
+        { x: boss.x - nx * half, y: boss.y - ny * half }
+      ], true);
+      gg.lineStyle(2, RED, 0.5 + p * 0.4);
+      gg.strokePoints([
+        { x: boss.x + nx * half, y: boss.y + ny * half },
+        { x: act.tx + nx * half, y: act.ty + ny * half },
+        { x: act.tx - nx * half, y: act.ty - ny * half },
+        { x: boss.x - nx * half, y: boss.y - ny * half }
+      ], true);
+      // Flechas que avanzan por la franja
+      const ux = Math.cos(ang);
+      const uy = Math.sin(ang);
+      for (let i = 0; i < 6; i++) {
+        const d = ((T * 220 + i * (len / 6)) % Math.max(1, len));
+        const cx = boss.x + ux * d;
+        const cy = boss.y + uy * d;
+        gg.fillStyle(0xfecaca, 0.35 + p * 0.5);
+        gg.fillTriangle(
+          cx + ux * 8, cy + uy * 8,
+          cx - ux * 4 + nx * 9, cy - uy * 4 + ny * 9,
+          cx - ux * 4 - nx * 9, cy - uy * 4 - ny * 9
+        );
+      }
+      // Diana al final
+      gg.lineStyle(2, RED, 0.9);
+      gg.strokeCircle(act.tx, act.ty, 18 + blink * 4);
+      // El Operador se carga de rojo
+      ag.fillStyle(RED, 0.15 + p * 0.25 * blink);
+      ag.fillCircle(boss.x, boss.y, 30);
+    } else if (act.type === 'sweep') {
+      const ox = boss.x;
+      const oy = boss.y - 6;
+      if (act.stage === 'charge') {
+        const p = Math.min(1, act.t / act.chargeDur);
+        // Cuña con todo el área que va a barrer
+        const b = this.getCorruptRoomWalls();
+        const pts = [{ x: ox, y: oy }];
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) {
+          const a = act.a0 + act.dir * act.arc * (i / steps);
+          const len = rayToWall(ox, oy, a, b, act.length);
+          pts.push({ x: ox + Math.cos(a) * len, y: oy + Math.sin(a) * len });
+        }
+        gg.fillStyle(RED, 0.08 + p * 0.16);
+        gg.fillPoints(pts, true);
+        gg.lineStyle(1.5, RED, 0.4 + p * 0.4);
+        gg.strokePoints(pts, true);
+        // Línea de inicio parpadeando
+        const blink = Math.sin(T * 30) > 0 ? 0.9 : 0.3;
+        ag.lineStyle(2, 0xfecaca, blink);
+        ag.beginPath();
+        ag.moveTo(ox, oy);
+        const len0 = rayToWall(ox, oy, act.a0, b, act.length);
+        ag.lineTo(ox + Math.cos(act.a0) * len0, oy + Math.sin(act.a0) * len0);
+        ag.strokePath();
+        ag.fillStyle(RED, 0.3 + p * 0.4);
+        ag.fillCircle(ox, oy, 8 + p * 10);
+      } else if (act.stage === 'fire' && act.angle != null) {
+        const len = act.curLength != null ? act.curLength : act.length;
+        const ex = ox + Math.cos(act.angle) * len;
+        const ey = oy + Math.sin(act.angle) * len;
+        const flicker = 0.85 + Math.random() * 0.15;
+        ag.lineStyle(22, RED, 0.25 * flicker);
+        ag.beginPath(); ag.moveTo(ox, oy); ag.lineTo(ex, ey); ag.strokePath();
+        ag.lineStyle(11, 0xf87171, 0.6 * flicker);
+        ag.beginPath(); ag.moveTo(ox, oy); ag.lineTo(ex, ey); ag.strokePath();
+        ag.lineStyle(4, 0xfff1f2, 0.95);
+        ag.beginPath(); ag.moveTo(ox, oy); ag.lineTo(ex, ey); ag.strokePath();
+        ag.fillStyle(0xffffff, 0.9);
+        ag.fillCircle(ox, oy, 9);
+        ag.fillStyle(RED, 0.5);
+        ag.fillCircle(ex, ey, 12 * flicker);
+        // Quemadura en el suelo por donde pasa y chispas en la punta
+        if (Math.random() < 0.6) this.addCorruptFx({ k: 'scorch', x: ex, y: ey, r: 9, dur: 0.9 });
+        if (Math.random() < 0.7) this.corruptSparks(ex, ey, 1, RED, 120);
+      }
+    } else if (act.type === 'blink') {
+      const total = act.outDur + act.inDur;
+      const p = act.stage === 'out' ? act.t / total : (act.outDur + act.t) / total;
+      gg.lineStyle(2, PURPLE, 0.9);
+      gg.strokeCircle(act.dx, act.dy, 62);
+      gg.fillStyle(PURPLE, 0.1 + p * 0.25);
+      gg.fillCircle(act.dx, act.dy, 62 * Math.min(1, p * 1.2));
+      gg.lineStyle(1.5, LILAC, 0.8);
+      gg.beginPath(); gg.moveTo(act.dx - 10, act.dy); gg.lineTo(act.dx + 10, act.dy); gg.strokePath();
+      gg.beginPath(); gg.moveTo(act.dx, act.dy - 10); gg.lineTo(act.dx, act.dy + 10); gg.strokePath();
+    } else if (act.type === 'overload') {
+      // Escudo hexagonal que gira
+      const r = 44 + Math.sin(T * 12) * 3;
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = T * 2 + (i * Math.PI) / 3;
+        pts.push({ x: boss.x + Math.cos(a) * r, y: boss.y + Math.sin(a) * r });
+      }
+      ag.fillStyle(RED, 0.14);
+      ag.fillPoints(pts, true);
+      ag.lineStyle(3, 0xfca5a5, 0.85);
+      ag.strokePoints(pts, true);
+      if (Math.random() < 0.5) this.corruptSparks(boss.x, boss.y, 1, RED, 220);
+    }
+  },
+
+  // Avanza y dibuja las runas. Devuelve false si una detonación ha expulsado al jugador de la sala.
+  updateCorruptHazards(gg, ag, dt, T) {
+    if (!this.corruptHazards.length) return true;
+    const remaining = [];
+    for (let i = 0; i < this.corruptHazards.length; i++) {
+      const h = this.corruptHazards[i];
+      h.t += dt;
+      const p = Math.min(1, h.t / h.warn);
+
+      if (h.t < h.warn) {
+        // Círculo rúnico: relleno que se intensifica, anillo exterior, anillo que se cierra
+        // y segmentos que giran cada vez más rápido.
+        const blink = p > 0.75 && Math.sin(T * 40) > 0 ? 1 : 0;
+        gg.fillStyle(RED, 0.1 + p * 0.22 + blink * 0.08);
+        gg.fillCircle(h.x, h.y, h.radius);
+        gg.lineStyle(2.5, 0xdc2626, 0.9);
+        gg.strokeCircle(h.x, h.y, h.radius);
+        gg.lineStyle(2, 0xf97316, 0.9);
+        gg.strokeCircle(h.x, h.y, h.radius * (1 - p) + 4);
+        gg.lineStyle(3, 0xfdba74, 0.8);
+        const spin = h.spin + T * (2 + p * 6);
+        for (let s = 0; s < 4; s++) {
+          const a = spin + (s * Math.PI) / 2;
+          gg.beginPath();
+          gg.arc(h.x, h.y, h.radius * 0.72, a, a + 0.7);
+          gg.strokePath();
+        }
+        // Rayo que empieza a bajar del cielo en el último tramo
+        if (p > 0.7) {
+          const q = (p - 0.7) / 0.3;
+          ag.fillStyle(0xfed7aa, 0.2 + q * 0.4);
+          ag.fillRect(h.x - 1 - q * 2, h.y - 260, 2 + q * 4, 260);
+        }
+        remaining.push(h);
+        continue;
+      }
+
+      // ¡Detonación!
+      this.addCorruptFx({ k: 'pillar', x: h.x, y: h.y, w: h.radius * 0.9, h: 300, dur: 0.38, color: 0xf97316 });
+      this.addCorruptFx({ k: 'flash', x: h.x, y: h.y, r: h.radius, dur: 0.2, color: 0xfff7ed });
+      this.addCorruptFx({ k: 'ring', x: h.x, y: h.y, r0: h.radius * 0.6, r1: h.radius * 1.6, w: 4, dur: 0.36, color: RED });
+      this.addCorruptFx({ k: 'scorch', x: h.x, y: h.y, r: h.radius * 0.8, dur: 1.6 });
+      this.corruptSparks(h.x, h.y, 12, 0xf97316, 240);
+      this.cameras.main.shake(120, 0.008);
+      AudioSys.corruptBlast();
+
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, h.x, h.y) <= h.radius + 8) {
+        this.damagePlayer(h.damage, { color: '#fb923c', shakeIntensity: 0.014 });
+        if (!this.inCraDimension) return false;
+      }
+    }
+    this.corruptHazards = remaining;
+    return true;
+  },
+
+  // Estela y halo de los proyectiles del Operador (los que llevan opts.trail). Al llegar a la
+  // pared de la sala se deshacen en chispas (antes seguían volando por la zona oscura).
+  drawCorruptProjectileTrails(gg) {
+    const b = this.getCorruptRoomWalls();
+    const list = this.enemyProjectiles.getChildren();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      if (!p.active || !p.body) continue;
+      const pd = p.getData('enemyProj');
+      if (!pd || pd.trail == null) continue;
+      if (p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY) {
+        this.corruptSparks(Phaser.Math.Clamp(p.x, b.minX, b.maxX), Phaser.Math.Clamp(p.y, b.minY, b.maxY), 4, pd.trail, 110);
+        p.destroy();
+        continue;
+      }
+      const vx = p.body.velocity.x;
+      const vy = p.body.velocity.y;
+      gg.lineStyle(6, pd.trail, 0.18);
+      gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x - vx * 0.11, p.y - vy * 0.11); gg.strokePath();
+      gg.lineStyle(3, pd.trail, 0.45);
+      gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x - vx * 0.06, p.y - vy * 0.06); gg.strokePath();
+      gg.fillStyle(pd.trail, 0.28);
+      gg.fillCircle(p.x, p.y, 10);
+    }
+  },
+
+  updateCorruptFx(gg, ag, dt) {
+    const list = this.corruptFx;
+    if (!list || !list.length) return;
+    let w = 0;
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      f.t += dt;
+      if (f.t >= f.dur) continue;
+      const p = f.t / f.dur;
+      const inv = 1 - p;
+
+      if (f.k === 'ring') {
+        const e = 1 - inv * inv; // ease-out
+        ag.lineStyle(Math.max(1, f.w * inv), f.color, inv);
+        ag.strokeCircle(f.x, f.y, f.r0 + (f.r1 - f.r0) * e);
+      } else if (f.k === 'spark') {
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.vx *= 0.92;
+        f.vy *= 0.92;
+        ag.fillStyle(f.color, inv);
+        ag.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
+      } else if (f.k === 'flash') {
+        ag.fillStyle(f.color, 0.75 * inv);
+        ag.fillCircle(f.x, f.y, f.r * (0.6 + p * 0.6));
+      } else if (f.k === 'pillar') {
+        const pw = f.w * (0.6 + inv * 0.4);
+        ag.fillStyle(f.color, 0.35 * inv);
+        ag.fillRect(f.x - pw / 2, f.y - f.h, pw, f.h);
+        ag.fillStyle(0xffffff, 0.7 * inv);
+        ag.fillRect(f.x - pw / 6, f.y - f.h, pw / 3, f.h);
+      } else if (f.k === 'scorch') {
+        gg.fillStyle(0x1e1b2e, 0.45 * inv);
+        gg.fillEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
+      } else if (f.k === 'glitch') {
+        // Cortes horizontales de "señal corrupta"
+        for (let s = 0; s < 4; s++) {
+          const yy = f.y - 30 + Math.random() * 60;
+          const xx = f.x - 26 + Math.random() * 20;
+          ag.fillStyle(Math.random() < 0.5 ? PURPLE : CYAN, 0.7 * inv);
+          ag.fillRect(xx, yy, 18 + Math.random() * 26, 2);
+        }
+      }
+      list[w++] = f;
+    }
+    list.length = w;
+  },
+
+  // ---------------------------------------------------------------------------
+  // DERROTA, COFRE Y BOTÍN
+  // ---------------------------------------------------------------------------
+
+  // Llamado desde damageEnemy cuando muere (el sprite ya está destruido).
+  onCorruptOperatorDefeated(x, y, texKey, frameName, flipX) {
+    this._corruptBoss = null;
+    const deathScale = this._corruptPuppet ? this._corruptPuppet.scaleY : 1.2;
+    if (this._corruptPuppet) this._corruptPuppet.destroy();
+    this._corruptPuppet = null;
+    this.corruptHazards = [];
+    this.enemyProjectiles.clear(true, true);
+    this.score += 2500;
+
+    // Silueta blanca que se hincha y se desvanece (con la pose que tenía al morir)
+    const ghost = this.add.image(x, y, texKey, frameName).setScale(deathScale).setFlipX(flipX).setDepth(getEnemyDepth({ y }, true));
+    ghost.setTint(0xffffff);
+    if (typeof ghost.setTintMode === 'function' && Phaser.TintModes && Phaser.TintModes.FILL !== undefined) {
+      ghost.setTintMode(Phaser.TintModes.FILL);
+    }
+    this.tweens.add({ targets: ghost, scale: deathScale * 1.6, alpha: 0, duration: 650, ease: 'Cubic.easeOut', onComplete: () => ghost.destroy() });
+
+    // Cadena de explosiones moradas
+    this.corruptBurst(x, y, PURPLE, { rings: 3, sparks: 30, radius: 120, sparkSpeed: 280 });
+    this.addCorruptFx({ k: 'pillar', x, y, w: 70, h: 360, dur: 0.8, color: PURPLE });
+    [0.18, 0.36, 0.56].forEach((delay, i) => {
+      this.time.delayedCall(delay * 1000, () => {
+        if (!this.inCraDimension) return;
+        const ox = x + Phaser.Math.Between(-30, 30);
+        const oy = y + Phaser.Math.Between(-30, 20);
+        this.corruptBurst(ox, oy, i % 2 ? CYAN : PURPLE, { rings: 1, sparks: 14, radius: 60 });
+        this.addCorruptFx({ k: 'glitch', x: ox, y: oy, dur: 0.25 });
+        AudioSys.corruptBlast();
+      });
+    });
+    this.cameras.main.flash(500, 192, 132, 252, false);
+    this.cameras.main.shake(480, 0.018);
+    AudioSys.corruptDeath();
+    this.addFloatingText(x, y - 50, '🏆 ¡OPERADOR CORRUPTO DERROTADO!', '#4ade80');
+
+    // El cofre cae del cielo un momento después.
+    const spot = this.clampToCorruptRoom(x, y, 50);
+    this.time.delayedCall(1000, () => {
+      if (!this.inCraDimension) return;
+      this.spawnCorruptRewardChest(spot.x, spot.y);
+    });
+  },
+
+  spawnCorruptRewardChest(x, y) {
+    if (this.corruptChest && this.corruptChest.active) return;
+    // Que no caiga justo encima del jugador: se aparta hacia el centro.
+    if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) < 60) {
+      const a = Math.atan2(-y, -x);
+      const moved = this.clampToCorruptRoom(x + Math.cos(a) * 90, y + Math.sin(a) * 90, 50);
+      x = moved.x;
+      y = moved.y;
+    }
+
+    const chest = this.gems.create(x, y - 180, 'corrupt_chest')
+      .setDepth(getWorldEntityDepth(y, 5))
+      .setScale(1.25);
+    chest.setData('gem', { type: 'corrupt_chest', isChest: true, ready: false });
+    this.corruptChest = chest;
+    this._corruptChestLandT = null;
+    AudioSys.chestDrop();
+
+    this.tweens.add({
+      targets: chest,
+      y,
+      duration: 560,
+      ease: 'Bounce.easeOut',
+      onComplete: () => {
+        if (!chest.active) return;
+        chest.getData('gem').ready = true;
+        this._corruptChestLandT = this._corruptT || 0;
+        this.corruptBurst(x, y + 6, PURPLE, { rings: 2, sparks: 20, radius: 90 });
+        this.cameras.main.shake(160, 0.01);
+        AudioSys.corruptBlast();
+        this.addFloatingText(x, y - 40, '🟣 ¡COFRE CORRUPTO! RECÓGELO', '#e879f9');
+      }
+    });
+  },
+
+  // Halo morado "de botín legendario": charco de luz en el suelo, columna de luz con motas
+  // que suben, anillo rúnico que gira y destellos sobre el cofre.
+  drawCorruptChestHalo(gg, ag, chest, T) {
+    const gd = chest.getData('gem');
+    const cx = chest.x;
+    const cy = chest.y;
+    const baseY = cy + 12;
+    const pulse = 0.5 + Math.sin(T * 3.2) * 0.5;
+    const intro = gd && gd.ready && this._corruptChestLandT != null ? Math.min(1, (T - this._corruptChestLandT) / 0.5) : 0.35;
+
+    // Charco de luz
+    gg.fillStyle(0x7e22ce, (0.16 + pulse * 0.08) * intro);
+    gg.fillEllipse(cx, baseY, 120 + pulse * 14, 40 + pulse * 5);
+    gg.fillStyle(PURPLE, (0.22 + pulse * 0.1) * intro);
+    gg.fillEllipse(cx, baseY, 74 + pulse * 8, 24 + pulse * 3);
+    gg.fillStyle(0xf0abfc, 0.3 * intro);
+    gg.fillEllipse(cx, baseY, 36, 11);
+
+    // Anillo rúnico
+    gg.lineStyle(1.5, 0xe9d5ff, 0.6 * intro);
+    gg.strokeEllipse(cx, baseY, 96, 32);
+    for (let i = 0; i < 8; i++) {
+      const a = T * 0.9 + (i * Math.PI) / 4;
+      gg.fillStyle(0xf5d0fe, 0.8 * intro);
+      gg.fillRect(Math.round(cx + Math.cos(a) * 48) - 1, Math.round(baseY + Math.sin(a) * 16) - 1, 3, 3);
+    }
+
+    // Columna de luz (por capas que se desvanecen hacia arriba)
+    const colH = 230;
+    const segs = 10;
+    for (let s = 0; s < segs; s++) {
+      const fade = 1 - s / segs;
+      const sy = baseY - (s + 1) * (colH / segs);
+      const sh = colH / segs + 1;
+      gg.fillStyle(0x9333ea, (0.1 + pulse * 0.05) * fade * intro);
+      gg.fillRect(cx - 22, sy, 44, sh);
+      gg.fillStyle(0xc084fc, (0.18 + pulse * 0.08) * fade * intro);
+      gg.fillRect(cx - 11, sy, 22, sh);
+      gg.fillStyle(0xfae8ff, (0.4 + pulse * 0.2) * fade * intro);
+      gg.fillRect(cx - 3, sy, 6, sh);
+    }
+
+    // Motas que suben por la columna
+    for (let i = 0; i < 12; i++) {
+      const life = (T * 0.45 + i / 12) % 1;
+      const mx = cx + Math.sin(T * 2 + i * 1.9) * (6 + (i % 4) * 4);
+      const my = baseY - life * colH;
+      ag.fillStyle(i % 3 === 0 ? 0xffffff : 0xe879f9, (1 - life) * 0.9 * intro);
+      ag.fillRect(Math.round(mx), Math.round(my), 2, 2);
+    }
+
+    // Destello en estrella que aparece cada poco sobre el cofre
+    const tw = (T * 0.7) % 1;
+    if (tw < 0.18) {
+      const s = Math.sin((tw / 0.18) * Math.PI);
+      const sx = cx + 10;
+      const sy = cy - 12;
+      ag.fillStyle(0xffffff, s);
+      ag.fillRect(sx - 6 * s, sy - 1, 12 * s, 2);
+      ag.fillRect(sx - 1, sy - 6 * s, 2, 12 * s);
+    }
+  },
+
+  // Llamado desde onCollectGem al tocar el cofre (ya destruido).
+  openCorruptRewardChest(x, y) {
+    if (this._corruptChestOpening) return;
+    this._corruptChestOpening = true;
+    this.corruptChest = null;
+
+    this.corruptBurst(x, y, PURPLE, { rings: 3, sparks: 34, radius: 130, sparkSpeed: 300 });
+    this.addCorruptFx({ k: 'pillar', x, y, w: 80, h: 380, dur: 0.7, color: 0xe879f9 });
+    this.cameras.main.flash(420, 216, 180, 254, false);
+    this.cameras.main.shake(200, 0.01);
+    AudioSys.chestPickup();
+
+    // Se deja ver la explosión de luz antes de abrir el aviso.
+    this.time.delayedCall(650, () => {
+      if (!this.inCraDimension || this.gameState === 'GAMEOVER' || this.gameState === 'VICTORY') return;
+      this.showCorruptRewardModal();
+    });
+  },
+
+  // Aplica el botín y devuelve la lista para el aviso. Los tickets de mejora se dan al aceptar.
+  rollCorruptChestRewards(st) {
+    const rewards = [];
+
+    const chapas = Phaser.Math.Between(70, 90);
+    this.runChapasCollected = (this.runChapasCollected || 0) + chapas;
+    rewards.push({ icon: '<span class="icon-euro">€</span>', title: `+${chapas} de chatarra`, desc: 'Para la máquina expendedora de mejoras.' });
+
+    st.maxHp += 25;
+    st.hp = st.maxHp;
+    rewards.push({ icon: '❤️', title: 'Curación total y +25 PS máximos', desc: 'Durante el resto del turno.' });
+
+    this._corruptPendingLevelUps = 2;
+    rewards.push({ icon: '🎟️', title: '2 tickets de mejora gratis', desc: 'Se imprimen al volver al perímetro.' });
+
+    const pool = [
+      { icon: '☢️', title: 'Credenciales de administrador', desc: '+20 % de daño en todos tus ataques.', apply: () => { st.globalDamageMult = Number(((st.globalDamageMult || 1) * 1.2).toFixed(3)); } },
+      { icon: '☕', title: 'Overclock corrupto', desc: '+15 % de cadencia en todos tus ataques.', apply: () => { st.globalFirerateMult = Number(((st.globalFirerateMult || 1) * 1.15).toFixed(3)); } },
+      { icon: '💖', title: 'Copia de seguridad', desc: '+1 resurrección (Protocolo Lázaro) en este turno.', apply: () => { st.revives = (st.revives || 0) + 1; } },
+      { icon: '🥾', title: 'Ruta de escape', desc: '+12 % de velocidad de movimiento.', apply: () => { st.speed = Math.round(st.speed * 1.12); } },
+      { icon: '🍀', title: 'Suerte del operador', desc: '+8 % de probabilidad de golpe crítico.', apply: () => { st.critChance = Number(((st.critChance || 0) + 0.08).toFixed(3)); } },
+      { icon: '🧲', title: 'Señal amplificada', desc: '+40 % de radio de recogida.', apply: () => { st.pickupRange = Math.round(st.pickupRange * 1.4); } }
+    ];
+    Phaser.Utils.Array.Shuffle(pool).slice(0, 2).forEach(r => {
+      r.apply();
+      rewards.push({ icon: r.icon, title: r.title, desc: r.desc, special: true });
+    });
+
+    this.score += 3000;
+    return rewards;
+  },
+
+  showCorruptRewardModal() {
+    const st = this.player.getData('stats');
+    this.gameState = 'REWARD_MODAL';
+    this.physics.pause();
+    this.resetJoystick();
+    this.updatePauseButtonVisibility();
+    AudioSys.fusionUnlock();
+
+    const rewards = this.rollCorruptChestRewards(st);
+
+    // El cofre del aviso es la misma textura del juego, ampliada.
+    let chestImg = '';
+    try {
+      const src = this.textures.get('corrupt_chest').getSourceImage();
+      if (src && src.toDataURL) chestImg = `<img class="corrupt-reward-chest-img" src="${src.toDataURL()}" alt="">`;
+    } catch (e) {}
+
+    removeDomElement('corrupt-reward-modal');
+    const modal = document.createElement('div');
+    modal.id = 'corrupt-reward-modal';
+    modal.innerHTML = `
+      <div id="corrupt-reward-card">
+        <div class="corrupt-reward-badge">🟣 BOTÍN DEL OPERADOR CORRUPTO 🟣</div>
+        <div class="corrupt-reward-chest">${chestImg || '🧰'}</div>
+        <div class="corrupt-reward-title">¡SALA CRA LIBERADA!</div>
+        <ul class="corrupt-reward-list">
+          ${rewards.map((r, i) => `
+            <li class="corrupt-reward-item${r.special ? ' is-special' : ''}" style="animation-delay:${0.15 + i * 0.12}s">
+              <span class="corrupt-reward-icon">${r.icon}</span>
+              <span class="corrupt-reward-text"><strong>${r.title}</strong><small>${r.desc}</small></span>
+            </li>`).join('')}
+        </ul>
+        <button id="corrupt-reward-accept-btn" type="button" disabled>Volver al perímetro ▶</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const btn = document.getElementById('corrupt-reward-accept-btn');
+    // Se activa tras un momento: así un toque que iba al joystick no lo cierra sin querer.
+    setTimeout(() => { if (btn) btn.disabled = false; }, 800);
+    if (btn) {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (btn.disabled) return;
+        btn.disabled = true;
+        this.acceptCorruptReward();
+      };
+    }
+  },
+
+  acceptCorruptReward() {
+    if (this.gameState !== 'REWARD_MODAL') return;
+    removeDomElement('corrupt-reward-modal');
+    AudioSys.pickup();
+    const levels = this._corruptPendingLevelUps || 0;
+    this._corruptPendingLevelUps = 0;
+    this._corruptChestOpening = false;
+
+    this._pausedByPortrait = false;
+    this.gameState = 'PLAYING';
+    this.physics.resume();
+    this.updatePauseButtonVisibility();
+    this.exitCraDimension(true);
+    if (levels > 0) this.grantFreeLevelUps(levels, 0.7);
+    checkOrientation();
+  }
+};

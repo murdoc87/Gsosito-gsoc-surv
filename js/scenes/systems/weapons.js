@@ -114,7 +114,15 @@ export const WeaponMethods = {
     chosen.forEach(target => {
       const d = target.getData('enemy');
       if (!d) return;
-      const duration = d.isBoss ? Math.max(1.0, baseStun * 0.55) : baseStun;
+      let duration = d.isBoss ? Math.max(1.0, baseStun * 0.55) : baseStun;
+      // El Operador Corrupto solo se aturde un momento y luego es inmune unos segundos.
+      if (d.isCorruptOperator) {
+        duration = this.getCorruptStunDuration(d);
+        if (duration <= 0) {
+          this.addFloatingText(target.x, target.y - 24, '🛡️ ¡SEÑAL BLINDADA!', '#94a3b8');
+          return;
+        }
+      }
       d.stunTimer = Math.max(d.stunTimer || 0, duration);
       target.setVelocity(0, 0);
       this.addFloatingText(target.x, target.y - 24, '📡 ¡SIN SEÑAL!', '#38bdf8');
@@ -235,7 +243,8 @@ export const WeaponMethods = {
     g.fillStyle(0x7dd3fc, 0.07 + (vc.pulse || 0) * 0.08);
     g.fillCircle(px, py, r);
     for (let i = 0; i < 3; i++) {
-      const p = ((this.elapsedTime || 0) * 0.9 + i / 3) % 1;
+      // Reloj de la escena (no el del turno, que se para en la Sala CRA).
+      const p = ((this.time.now || 0) / 1000 * 0.9 + i / 3) % 1;
       g.lineStyle(2, 0xe0f2fe, (1 - p) * 0.55);
       g.strokeCircle(px, py, r * (0.25 + 0.75 * p));
     }

@@ -6,7 +6,7 @@
 // no saturen el audio del móvil: cada efecto frecuente suena como mucho una vez cada X ms
 // y nunca hay más de MAX_VOICES osciladores sonando a la vez.
 const MAX_VOICES = 24;
-const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380 };
+const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380, corruptBlast: 70 };
 
 export const AudioSys = {
   ctx: null,
@@ -130,7 +130,36 @@ export const AudioSys = {
       setTimeout(() => this.playTone(f, 'triangle', 0.14, 0.07), i * 65);
     });
   },
-  hurt() { if (!this.canPlay('hurt')) return; this.playTone(130, 'sawtooth', 0.2, 0.08, 48); }
+  hurt() { if (!this.canPlay('hurt')) return; this.playTone(130, 'sawtooth', 0.2, 0.08, 48); },
+
+  // --- Operador Corrupto ---
+  corruptCharge() { this.playTone(150, 'sawtooth', 0.42, 0.045, 640); },
+  corruptBlast() {
+    if (!this.canPlay('corruptBlast')) return;
+    this.playTone(120, 'square', 0.26, 0.075, 38);
+    setTimeout(() => this.playTone(560, 'sawtooth', 0.12, 0.035, 90), 20);
+  },
+  corruptDash() { this.playTone(980, 'sawtooth', 0.24, 0.05, 130); },
+  corruptBlink() {
+    this.playTone(1250, 'sine', 0.16, 0.05, 210);
+    setTimeout(() => this.playTone(240, 'sine', 0.22, 0.05, 1350), 170);
+  },
+  corruptLaser() {
+    this.playTone(72, 'sawtooth', 1.3, 0.06, 150);
+    this.playTone(1500, 'square', 1.0, 0.012, 700);
+  },
+  corruptPhase() {
+    [110, 92, 73, 55].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 'sawtooth', 0.5, 0.085, f * 0.6), i * 140);
+    });
+  },
+  corruptDeath() {
+    this.playTone(400, 'sawtooth', 0.9, 0.07, 40);
+    [660, 523.25, 392, 261.63].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 'square', 0.16, 0.05, f * 0.5), 120 + i * 110);
+    });
+  },
+  chestDrop() { this.playTone(900, 'sine', 0.5, 0.05, 160); }
 };
 
 function unlockAudioOnFirstInteraction() {

@@ -88,6 +88,21 @@
 			</div>
 		</div>
 
+		<!-- Selección de turno (se abre con "Empezar turno"; las tarjetas las crea js/data/levels.js + ui.js) -->
+		<div id="level-select-modal" class="overlay hidden" style="z-index: 66;">
+			<div class="modern-panel level-select-panel">
+				<div class="level-select-topbar">
+					<div class="level-select-heading">
+						<div class="title-badge">Cuadrante CRA</div>
+						<h2>ELIGE TU TURNO</h2>
+					</div>
+					<button id="close-level-select-btn" type="button" class="secondary-btn level-select-close" aria-label="Cerrar">✕</button>
+				</div>
+				<div id="level-cards" class="level-cards"></div>
+				<div id="level-select-hint" class="level-select-hint">Elige un turno para empezar.</div>
+			</div>
+		</div>
+
 		<!-- Modal de Personajes -->
 		<div id="characters-modal" class="overlay hidden" style="z-index: 65;">
 			<div class="modern-panel" style="padding: 20px; width: min(560px, 92vw); text-align: left;">

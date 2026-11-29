@@ -1288,6 +1288,143 @@ body.shop-modal-open #top-right-controls {
 }
 #fusion-accept-btn:active { transform: scale(0.98); }
 
+/* Aviso del botín del Operador Corrupto (cofre de la Sala CRA) */
+#corrupt-reward-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: radial-gradient(circle at center, rgba(126,34,206,0.72) 0%, rgba(6,9,15,0.95) 80%);
+  backdrop-filter: blur(4px);
+  animation: fusionFadeIn 0.3s ease-out;
+}
+@keyframes corruptChestFloat {
+  0%, 100% { transform: translateY(0) scale(1); filter: drop-shadow(0 0 10px #a855f7); }
+  50% { transform: translateY(-4px) scale(1.05); filter: drop-shadow(0 0 22px #e879f9); }
+}
+@keyframes corruptItemIn {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+#corrupt-reward-card {
+  width: min(500px, 94vw);
+  max-height: 94dvh;
+  overflow-y: auto;
+  background: linear-gradient(165deg, #2e1065 0%, #0f172a 55%, #3b0764 100%);
+  border: 2.5px solid #c084fc;
+  box-shadow: 0 0 36px rgba(168,85,247,0.7), inset 0 0 20px rgba(232,121,249,0.2);
+  border-radius: 14px;
+  padding: 14px 18px;
+  color: #f8fafc;
+  font-family: "Chakra Petch", sans-serif;
+  text-align: center;
+}
+.corrupt-reward-badge {
+  display: inline-block;
+  background: linear-gradient(90deg, #7e22ce, #c026d3);
+  color: #fdf4ff;
+  font-family: "Silkscreen", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #f0abfc;
+}
+.corrupt-reward-chest {
+  margin: 8px 0 2px;
+  font-size: 40px;
+  line-height: 1;
+}
+.corrupt-reward-chest-img {
+  width: 90px;
+  height: auto;
+  image-rendering: pixelated;
+  animation: corruptChestFloat 1.6s infinite ease-in-out;
+}
+.corrupt-reward-title {
+  font-family: "Silkscreen", monospace;
+  font-size: 16px;
+  color: #f0abfc;
+  text-shadow: 0 2px 10px rgba(232,121,249,0.85);
+  margin: 2px 0 8px;
+}
+.corrupt-reward-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+}
+.corrupt-reward-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(9,13,20,0.7);
+  border: 1px solid rgba(192,132,252,0.45);
+  border-radius: 8px;
+  padding: 6px 10px;
+  opacity: 0;
+  animation: corruptItemIn 0.35s ease-out forwards;
+}
+.corrupt-reward-item.is-special {
+  border-color: #facc15;
+  box-shadow: 0 0 10px rgba(250,204,21,0.3);
+}
+.corrupt-reward-icon {
+  font-size: 20px;
+  width: 26px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.corrupt-reward-text {
+  display: flex;
+  flex-direction: column;
+}
+.corrupt-reward-text strong {
+  font-size: 13px;
+  color: #fdf4ff;
+}
+.corrupt-reward-item.is-special .corrupt-reward-text strong { color: #fde047; }
+.corrupt-reward-text small {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+#corrupt-reward-accept-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-family: "Silkscreen", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e0533;
+  background: linear-gradient(90deg, #e879f9, #f0abfc);
+  border: 2px solid #ffffff;
+  border-radius: 9px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(232,121,249,0.5);
+  pointer-events: auto;
+  transition: opacity 0.2s;
+}
+#corrupt-reward-accept-btn:disabled { opacity: 0.45; cursor: default; }
+#corrupt-reward-accept-btn:not(:disabled):active { transform: scale(0.98); }
+
+/* Móvil en horizontal: lista en dos columnas para que quepa sin scroll. */
+@media (max-height: 500px) and (min-width: 560px) {
+  #corrupt-reward-card { width: min(680px, 96vw); padding: 10px 14px; }
+  .corrupt-reward-chest { margin: 4px 0 0; }
+  .corrupt-reward-chest-img { width: 60px; }
+  .corrupt-reward-title { font-size: 14px; margin-bottom: 6px; }
+  .corrupt-reward-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+  .corrupt-reward-item { padding: 5px 8px; }
+  #corrupt-reward-accept-btn { padding: 8px 14px; }
+}
+
 /* Modal de victoria — antes con estilos en línea dentro de game.js */
 #victory-screen-modal {
   position: fixed;
@@ -1443,4 +1580,140 @@ body.shop-modal-open #top-right-controls {
     padding-top: 8px;
     padding-bottom: 8px;
   }
+}
+
+/* ===== Selección de turno ===== */
+.level-select-panel {
+  width: min(820px, 96vw);
+  padding: 14px 16px 12px;
+  text-align: left;
+}
+.level-select-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.level-select-heading h2 {
+  font-size: 18px;
+  color: #facc15;
+}
+.level-select-close {
+  padding: 8px 14px;
+  font-size: 12px;
+}
+.level-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.level-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: rgba(9, 13, 22, 0.95);
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  color: #f8fafc;
+  font-family: "Chakra Petch", sans-serif;
+  text-align: left;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.level-card:not(.is-locked):hover,
+.level-card:not(.is-locked):focus-visible {
+  transform: translateY(-3px);
+  border-color: #facc15;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+  outline: none;
+}
+.level-card:not(.is-locked):active { transform: scale(0.98); }
+.level-card.is-locked {
+  border-color: rgba(148, 163, 184, 0.35);
+  cursor: not-allowed;
+}
+.level-card-art {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.level-card-art-icon {
+  font-size: 42px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+.level-card-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.level-card.is-locked .level-card-art-icon,
+.level-card.is-locked .level-card-img {
+  filter: grayscale(1) brightness(0.45);
+}
+.level-card-lock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgba(2, 6, 23, 0.45);
+}
+.level-card-lock span { font-size: 26px; }
+.level-card-lock small {
+  font-family: "Silkscreen", monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #cbd5e1;
+}
+.level-card-info {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 9px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.level-card-info strong {
+  font-size: 13px;
+  color: #facc15;
+}
+.level-card.is-locked .level-card-info strong { color: #94a3b8; }
+.level-card-info small {
+  font-size: 11px;
+  color: #94a3b8;
+}
+.level-select-hint {
+  margin-top: 10px;
+  min-height: 16px;
+  font-size: 12px;
+  color: #cbd5e1;
+  text-align: center;
+}
+@keyframes levelCardShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.level-card.shake { animation: levelCardShake 0.35s ease; }
+
+/* Móvil en horizontal: tarjetas más compactas para que quepan sin scroll. */
+@media (max-height: 500px) {
+  .level-select-panel { padding: 10px 12px 8px; }
+  .level-select-topbar { margin-bottom: 8px; }
+  .level-select-heading h2 { font-size: 15px; }
+  .level-cards { gap: 8px; }
+  .level-card-art { aspect-ratio: 4 / 3; max-height: 34dvh; }
+  .level-card-art-icon { font-size: 32px; }
+  .level-card-info { padding: 5px 7px 6px; }
+  .level-card-info strong { font-size: 12px; }
+  .level-select-hint { margin-top: 6px; }
 }

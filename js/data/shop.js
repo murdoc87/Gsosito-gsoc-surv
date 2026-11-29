@@ -70,7 +70,7 @@ export const SHOP_UPGRADES = [
   },
   {
     id: 'perm_regen',
-    icon: '💉',
+    icon: '🕒',
     name: 'Tiempo de Descanso',
     desc: 'Regenera tu salud poco a poco durante el turno.',
     effectLabel: '+0,3 PS por segundo por nivel',
@@ -82,7 +82,7 @@ export const SHOP_UPGRADES = [
   {
     id: 'perm_magnet',
     icon: '🧲',
-    name: 'Carretilla Imantada',
+    name: 'Manos Largas',
     desc: 'Amplía el radio desde el que atraes gemas, chatarra y objetos del suelo.',
     effectLabel: '+15% radio de recogida por nivel',
     getCurrentBonusLabel: (lvl) => `Bonificación actual: +${lvl * 15}% radio de recogida`,

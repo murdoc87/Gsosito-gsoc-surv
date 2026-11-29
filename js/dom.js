@@ -21,6 +21,8 @@ export const upgradesModal = document.getElementById('upgrades-modal');
 
 export const charactersModal = document.getElementById('characters-modal');
 
+export const levelSelectModal = document.getElementById('level-select-modal');
+
 export const shopUpgradesList = document.getElementById('shop-upgrades-list');
 
 export const hudPauseBtn = document.getElementById('hud-pause-btn');
