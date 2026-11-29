@@ -1,25 +1,25 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=21';
-import { SHOP_UPGRADES } from '../data/shop.js?v=21';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=21';
-import { loadMeta } from '../meta.js?v=21';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=21';
-import { buildAllTextures } from '../textures.js?v=21';
-import { installFrameLimiter } from '../frameLimiter.js?v=21';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=21';
-import { RunMethods } from './systems/run.js?v=21';
-import { UiMethods } from './systems/ui.js?v=21';
-import { HudMethods } from './systems/hud.js?v=21';
-import { InputMethods } from './systems/input.js?v=21';
-import { LevelUpMethods } from './systems/levelup.js?v=21';
-import { WeaponMethods } from './systems/weapons.js?v=21';
-import { CombatMethods } from './systems/combat.js?v=21';
-import { EnemyMethods } from './systems/enemies.js?v=21';
-import { BossMethods } from './systems/bosses.js?v=21';
-import { DimensionMethods } from './systems/dimension.js?v=21';
-import { CrowdMethods } from './systems/crowd.js?v=21';
-import { DebugMethods } from './systems/debug.js?v=21';
+import Phaser from '../phaser.js?v=33';
+import { SHOP_UPGRADES } from '../data/shop.js?v=33';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=33';
+import { loadMeta } from '../meta.js?v=33';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=33';
+import { buildAllTextures } from '../textures.js?v=33';
+import { installFrameLimiter } from '../frameLimiter.js?v=33';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=33';
+import { RunMethods } from './systems/run.js?v=33';
+import { UiMethods } from './systems/ui.js?v=33';
+import { HudMethods } from './systems/hud.js?v=33';
+import { InputMethods } from './systems/input.js?v=33';
+import { LevelUpMethods } from './systems/levelup.js?v=33';
+import { WeaponMethods } from './systems/weapons.js?v=33';
+import { CombatMethods } from './systems/combat.js?v=33';
+import { EnemyMethods } from './systems/enemies.js?v=33';
+import { BossMethods } from './systems/bosses.js?v=33';
+import { DimensionMethods } from './systems/dimension.js?v=33';
+import { CrowdMethods } from './systems/crowd.js?v=33';
+import { DebugMethods } from './systems/debug.js?v=33';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -187,6 +187,7 @@ export class SurvivorScene extends Phaser.Scene {
     const revives = meta.levels.perm_revive || 0;
     const rerolls = meta.levels.perm_reroll || 0;
     const hpRegen = (meta.levels.perm_regen || 0) * 0.3;
+    const pickupMult = 1 + (meta.levels.perm_magnet || 0) * 0.15;
 
     return {
       hp: 100 + hpBonus,
@@ -195,13 +196,16 @@ export class SurvivorScene extends Phaser.Scene {
       xpToNext: 15,
       level: 1,
       speed: Math.round(100 * speedMult),
-      pickupRange: 65,
+      pickupRange: Math.round(80 * pickupMult),
       invulnTimer: 0,
       damageReduction: baseDmgReduction,
       xpValueMult: xpValueMult,
       revives,      // resurrecciones restantes (Protocolo Lázaro)
       rerolls,      // re-tiradas de ticket restantes (Reimpresora)
       hpRegen,      // PS por segundo (Nanobots Médicos)
+      critChance: 0.05, // probabilidad de golpe crítico (sube con la mejora Suerte)
+      critMult: 2,      // multiplicador de daño del crítico
+      luck: 1,          // multiplica la probabilidad de gemas raras y objetos (Suerte)
       veterancyLevel: 0,
       upgradeCounts: {},
       dronesEnabled: false,
@@ -243,6 +247,15 @@ export class SurvivorScene extends Phaser.Scene {
         damage: 32,
         timer: 0
       },
+      voceo: {
+        enabled: false,
+        damage: 8,
+        radius: 70,
+        tick: 0.5,
+        slow: 0.6,
+        timer: 0,
+        pulse: 0
+      },
       commLoss: {
         enabled: false,
         level: 0,
@@ -259,11 +272,46 @@ export class SurvivorScene extends Phaser.Scene {
   registerEnemyImageFrames() {
     Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
       if (!img.frameRects || !this.hasValidTexture(img.sheetKey)) return;
+      if (img.outline) this.addOutlineToSheet(img);
+      // Con reborde, la hoja crece 1 px por cada lado: cada frame se amplía 2 px para incluirlo.
+      const pad = img.outline ? 1 : 0;
       const tex = this.textures.get(img.sheetKey);
       img.frameRects.forEach(([x, y, w, h], i) => {
-        if (!tex.has(i)) tex.add(i, 0, x, y, w, h);
+        if (!tex.has(i)) tex.add(i, 0, x, y, w + pad * 2, h + pad * 2);
       });
     });
+  }
+
+  // Sustituye la hoja por una copia con un reborde de 1 px del color img.outline alrededor del dibujo
+  // (se hace una sola vez: la textura nueva se queda en la caché de Phaser entre partidas).
+  addOutlineToSheet(img) {
+    if (this.textures.get(img.sheetKey).customData?.outlined) return;
+    const src = this.textures.get(img.sheetKey).getSourceImage();
+    const w = src.width;
+    const h = src.height;
+
+    // Silueta del dibujo en el color del reborde
+    const sil = document.createElement('canvas');
+    sil.width = w;
+    sil.height = h;
+    const sg = sil.getContext('2d');
+    sg.drawImage(src, 0, 0);
+    sg.globalCompositeOperation = 'source-in';
+    sg.fillStyle = img.outline;
+    sg.fillRect(0, 0, w, h);
+
+    // Silueta desplazada 1 px en las 4 direcciones y, encima, el dibujo original
+    const out = document.createElement('canvas');
+    out.width = w + 2;
+    out.height = h + 2;
+    const og = out.getContext('2d');
+    og.imageSmoothingEnabled = false;
+    [[0, 1], [2, 1], [1, 0], [1, 2]].forEach(([dx, dy]) => og.drawImage(sil, dx, dy));
+    og.drawImage(src, 1, 1);
+
+    this.textures.remove(img.sheetKey);
+    const tex = this.textures.addCanvas(img.sheetKey, out);
+    if (tex) tex.customData = { ...(tex.customData || {}), outlined: true };
   }
 
   createAnimations() {

@@ -409,6 +409,26 @@ export function buildAllTextures(scene) {
     pxRect(g, 6, 6, 3, 3, '#ffffff');
   });
 
+  // Bala del enemigo dorado: estrella de 4 puntas (gira al volar) con núcleo rojo, para que no se
+  // confunda con las gemas de XP (rombos lisos y quietos).
+  registerCanvasTexture(scene, 'golden_shot', 18, 18, (g) => {
+    const O = '#1c0f02';
+    // Contorno oscuro
+    pxRect(g, 7, 0, 4, 18, O);
+    pxRect(g, 0, 7, 18, 4, O);
+    pxRect(g, 4, 4, 10, 10, O);
+    // Puntas naranjas
+    pxRect(g, 8, 1, 2, 16, '#f97316');
+    pxRect(g, 1, 8, 16, 2, '#f97316');
+    // Cuerpo dorado
+    pxRect(g, 5, 5, 8, 8, '#facc15');
+    pxRect(g, 7, 3, 4, 12, '#facc15');
+    pxRect(g, 3, 7, 12, 4, '#facc15');
+    // Núcleo rojo con brillo
+    pxRect(g, 7, 7, 4, 4, '#dc2626');
+    pxRect(g, 7, 7, 2, 2, '#fef3c7');
+  });
+
   // Icono del HUD para "Protocolo Lázaro": corazón pixel-art con un halo dorado encima
   // (el mismo motivo que el icono de la tienda, que allí se hace con CSS).
   registerCanvasTexture(scene, 'hud_halo_heart', 16, 20, (g) => {

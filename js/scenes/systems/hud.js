@@ -1,20 +1,34 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=21';
-import { AudioSys } from '../../audio.js?v=21';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=21';
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=33';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65;
 const MAX_DAMAGE_NUMBERS = 40;
 const FLOATING_LABEL_CACHE_MAX = 300;
 
+// Panel de vida/XP (pixel art). El retrato ocupa x/y 7-55 y su marco llega a 59, así que las barras
+// empiezan en x 64. La placa de fondo es una textura que se genera una sola vez; las barras se
+// dibujan en cada frame con hudGraphics.
+const HUD_PANEL = { x: 7, y: 7, w: 192, h: 52 };
+const HUD_BAR = { x: 64, w: 126, h: 11, hpY: 23, xpY: 37 };
+const HUD_BAR_SEGMENT = 10; // separación de las muescas de las barras
+// Franjas de color de arriba abajo (9 px de relleno): brillo, tono, sombra.
+const HP_ROWS = [0xfecaca, 0xf87171, 0xef4444, 0xef4444, 0xdc2626, 0xdc2626, 0xb91c1c, 0x991b1b, 0x7f1d1d];
+const XP_ROWS = [0xe0f2fe, 0x7dd3fc, 0x38bdf8, 0x38bdf8, 0x0ea5e9, 0x0284c7, 0x2563eb, 0x1d4ed8, 0x1e3a8a];
+
 export const HudMethods = {
   createHUD() {
     const dpr = getDpr();
+    this.createHudPanelPlate();
     this.hudGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH);
+    this.hudHpTrail = 1;
+    this.hudLastTime = 0;
     this.hudPortrait = this.add.image(31, 31, 'retrato_1').setScale(1).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 1);
+    this.createHudPortraitFrame();
 
     const fontStyle = {
       fontFamily: '"Chakra Petch", "Press Start 2P", monospace',
@@ -24,19 +38,19 @@ export const HudMethods = {
       strokeThickness: 2
     };
 
-    this.hudLevelText = this.add.text(58, 10, 'NV.1', {
+    this.hudLevelText = this.add.text(HUD_BAR.x + 1, 8, 'NV.1', {
       ...fontStyle,
       fontSize: '12px',
       color: '#facc15'
     }).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2);
 
-    this.hudHpText = this.add.text(60, 24, '100/100', {
+    this.hudHpText = this.add.text(HUD_BAR.x + 5, HUD_BAR.hpY, '100/100', {
       ...fontStyle,
       fontSize: '10px',
       color: '#ffffff'
     }).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2);
 
-    this.hudXpText = this.add.text(60, 38, 'XP 0/15', {
+    this.hudXpText = this.add.text(HUD_BAR.x + 5, HUD_BAR.xpY, 'XP 0/15', {
       ...fontStyle,
       fontSize: '10px',
       color: '#e0f2fe'
@@ -109,53 +123,236 @@ export const HudMethods = {
     }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
   },
 
+  // Placa del panel en pixel art: metal oscuro con degradado tramado, bisel, líneas de escaneo,
+  // remaches, huecos hundidos para las dos barras y una franja de peligro amarilla y negra abajo.
+  createHudPanelPlate() {
+    const KEY = 'hud_panel_plate';
+    const { w: W, h: H } = HUD_PANEL;
+    if (!this.textures.exists(KEY)) {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext('2d');
+      const px = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+      const bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+      const ramp = ['#2b3a52', '#253247', '#1e293b', '#19222f', '#141b26', '#10161f'];
+
+      // Fondo: degradado vertical tramado + líneas de escaneo cada 2 filas
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const t = y / (H - 1);
+          const idx = Math.round(t * (ramp.length - 1) + (bayer[y & 3][x & 3] / 16 - 0.5) * 0.9);
+          px(x, y, 1, 1, ramp[Math.max(0, Math.min(ramp.length - 1, idx))]);
+        }
+        if (y % 2 === 1) { ctx.globalAlpha = 0.18; px(0, y, W, 1, '#000000'); ctx.globalAlpha = 1; }
+      }
+
+      // Contorno oscuro con esquinas recortadas y bisel (luz arriba/izquierda, sombra abajo/derecha)
+      px(1, 0, W - 2, 1, '#04060a'); px(1, H - 1, W - 2, 1, '#04060a');
+      px(0, 1, 1, H - 2, '#04060a'); px(W - 1, 1, 1, H - 2, '#04060a');
+      px(2, 1, W - 4, 1, '#64748b'); px(1, 2, 1, H - 4, '#475569');
+      px(2, H - 2, W - 4, 1, '#0b0f17'); px(W - 2, 2, 1, H - 4, '#0b0f17');
+      // Filete dorado bajo el bisel superior
+      px(3, 2, W - 6, 1, '#a16207');
+      ctx.clearRect(0, 0, 1, 1); ctx.clearRect(W - 1, 0, 1, 1);
+      ctx.clearRect(0, H - 1, 1, 1); ctx.clearRect(W - 1, H - 1, 1, 1);
+
+      // Remaches a la derecha
+      [[W - 6, 5], [W - 6, H - 11]].forEach(([rx, ry]) => {
+        px(rx, ry, 3, 3, '#0b0f17');
+        px(rx, ry, 2, 2, '#94a3b8');
+        px(rx, ry, 1, 1, '#e2e8f0');
+      });
+
+      // Huecos hundidos para las barras (bisel invertido: sombra arriba/izquierda, luz abajo/derecha)
+      const bx = HUD_BAR.x - HUD_PANEL.x;
+      [HUD_BAR.hpY, HUD_BAR.xpY].forEach(by0 => {
+        const by = by0 - HUD_PANEL.y;
+        const bw = HUD_BAR.w + 2;
+        const bh = HUD_BAR.h;
+        px(bx - 1, by - 1, bw + 2, bh + 2, '#04060a');
+        px(bx, by, bw, bh, '#070a10');
+        px(bx, by, bw, 1, '#020305');
+        px(bx, by, 1, bh, '#020305');
+        px(bx, by + bh - 1, bw, 1, '#334155');
+        px(bx + bw - 1, by, 1, bh, '#334155');
+      });
+
+      // Franja de peligro (amarillo/negro en diagonal) en la parte de abajo, bajo las barras
+      const sy = HUD_BAR.xpY - HUD_PANEL.y + HUD_BAR.h + 2;
+      const sh = 3;
+      for (let y = 0; y < sh; y++) {
+        for (let x = bx; x < bx + HUD_BAR.w + 2; x++) {
+          px(x, sy + y, 1, 1, ((x + y) >> 2) % 2 === 0 ? '#eab308' : '#111827');
+        }
+      }
+      px(bx, sy + sh, HUD_BAR.w + 2, 1, '#04060a');
+
+      this.textures.addCanvas(KEY, c);
+    }
+    this.hudPanelPlate = this.add.image(HUD_PANEL.x, HUD_PANEL.y, KEY)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(HUD_BASE_DEPTH - 1);
+  },
+
+  // Relleno de una barra del HUD: franjas de color, muescas cada HUD_BAR_SEGMENT px y brillo del borde.
+  drawHudBarFill(g, y, fillW, rows, notchColor) {
+    const x = HUD_BAR.x + 1;
+    for (let r = 0; r < rows.length; r++) {
+      g.fillStyle(rows[r], 1);
+      g.fillRect(x, y + 1 + r, fillW, 1);
+    }
+    g.fillStyle(notchColor, 0.5);
+    for (let nx = x + HUD_BAR_SEGMENT; nx < x + fillW; nx += HUD_BAR_SEGMENT) {
+      g.fillRect(nx, y + 2, 1, rows.length - 2);
+    }
+    if (fillW < HUD_BAR.w) {
+      g.fillStyle(0xffffff, 0.75);
+      g.fillRect(x + fillW - 1, y + 1, 1, rows.length);
+    }
+  },
+
+  // Marco del retrato (48x48, de x/y 7 a 55): halo esmeralda que late por detrás, marco dorado
+  // con filete esmeralda por dentro y una gema esmeralda engastada en cada esquina.
+  createHudPortraitFrame() {
+    const L = 7, T = 7, S = 48; // posición y tamaño del retrato
+    const R = L + S, B = T + S;
+
+    // Halo azul fino (por detrás del retrato, asoma 1-2 px alrededor del marco)
+    const glow = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 0.5);
+    glow.lineStyle(3, 0x3b82f6, 0.3);
+    glow.strokeRect(L - 5, T - 5, S + 10, S + 10);
+    glow.lineStyle(1, 0x7dd3fc, 0.9);
+    glow.strokeRect(L - 4.5, T - 4.5, S + 9, S + 9);
+    this.hudPortraitGlow = glow;
+    this.tweens.add({
+      targets: glow,
+      alpha: { from: 0.35, to: 1 },
+      duration: 1100,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1
+    });
+
+    // Marco pixel-art: textura de 56x56 (4 px por fuera del retrato) generada una sola vez.
+    const FRAME_KEY = 'hud_portrait_frame';
+    const W = S + 8;
+    if (!this.textures.exists(FRAME_KEY)) {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = W;
+      const ctx = c.getContext('2d');
+      // Rampa dorada de claro a oscuro. El degradado va en diagonal (arriba-izquierda claro,
+      // abajo-derecha oscuro) y entre tono y tono se mezcla con tramado Bayer 4x4, como en pixel art.
+      const ramp = ['#fffbe0', '#fef08a', '#fde047', '#facc15', '#eab308', '#ca8a04', '#a16207', '#854d0e'];
+      const bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+      for (let y = 0; y < W; y++) {
+        for (let x = 0; x < W; x++) {
+          const ring = Math.min(x, y, W - 1 - x, W - 1 - y); // 0 = borde exterior, 3 = pegado al retrato
+          if (ring > 3) continue;
+          if (ring === 0) {
+            // Contorno oscuro; las 4 esquinas se dejan vacías para redondear un poco
+            if ((x === 0 || x === W - 1) && (y === 0 || y === W - 1)) continue;
+            ctx.fillStyle = '#1c1206';
+          } else {
+            const t = (x + y) / (2 * (W - 1));
+            // Biselado: la banda exterior es más clara y la interior más oscura
+            const bevel = ring === 1 ? -1.2 : (ring === 3 ? 1.1 : 0);
+            const dither = (bayer[y & 3][x & 3] / 16 - 0.5) * 1.1;
+            const idx = Math.round(t * (ramp.length - 1) + bevel + dither);
+            ctx.fillStyle = ramp[Math.max(0, Math.min(ramp.length - 1, idx))];
+          }
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      this.textures.addCanvas(FRAME_KEY, c);
+    }
+    this.hudPortraitFrame = this.add.image(L - 4, T - 4, FRAME_KEY)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(HUD_BASE_DEPTH + 1.5);
+
+    // Destello: un brillo de 5 px recorre el marco en sentido horario cada ~3,5 s.
+    const glint = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 1.6);
+    this.hudPortraitGlint = glint;
+    const x0 = L - 2.5, y0 = T - 2.5, side = S + 5; // recorrido por la banda central del marco
+    const pointAt = (d) => {
+      d = ((d % (side * 4)) + side * 4) % (side * 4);
+      if (d < side) return [x0 + d, y0];
+      if (d < side * 2) return [x0 + side, y0 + (d - side)];
+      if (d < side * 3) return [x0 + side - (d - side * 2), y0 + side];
+      return [x0, y0 + side - (d - side * 3)];
+    };
+    this.tweens.addCounter({
+      from: 0,
+      to: side * 4,
+      duration: 1400,
+      repeatDelay: 2100,
+      repeat: -1,
+      onUpdate: (tw) => {
+        glint.clear();
+        const d = tw.getValue();
+        if (d >= side * 4 - 0.5) return; // al terminar la vuelta no se queda ningún punto durante la pausa
+        for (let k = 0; k < 5; k++) {
+          const [gx, gy] = pointAt(d - k * 1.6);
+          glint.fillStyle(0xffffff, 0.95 - k * 0.18);
+          glint.fillRect(Math.round(gx - 1), Math.round(gy - 1), 2, 2);
+        }
+      },
+      onRepeat: () => glint.clear()
+    });
+  },
+
   updateHUD() {
     const st = this.player.getData('stats');
     const g = this.hudGraphics;
     g.clear();
 
-    g.fillStyle(0x06090f, 0.94);
-    g.fillRect(7, 7, 188, 48);
-    g.fillStyle(0x111827, 0.95);
-    g.fillRect(8, 8, 186, 46);
-    g.lineStyle(1.5, 0x64748b, 1);
-    g.strokeRect(8, 8, 186, 46);
-    g.lineStyle(1, 0x1e293b, 1);
-    g.strokeRect(9, 9, 184, 44);
+    const now = this.time.now;
+    const dt = Math.min(0.1, Math.max(0, (now - (this.hudLastTime || now)) / 1000));
+    this.hudLastTime = now;
+    const barX = HUD_BAR.x + 1;
 
-    g.fillStyle(0x090d16, 1);
-    g.fillRect(12, 12, 38, 38);
-    g.lineStyle(1.5, 0xfacc15, 0.75);
-    g.strokeRect(12, 12, 38, 38);
-
+    // --- Vida ---
     const hpRatio = Math.max(0, Math.min(1, st.hp / st.maxHp));
-    const hpFillW = Math.round(126 * hpRatio);
-    g.fillStyle(0x090d14, 1);
-    g.fillRect(56, 24, 128, 11);
-    g.lineStyle(1, 0x334155, 1);
-    g.strokeRect(56, 24, 128, 11);
-    if (hpFillW > 0) {
-      g.fillStyle(0xdc2626, 1);
-      g.fillRect(57, 25, hpFillW, 9);
-      g.fillStyle(0xf87171, 0.85);
-      g.fillRect(57, 25, hpFillW, 2);
-      g.fillStyle(0x7f1d1d, 0.75);
-      g.fillRect(57, 32, hpFillW, 2);
+    const hpFillW = Math.round(HUD_BAR.w * hpRatio);
+    // Estela de daño: al perder vida queda una franja clara que se va vaciando poco a poco.
+    if (this.hudHpTrail == null || hpRatio >= this.hudHpTrail) {
+      this.hudHpTrail = hpRatio;
+    } else {
+      this.hudHpTrail = Math.max(hpRatio, this.hudHpTrail - dt * 0.45);
+    }
+    const trailW = Math.round(HUD_BAR.w * this.hudHpTrail);
+    if (trailW > hpFillW) {
+      g.fillStyle(0xfde68a, 0.9);
+      g.fillRect(barX + hpFillW, HUD_BAR.hpY + 1, trailW - hpFillW, HP_ROWS.length);
+    }
+    if (hpFillW > 0) this.drawHudBarFill(g, HUD_BAR.hpY, hpFillW, HP_ROWS, 0x450a0a);
+    // Poca vida (<30 %): el hueco de la barra late en rojo.
+    if (hpRatio > 0 && hpRatio < 0.3) {
+      const a = 0.45 + 0.45 * Math.sin(now * 0.012);
+      g.lineStyle(2, 0xef4444, a);
+      g.strokeRect(HUD_BAR.x - 1, HUD_BAR.hpY - 1, HUD_BAR.w + 4, HUD_BAR.h + 2);
     }
 
+    // --- Experiencia ---
     const xpRatio = Math.max(0, Math.min(1, st.xp / st.xpToNext));
-    const xpFillW = Math.min(126, Math.round(126 * xpRatio));
-    g.fillStyle(0x090d14, 1);
-    g.fillRect(56, 37, 128, 11);
-    g.lineStyle(1, 0x334155, 1);
-    g.strokeRect(56, 37, 128, 11);
+    const xpFillW = Math.min(HUD_BAR.w, Math.round(HUD_BAR.w * xpRatio));
     if (xpFillW > 0) {
-      g.fillStyle(0x2563eb, 1);
-      g.fillRect(57, 38, xpFillW, 9);
-      g.fillStyle(0x7dd3fc, 0.85);
-      g.fillRect(57, 38, xpFillW, 2);
-      g.fillStyle(0x1e3a8a, 0.75);
-      g.fillRect(57, 45, xpFillW, 2);
+      this.drawHudBarFill(g, HUD_BAR.xpY, xpFillW, XP_ROWS, 0x172554);
+      // Destello que recorre la barra de XP cada ~2,2 s (franja inclinada de 4 px).
+      const period = 2200;
+      const sweep = ((now % period) / period) * (HUD_BAR.w + 40) - 20;
+      for (let r = 0; r < XP_ROWS.length; r++) {
+        const sx = Math.round(sweep + (XP_ROWS.length - r));
+        const x0 = Math.max(barX, barX + sx);
+        const x1 = Math.min(barX + xpFillW, barX + sx + 4);
+        if (x1 > x0) {
+          g.fillStyle(0xffffff, 0.45);
+          g.fillRect(x0, HUD_BAR.xpY + 1 + r, x1 - x0, 1);
+        }
+      }
     }
 
     this.hudLevelText.setText(`NV.${st.level}`);

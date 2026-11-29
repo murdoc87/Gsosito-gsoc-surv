@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=21';
-import { AudioSys } from '../../audio.js?v=21';
-import { getXpValueByTier } from '../../data/enemies.js?v=21';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=21';
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { getXpValueByTier } from '../../data/enemies.js?v=33';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=33';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -13,10 +13,20 @@ const GEM_MERGE_MIN = 30;
 const GEM_MERGE_VIEW_PAD = 80;
 
 export const CombatMethods = {
-  damageEnemy(enemy, dmg) {
+  // opts.noCrit: daño que nunca es crítico (bomba, onda de Revivir).
+  damageEnemy(enemy, dmg, opts = {}) {
     if (!enemy.active) return;
     const eData = enemy.getData('enemy');
     if (!eData) return;
+    // Golpe crítico: un único sitio para todas las armas.
+    let isCrit = false;
+    if (!opts.noCrit) {
+      const st = this.player.getData('stats');
+      if (st && st.critChance > 0 && Math.random() < st.critChance) {
+        dmg = Math.round(dmg * (st.critMult || 2));
+        isCrit = true;
+      }
+    }
     eData.hp -= dmg;
 
     if (eData.isBoss) {
@@ -35,7 +45,11 @@ export const CombatMethods = {
     eData.hitFlashTimer = 0.07;
 
     AudioSys.hit();
-    this.addDamageNumber(enemy.x, enemy.y - 16, `${dmg}`, '#fef08a');
+    if (isCrit) {
+      this.addDamageNumber(enemy.x, enemy.y - 20, `${dmg}!`, '#fb923c');
+    } else {
+      this.addDamageNumber(enemy.x, enemy.y - 16, `${dmg}`, '#fef08a');
+    }
 
     if (eData.hp <= 0) {
       const wasCorruptOperator = Boolean(eData.isCorruptOperator);
@@ -77,15 +91,22 @@ export const CombatMethods = {
           tier: xpDrop.tier,
           value: xpDrop.value
         });
+      } else if (eData.isGolden) {
+        this.dropGoldenEnemyLoot(enemy, eData);
       } else {
+        // Suerte: amplía la probabilidad de botiquín, imán y bomba (la de chatarra no cambia).
+        const luck = this.player.getData('stats')?.luck || 1;
+        const pMed = 0.012 * luck;
+        const pMag = pMed + 0.007 * luck;
+        const pBomb = pMag + 0.003 * luck;
         const r = Math.random();
-        if (r < 0.012) {
+        if (r < pMed) {
           const med = this.gems.create(enemy.x, enemy.y, 'medkit').setDepth(getWorldEntityDepth(enemy.y, -5));
           med.setData('gem', { type: 'medkit', value: 0 });
-        } else if (r < 0.019) {
+        } else if (r < pMag) {
           const mag = this.gems.create(enemy.x, enemy.y, 'magnet_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
           mag.setData('gem', { type: 'magnet_drop', value: 0 });
-        } else if (r < 0.022) {
+        } else if (r < pBomb) {
           const bmb = this.gems.create(enemy.x, enemy.y, 'bomb_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
           bmb.setData('gem', { type: 'bomb_drop', value: 0 });
         } else if (r < 0.772) {
@@ -113,6 +134,42 @@ export const CombatMethods = {
 
       enemy.destroy();
     }
+  },
+
+  // Botín del enemigo dorado: una gema roja de XP y 3 chapas (6 de chatarra), con un estallido dorado.
+  dropGoldenEnemyLoot(enemy, eData) {
+    const x = enemy.x;
+    const y = enemy.y;
+    const gem = this.gems.create(x, y, 'bolt')
+      .setDepth(getWorldEntityDepth(y, -5))
+      .setTint(0xef4444)
+      .setScale(1.35);
+    gem.setData('gem', { type: 'xp_tier', tier: 'red', value: getXpValueByTier('red', eData.xp) });
+
+    const chapaTex = this.resolveCustomOrFallbackTexture('chapa', 'chapa_fallback');
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + Math.random() * 0.6;
+      const sx = x + Math.cos(a) * 18;
+      const sy = y + Math.sin(a) * 14;
+      const scrap = this.gems.create(sx, sy, chapaTex)
+        .setDepth(getWorldEntityDepth(sy, -5))
+        .setDisplaySize(16, 16);
+      scrap.setData('gem', { type: 'scrap_chapa', value: 2 });
+    }
+
+    const ring = this.add.circle(x, y, 10, 0xfacc15, 0.35)
+      .setStrokeStyle(3, 0xfef08a, 0.95)
+      .setDepth(getWorldEntityDepth(y, 20));
+    this.tweens.add({
+      targets: ring,
+      scale: 5,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy()
+    });
+    AudioSys.chestPickup();
+    this.addFloatingText(x, y - 30, '✨ ¡DORADO!', '#facc15');
   },
 
   // Quita el parpadeo blanco y vuelve al tinte propio del enemigo (p. ej. élite rojo de la 3ª horda).
@@ -175,7 +232,7 @@ export const CombatMethods = {
       const dist = Math.sqrt(dsq) || 1;
       enemy.x += (dx / dist) * push;
       enemy.y += (dy / dist) * push;
-      this.damageEnemy(enemy, eData.isBoss ? Math.round(waveDamage * 0.55) : waveDamage);
+      this.damageEnemy(enemy, eData.isBoss ? Math.round(waveDamage * 0.55) : waveDamage, { noCrit: true });
     });
     // damageEnemy puede haber terminado el nivel (Coloso) y vaciado los grupos: se recorre una copia.
     [...this.enemyProjectiles.getChildren()].forEach(p => {
@@ -241,16 +298,17 @@ export const CombatMethods = {
 
     const r = Math.random();
     const canDropRed = lvl >= 6 || t >= 180;
+    const luck = st?.luck || 1;
 
     if (canDropRed) {
-      const redChance = Math.min(0.14, 0.04 + Math.max(0, lvl - 6) * 0.01 + Math.max(0, t - 180) / 6000);
+      const redChance = Math.min(0.14, 0.04 + Math.max(0, lvl - 6) * 0.01 + Math.max(0, t - 180) / 6000) * luck;
       if (r < redChance) {
         return { tier: 'red', tint: 0xef4444, scale: 1.25, value: getXpValueByTier('red', eData.xp) };
       }
     }
 
     const blueProgress = Math.min(1, (t - 75) / 150);
-    const blueChance = 0.16 + blueProgress * 0.22;
+    const blueChance = (0.16 + blueProgress * 0.22) * luck;
     if (r < (canDropRed ? 0.07 : 0) + blueChance) {
       return { tier: 'blue', tint: 0x38bdf8, scale: 1.1, value: getXpValueByTier('blue', eData.xp) };
     }
@@ -502,12 +560,16 @@ export const CombatMethods = {
         const dx = px - gem.x;
         const dy = py - gem.y;
         const distSq = dx * dx + dy * dy;
-        const isMagnetPulled = Boolean(gData && gData.magnetPulled);
-        if ((isMagnetPulled || distSq < rangeSq) && distSq > 1) {
-          const pullSpeed = isMagnetPulled ? 410 : 230;
-          const step = (pullSpeed * dt) / Math.sqrt(distSq);
-          gem.x += dx * step;
-          gem.y += dy * step;
+        // Una gema que entra en el radio queda enganchada: ya no se escapa aunque el jugador se aleje,
+        // y acelera (de 260 a 950 px/s) hasta alcanzarle. Con el imán recogido sale más rápido.
+        if (gData && !gData.attracted && distSq < rangeSq) gData.attracted = true;
+        if (gData && (gData.magnetPulled || gData.attracted) && distSq > 1) {
+          const start = gData.magnetPulled ? 420 : 260;
+          gData.pullSpeed = Math.min(950, (gData.pullSpeed || start) + 1100 * dt);
+          const dist = Math.sqrt(distSq);
+          const move = Math.min(dist, gData.pullSpeed * dt);
+          gem.x += (dx / dist) * move;
+          gem.y += (dy / dist) * move;
         }
         setDepthIfChanged(gem, getWorldEntityDepth(gem.y, -5));
       }
@@ -550,7 +612,7 @@ export const CombatMethods = {
         if (!pile) pile = gem;
         continue;
       }
-      if (gd.type !== 'xp_tier' || gd.magnetPulled) continue;
+      if (gd.type !== 'xp_tier' || gd.magnetPulled || gd.attracted) continue;
       if (gem.x >= minX && gem.x <= maxX && gem.y >= minY && gem.y <= maxY) continue;
       offscreen.push(gem);
     }

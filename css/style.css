@@ -253,7 +253,7 @@ h1.game-title {
 }
 
 #gameover-screen {
-  background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.75)), url('../img/gameover_bg.png') !important;
+  background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.75)), url('../img/gameover_bg.jpg') !important;
   background-size: cover !important;
   background-position: center !important;
 }
@@ -547,23 +547,16 @@ h1.game-title {
 .vending-machine {
   position: relative;
   width: 100%;
-  max-width: 340px;
+  max-width: 380px;
   justify-self: center;
   aspect-ratio: 375 / 500;
   background-color: #7f1d1d;
-  background-image: var(--vending-machine-art, url('../img/vending_machine.png'));
+  background-image: var(--vending-machine-art, url('../img/vending_machine.jpg'));
   background-size: 100% 100%;
   background-position: center;
   background-repeat: no-repeat;
   border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
-  display: flex;
-  flex-direction: column;
-  padding-top: 19%;
-  padding-bottom: 18%;
-  /* Laterales algo menores que antes (5% / 21%) para que los productos sean un poco más grandes */
-  padding-left: 4%;
-  padding-right: 19.5%;
   box-sizing: border-box;
 }
 
@@ -571,14 +564,21 @@ h1.game-title {
   display: none !important;
 }
 
+/* La cuadrícula se coloca encima del cristal de img/vending_machine.jpg. En la imagen (635x750) el
+   interior del cristal va de x 42 a 490 y de y 140 a 600, y las baldas están en y ~285, ~425 y ~575.
+   Se usa position: absolute con porcentajes porque left/right se miden sobre el ancho y top/bottom
+   sobre el alto (con padding en % todo se mediría sobre el ancho y las filas quedarían desplazadas).
+   Así las tres filas acaban justo encima de cada balda y la cuadrícula queda centrada en el cristal. */
 .vending-grid {
+  position: absolute;
+  left: 7.5%;
+  right: 24%;
+  top: 19.5%;
+  bottom: 23%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  /* Separación entre productos (antes 7px) */
-  gap: 12px;
-  width: 100%;
-  height: 100%;
+  gap: 8px;
   background: transparent;
   border: none;
   border-radius: 6px;
@@ -593,9 +593,13 @@ h1.game-title {
   align-items: center;
   justify-content: space-between;
   gap: 3px;
-  aspect-ratio: 1 / 1;
+  /* Ocupa toda su celda (sin aspect-ratio, que lo dejaba más pequeño y pegado a la izquierda) */
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   min-height: 0;
-  padding: 5px 3px;
+  overflow: hidden;
+  padding: 6px 4px;
   background: linear-gradient(180deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%);
   border: 2px solid #475569;
   border-radius: 8px;
@@ -617,6 +621,18 @@ h1.game-title {
   background: linear-gradient(180deg, rgba(51, 65, 85, 0.98) 0%, rgba(23, 37, 84, 0.98) 100%);
   border: 2px solid #facc15;
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.55), inset 0 0 8px rgba(250, 204, 21, 0.25);
+}
+
+/* Icono de "Horas Extra" (relleno del ticket): símbolo del euro en amarillo */
+.icon-euro {
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
+  font-family: 'Chakra Petch', Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  color: #facc15;
+  text-shadow: 0 0 1px #713f12, 1px 1px 0 #713f12, -1px -1px 0 #713f12, 1px -1px 0 #713f12, -1px 1px 0 #713f12;
 }
 
 /* Icono de "Protocolo Lázaro": corazón con un halo dorado encima (escala con el tamaño de letra) */
@@ -787,21 +803,14 @@ body.shop-modal-open #top-right-controls {
     max-width: 100%;
     max-height: calc(100dvh - 64px);
     aspect-ratio: 375 / 500;
-    padding-top: 19%;
-    padding-bottom: 18%;
-    padding-left: 4%;
-    padding-right: 19.5%;
-    gap: 0;
   }
 
   .vending-grid {
-    gap: 6px;
-    padding: 2px;
+    gap: 5px;
+    padding: 0;
   }
 
   .vending-slot {
-    aspect-ratio: 1 / 1;
-    min-height: 0;
     padding: 2px;
     gap: 1px;
     border-radius: 6px;
@@ -1329,13 +1338,18 @@ body.shop-modal-open #top-right-controls {
   border-radius: 10px;
   overflow: hidden;
   border: 2px solid #facc15;
-  max-height: 165px;
 }
+/* img/end.jpg mide 1286x768: se muestra con su proporción (entera) siempre que quepa en la pantalla.
+   Si la pantalla es baja, la altura se limita a lo que dejan libre el título, los datos y los botones
+   (~310 px) y solo entonces se recorta un poco arriba y abajo. */
 .victory-image-img {
-  width: 100%;
-  height: 165px;
-  object-fit: cover;
   display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1286 / 768;
+  max-height: clamp(120px, calc(92dvh - 310px), 300px);
+  object-fit: cover;
+  object-position: center;
 }
 .victory-fallback {
   margin: 6px auto 10px;
@@ -1375,4 +1389,58 @@ body.shop-modal-open #top-right-controls {
 .victory-btn {
   flex: 1;
   min-width: 150px;
+}
+
+/* Móvil en horizontal (poca altura): imagen a la izquierda y resultados + botones a la derecha,
+   para que la imagen se vea grande sin que el cartel tenga que hacer scroll. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .victory-card {
+    width: min(760px, 96vw);
+    max-height: 94dvh;
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 14px;
+    align-items: start;
+  }
+  .victory-badge {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-bottom: 2px;
+  }
+  .victory-title {
+    grid-column: 1 / -1;
+    font-size: 17px;
+    margin: 0 0 6px;
+  }
+  .victory-image,
+  .victory-fallback {
+    grid-column: 1;
+    grid-row: 3 / 5;
+    margin: 0;
+    align-self: center;
+  }
+  .victory-image-img {
+    max-height: calc(94dvh - 110px);
+  }
+  .victory-stats {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 12px;
+    gap: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .victory-buttons {
+    grid-column: 2;
+    grid-row: 4;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .victory-btn {
+    min-width: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
 }

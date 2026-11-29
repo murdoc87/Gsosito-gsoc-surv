@@ -1,12 +1,12 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y fusión de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=21';
-import { AudioSys } from '../../audio.js?v=21';
-import { canFuseWeapons, getUpgradeTagLabel, UPGRADES } from '../../data/upgrades.js?v=21';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=21';
-import { checkOrientation } from '../../orientation.js?v=21';
-import { formatTime } from '../../utils.js?v=21';
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { canFuseWeapons, getUpgradeTagLabel, isUpgradeAvailable, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=33';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=33';
+import { checkOrientation } from '../../orientation.js?v=33';
+import { formatTime } from '../../utils.js?v=33';
 
 export const LevelUpMethods = {
   // Suma XP y encola TODAS las subidas de nivel que alcance (antes solo se procesaba una).
@@ -45,10 +45,17 @@ export const LevelUpMethods = {
     AudioSys.ticketPrint();
 
     const st = this.player.getData('stats');
-    const availableUpgrades = UPGRADES.filter(u => !u.requires || u.requires(st));
+    // Solo las mejoras que cumplen requisitos y no han llegado a su nivel máximo.
+    const availableUpgrades = UPGRADES.filter(u => isUpgradeAvailable(u, st));
 
     const rareFourChoice = availableUpgrades.length >= 4 && Math.random() < 0.035;
-    const optionCount = rareFourChoice ? Math.min(4, availableUpgrades.length) : Math.min(3, availableUpgrades.length);
+    const optionCount = rareFourChoice ? 4 : 3;
+    // Si no hay suficientes mejoras (todo al máximo), se completa con opciones de relleno (cura / chatarra).
+    const fillWithFallbacks = (list) => {
+      const out = list.slice(0, optionCount);
+      for (let i = 0; i < FALLBACK_UPGRADES.length && out.length < optionCount; i++) out.push(FALLBACK_UPGRADES[i]);
+      return out;
+    };
     this._currentTicketHasFireworks = rareFourChoice;
     removeDomElement('fusion-evolution-modal');
     this.clearFireworks();
@@ -57,7 +64,7 @@ export const LevelUpMethods = {
       this.fireworkSpawnTimer = 0.25;
     }
 
-    let pool = Phaser.Utils.Array.Shuffle([...availableUpgrades]).slice(0, optionCount);
+    let pool = fillWithFallbacks(Phaser.Utils.Array.Shuffle([...availableUpgrades]));
     // Con varias subidas encoladas, st.level ya es el final: se muestra el nivel de ESTE ticket.
     const ticketLevel = st.level - (this.pendingLevelUps || 0);
     const ticketNum = String(ticketLevel).padStart(3, '0');
@@ -101,8 +108,8 @@ export const LevelUpMethods = {
         // Opciones nuevas: primero las que no estaban en pantalla; si no llegan, se completan con las anteriores.
         const shownIds = new Set(pool.map(u => u.id));
         const fresh = Phaser.Utils.Array.Shuffle(availableUpgrades.filter(u => !shownIds.has(u.id)));
-        const repeats = Phaser.Utils.Array.Shuffle([...pool]);
-        pool = fresh.concat(repeats).slice(0, optionCount);
+        const repeats = Phaser.Utils.Array.Shuffle(pool.filter(u => !u.isFallback));
+        pool = fillWithFallbacks(fresh.concat(repeats));
         AudioSys.ticketPrint();
         renderOptions();
         refreshRerollButton();
@@ -135,7 +142,7 @@ export const LevelUpMethods = {
 
           st.upgradeCounts = st.upgradeCounts || {};
           st.upgradeCounts[upg.id] = (Number(st.upgradeCounts[upg.id]) || 0) + 1;
-          upg.apply(st);
+          upg.apply(st, this);
           const triggeredFusion = this.checkAndTriggerFusion(st);
           this.syncDrones(st.dronesEnabled ? st.orbitals : 0);
           this._currentTicketHasFireworks = false;
@@ -194,9 +201,9 @@ export const LevelUpMethods = {
         </div>
         <div class="fusion-title">RAYO OMEGA SOLAR</div>
         <div class="fusion-desc">
-          Tus dos sistemas láser se han fundido en un único núcleo de plasma dorado: emite un <strong>anillo giratorio de 360°</strong> con perforación y dispara <strong>ráfagas concentradas</strong> contra el objetivo más cercano.
+          Trás revisión de EULEN, tus dos sistemas láser se han fundido en un único plasma dorado: emite un <strong>anillo giratorio de 360°</strong> con perforación y dispara <strong>ráfagas concentradas</strong> contra el objetivo más cercano.
         </div>
-        <button id="fusion-accept-btn" type="button">¡ENTENDIDO, A REPARTIR CAÑA! ▶</button>
+        <button id="fusion-accept-btn" type="button">¡Tomo nota, gracias por la información! ▶</button>
       </div>
     `;
 

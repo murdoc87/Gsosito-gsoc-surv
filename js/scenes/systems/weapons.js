@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Armas del jugador (Domo-Fish, fusión, Tamper, Pérdida de comunicación, drones, bomba).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=21';
-import { AudioSys } from '../../audio.js?v=21';
-import { getWorldEntityDepth, setDepthIfChanged } from '../../utils.js?v=21';
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { getWorldEntityDepth, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
 
 export const WeaponMethods = {
   fireDomoFish360(st) {
@@ -191,6 +191,58 @@ export const WeaponMethods = {
     AudioSys.tamperZap();
   },
 
+  // Voceo: daña a todos los enemigos dentro del radio y los ralentiza un momento.
+  fireVoceo(st, enemies) {
+    const vc = st.voceo;
+    const r = vc.radius || 70;
+    const rSq = r * r;
+    const px = this.player.x;
+    const py = this.player.y;
+    const dmg = Math.max(1, Math.round((vc.damage || 8) * (st.globalDamageMult || 1)));
+    let hitAny = false;
+    for (let i = 0; i < enemies.length; i++) {
+      const enemy = enemies[i];
+      if (!enemy.active) continue;
+      const dx = enemy.x - px;
+      if (dx >= r || dx <= -r) continue;
+      const dy = enemy.y - py;
+      if (dy >= r || dy <= -r) continue;
+      if (dx * dx + dy * dy >= rSq) continue;
+      const eData = enemy.getData('enemy');
+      if (!eData || eData.hp <= 0) continue;
+      hitAny = true;
+      this.damageEnemy(enemy, dmg);
+      if (!enemy.active) continue;
+      // Ralentización: 60 % (los jefes, 33 %) durante un poco más que el intervalo entre pulsos.
+      eData.slowMult = eData.isBoss ? 1 - (vc.slow || 0.6) * 0.55 : 1 - (vc.slow || 0.6);
+      eData.slowTimer = eData.isBoss ? 0.6 : 0.8;
+    }
+    vc.pulse = 1;
+    if (hitAny) AudioSys.voceoPulse();
+  },
+
+  // Ondas de sonido alrededor del jugador (se dibujan en cada frame, a ras de suelo).
+  drawVoceoAura(st) {
+    if (!this.voceoGraphics) {
+      this.voceoGraphics = this.add.graphics().setDepth(WORLD_BASE_DEPTH - 10);
+    }
+    const g = this.voceoGraphics;
+    g.clear();
+    const vc = st.voceo;
+    const r = vc.radius || 70;
+    const px = this.player.x;
+    const py = this.player.y + 4;
+    g.fillStyle(0x7dd3fc, 0.07 + (vc.pulse || 0) * 0.08);
+    g.fillCircle(px, py, r);
+    for (let i = 0; i < 3; i++) {
+      const p = ((this.elapsedTime || 0) * 0.9 + i / 3) % 1;
+      g.lineStyle(2, 0xe0f2fe, (1 - p) * 0.55);
+      g.strokeCircle(px, py, r * (0.25 + 0.75 * p));
+    }
+    g.lineStyle(1.5, 0x38bdf8, 0.35 + (vc.pulse || 0) * 0.45);
+    g.strokeCircle(px, py, r);
+  },
+
   syncDrones(count) {
     while (this.drones.length < count) {
       const drone = this.add.sprite(this.player.x, this.player.y, 'drone').setDepth(getWorldEntityDepth(this.player.y, 7000));
@@ -211,7 +263,7 @@ export const WeaponMethods = {
       const eData = enemy.getData('enemy');
       if (!eData) return;
       const dmg = eData.isBoss ? Math.round(bombDamage * 0.55) : bombDamage;
-      this.damageEnemy(enemy, dmg);
+      this.damageEnemy(enemy, dmg, { noCrit: true });
     });
   },
 
@@ -260,6 +312,17 @@ export const WeaponMethods = {
         st.tamper.timer = st.tamper.cooldown || 3.0;
         this.fireTamperAttack(st);
       }
+    }
+
+    if (st.voceo && st.voceo.enabled) {
+      const vc = st.voceo;
+      vc.timer = (vc.timer ?? 0) - dt * globalRate;
+      if (vc.timer <= 0) {
+        vc.timer = vc.tick || 0.5;
+        this.fireVoceo(st, enemies);
+      }
+      vc.pulse = Math.max(0, (vc.pulse || 0) - dt * 4);
+      this.drawVoceoAura(st);
     }
 
     if (st.commLoss && st.commLoss.enabled) {

@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Jefes: Tolcrap, Coloso Supremo y Operador Corrupto; puerta de salida.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=21';
-import { AudioSys } from '../../audio.js?v=21';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=21';
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=33';
 
 export const BossMethods = {
   getTolcrapBaseTexture() {

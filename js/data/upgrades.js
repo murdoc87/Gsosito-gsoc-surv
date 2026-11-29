@@ -52,7 +52,7 @@ export function activateCommLoss(p) {
   p.commLoss.timer = 0.8;
 }
 
-export const ACTIVATOR_UPGRADE_IDS = new Set(['domofish360', 'tamper_attack', 'orbital', 'comm_loss_attack']);
+export const ACTIVATOR_UPGRADE_IDS = new Set(['domofish360', 'tamper_attack', 'orbital', 'comm_loss_attack', 'voceo']);
 
 export const BASIC_LASER_UPGRADE_IDS = new Set(['firerate', 'damage', 'multishot', 'pierce']);
 
@@ -76,8 +76,21 @@ export function getUpgradeTagLabel(upg, stats) {
   if (ACTIVATOR_UPGRADE_IDS.has(upg.id)) {
     return 'ACTIVAR';
   }
+  if (upg.isFallback) return 'EXTRA';
   const takenCount = Number(stats?.upgradeCounts?.[upg.id]) || 0;
-  return `NV.${takenCount + 1}`;
+  return upg.maxLevel ? `NV.${takenCount + 1}/${upg.maxLevel}` : `NV.${takenCount + 1}`;
+}
+
+// ¿Se puede ofrecer esta mejora? Cumple sus requisitos y no ha llegado a su nivel máximo.
+export function isUpgradeAvailable(upg, stats) {
+  if (upg.requires && !upg.requires(stats)) return false;
+  const taken = Number(stats?.upgradeCounts?.[upg.id]) || 0;
+  return !upg.maxLevel || taken < upg.maxLevel;
+}
+
+export function activateVoceo(p) {
+  p.voceo.enabled = true;
+  p.voceo.timer = 0.3;
 }
 
 export const DOMO_ICON = '🔮';
@@ -88,9 +101,12 @@ export const TAMPER_ICON = '🌩️';
 
 export const COMMLOSS_ICON = '📡';
 
+export const VOCEO_ICON = '📢';
+
 export const UPGRADES = [
   {
     id: 'firerate',
+    maxLevel: 5,
     icon: '🔴',
     title: 'Overclocking',
     desc: 'Aumenta cadencia de disparo del láser básico',
@@ -99,6 +115,7 @@ export const UPGRADES = [
   },
   {
     id: 'damage',
+    maxLevel: 5,
     icon: '🔴',
     title: 'Alta Potencia',
     desc: 'Aumenta daño base del láser básico',
@@ -107,6 +124,7 @@ export const UPGRADES = [
   },
   {
     id: 'multishot',
+    maxLevel: 4,
     icon: '🔴',
     title: 'Bi-Spectrum',
     desc: '+1 disparo láser simultáneo',
@@ -115,6 +133,7 @@ export const UPGRADES = [
   },
   {
     id: 'pierce',
+    maxLevel: 4,
     icon: '🔴',
     title: 'Láser Perforante',
     desc: 'Cada láser básico atraviesa +1 enemigo',
@@ -123,6 +142,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish360',
+    maxLevel: 1,
     icon: DOMO_ICON,
     title: 'Domo-Fish 360',
     desc: 'Activa un anillo circular de 4 láseres alrededor de ti',
@@ -131,6 +151,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish_rays',
+    maxLevel: 5,
     icon: DOMO_ICON,
     title: 'Ráfaga Domo',
     desc: '+2 proyectiles por anillo de Domo-Fish 360',
@@ -142,6 +163,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish_firerate',
+    maxLevel: 5,
     icon: DOMO_ICON,
     title: 'Cadencia Domo',
     desc: 'Aumenta la velocidad de disparo de Domo-Fish',
@@ -153,6 +175,7 @@ export const UPGRADES = [
   },
   {
     id: 'domofish_damage',
+    maxLevel: 5,
     icon: DOMO_ICON,
     title: 'Potencia Domo',
     desc: 'Aumenta el daño de los láseres de Domo-Fish',
@@ -164,6 +187,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_attack',
+    maxLevel: 1,
     icon: TAMPER_ICON,
     title: 'Ataque Tamper',
     desc: 'Cada 3s cae un rayo del cielo sobre 1 enemigo aleatorio',
@@ -172,6 +196,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_cd',
+    maxLevel: 5,
     icon: TAMPER_ICON,
     title: 'Pulso Tamper',
     desc: 'Reduce el tiempo entre rayos de Ataque Tamper',
@@ -180,6 +205,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_targets',
+    maxLevel: 5,
     icon: TAMPER_ICON,
     title: 'Arco Tamper',
     desc: '+1 enemigo aleatorio golpeado por Ataque Tamper',
@@ -188,6 +214,7 @@ export const UPGRADES = [
   },
   {
     id: 'tamper_dmg',
+    maxLevel: 5,
     icon: TAMPER_ICON,
     title: 'Voltaje Tamper',
     desc: 'Aumenta el daño de los rayos de Ataque Tamper',
@@ -196,6 +223,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_attack',
+    maxLevel: 1,
     icon: COMMLOSS_ICON,
     title: 'Pérdida de comunicación parcial',
     desc: 'Cada 8s desconecta y aturde en el sitio a 1-2 enemigos aleatorios',
@@ -204,6 +232,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_cd',
+    maxLevel: 5,
     icon: COMMLOSS_ICON,
     title: 'Interferencia Continua',
     desc: 'Reduce el tiempo de recarga de Pérdida de comunicación parcial',
@@ -212,6 +241,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_targets',
+    maxLevel: 5,
     icon: COMMLOSS_ICON,
     title: 'Caída de Red Masiva',
     desc: 'Aumenta el número aleatorio de enemigos stuneados por pulso (+1/+2)',
@@ -223,6 +253,7 @@ export const UPGRADES = [
   },
   {
     id: 'comm_loss_duration',
+    maxLevel: 5,
     icon: COMMLOSS_ICON,
     title: 'Reconexión Lenta',
     desc: 'Aumenta la duración del aturdimiento por pérdida de señal (+0.7s)',
@@ -231,6 +262,7 @@ export const UPGRADES = [
   },
   {
     id: 'orbital',
+    maxLevel: 1,
     icon: DRONE_ICON,
     title: 'Dron de Vigilancia',
     desc: 'Activa un dron orbital que daña a los enemigos cercanos',
@@ -239,6 +271,7 @@ export const UPGRADES = [
   },
   {
     id: 'drone_count',
+    maxLevel: 5,
     icon: DRONE_ICON,
     title: 'Enjambre de Drones',
     desc: '+1 dron defensor orbital girando a tu alrededor',
@@ -247,6 +280,7 @@ export const UPGRADES = [
   },
   {
     id: 'drone_speed',
+    maxLevel: 4,
     icon: DRONE_ICON,
     title: 'Propulsores de Dron',
     desc: 'Aumenta la velocidad de giro de los drones orbitales',
@@ -255,6 +289,7 @@ export const UPGRADES = [
   },
   {
     id: 'drone_area',
+    maxLevel: 5,
     icon: DRONE_ICON,
     title: 'Alcance de Dron',
     desc: 'Aumenta el radio de órbita y mayor área de patrulla de los drones',
@@ -263,6 +298,7 @@ export const UPGRADES = [
   },
   {
     id: 'global_damage',
+    maxLevel: 5,
     icon: '☢️',
     title: 'Operativa',
     desc: 'Aumenta el daño de TODOS tus ataques y drones',
@@ -270,6 +306,7 @@ export const UPGRADES = [
   },
   {
     id: 'global_firerate',
+    maxLevel: 5,
     icon: '☕',
     title: 'Cafeína',
     desc: 'Aumenta la cadencia de TODOS tus ataques',
@@ -277,6 +314,7 @@ export const UPGRADES = [
   },
   {
     id: 'speed',
+    maxLevel: 4,
     icon: '🥾',
     title: 'Botas de seguridad',
     desc: 'Aumenta tu velocidad de movimiento',
@@ -284,6 +322,7 @@ export const UPGRADES = [
   },
   {
     id: 'maxhp',
+    maxLevel: 5,
     icon: '❤️',
     title: 'Blindaje Reforzado',
     desc: '+30 salud máxima y curación total',
@@ -292,6 +331,7 @@ export const UPGRADES = [
   },
   {
     id: 'veterancy',
+    maxLevel: 5,
     icon: '🛡️',
     title: 'Veteranía',
     desc: 'Aumenta la reducción de daño recibido (cada nivel aporta más)',
@@ -300,9 +340,70 @@ export const UPGRADES = [
   },
   {
     id: 'magnet',
+    maxLevel: 4,
     icon: '🧲',
     title: 'Imán de Suministros',
-    desc: 'Aumenta tu radio de recolección pasiva',
-    apply: (p) => { p.pickupRange *= 1.45; }
+    desc: 'Aumenta tu radio de recolección (+50%)',
+    apply: (p) => { p.pickupRange *= 1.5; }
+  },
+  {
+    id: 'voceo',
+    maxLevel: 1,
+    icon: VOCEO_ICON,
+    title: 'Voceo',
+    desc: 'Ondas de sonido a tu alrededor que dañan y ralentizan a los enemigos',
+    requires: (p) => !p.voceo?.enabled,
+    apply: (p) => { activateVoceo(p); }
+  },
+  {
+    id: 'voceo_dmg',
+    maxLevel: 5,
+    icon: VOCEO_ICON,
+    title: 'Volumen',
+    desc: 'Aumenta el daño de las ondas de Voceo',
+    requires: (p) => Boolean(p.voceo?.enabled),
+    apply: (p) => { p.voceo.damage = Math.round(p.voceo.damage * 1.3); }
+  },
+  {
+    id: 'voceo_area',
+    maxLevel: 5,
+    icon: VOCEO_ICON,
+    title: 'Megáfono',
+    desc: 'Aumenta el alcance de las ondas de Voceo (+15%)',
+    requires: (p) => Boolean(p.voceo?.enabled),
+    apply: (p) => { p.voceo.radius = Math.round(p.voceo.radius * 1.15); }
+  },
+  {
+    id: 'luck',
+    maxLevel: 5,
+    icon: '🍀',
+    title: 'Suerte',
+    desc: '+6% de golpe crítico (x2 daño) y más gemas raras y objetos',
+    apply: (p) => {
+      p.critChance = Number(((p.critChance || 0) + 0.06).toFixed(3));
+      p.luck = Number(((p.luck || 1) + 0.1).toFixed(2));
+    }
+  }
+];
+
+// Opciones de relleno: solo aparecen cuando no quedan suficientes mejoras disponibles
+// (todas al nivel máximo). Reciben la escena para poder dar chatarra.
+export const FALLBACK_UPGRADES = [
+  {
+    id: 'fallback_heal',
+    isFallback: true,
+    icon: '🥪',
+    title: 'Serranito',
+    desc: 'Recupera el 30% de tu salud máxima',
+    apply: (p) => { p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.3)); }
+  },
+  {
+    id: 'fallback_scrap',
+    isFallback: true,
+    // Símbolo del euro en amarillo (estilo .icon-euro en style.css)
+    icon: '<span class="icon-euro">€</span>',
+    title: 'Horas Extra',
+    desc: '+10 de chatarra para la tienda',
+    apply: (p, scene) => { if (scene) scene.runChapasCollected = (scene.runChapasCollected || 0) + 10; }
   }
 ];

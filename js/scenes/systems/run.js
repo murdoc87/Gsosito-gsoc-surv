@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=21';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=21';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=21';
-import { checkOrientation } from '../../orientation.js?v=21';
-import { formatTime } from '../../utils.js?v=21';
+import { AudioSys } from '../../audio.js?v=33';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=33';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=33';
+import { checkOrientation } from '../../orientation.js?v=33';
+import { formatTime } from '../../utils.js?v=33';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -104,6 +104,8 @@ export const RunMethods = {
     if (this.tamperFxGraphics) this.tamperFxGraphics.clear();
     if (this.enemyHpBarsGraphics) this.enemyHpBarsGraphics.clear();
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
+    if (this.voceoGraphics) this.voceoGraphics.clear();
+    if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
 
     this.lastHitBossSprite = null;
     this._pausedByPortrait = false;
@@ -126,6 +128,9 @@ export const RunMethods = {
     this.tolcrapSpawned = false;
     this.supremeColossusSpawned = false;
     this.spawnTimer = 0;
+    this.nextGoldenTime = null;
+    this.goldenAliveCount = 0;
+    this.forceNextGolden = false;
     this.lastHitBossSprite = null;
     this.pendingLevelUps = 0;
     this.levelUpHoldTimer = 0;

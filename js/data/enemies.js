@@ -61,6 +61,9 @@ export const ENEMY_SPAWN_TABLE = [
 //   radius / bodyOffset: círculo de colisión (en píxeles del frame, sin escalar)
 //   frameRects: opcional, para hojas cuyos frames no están a distancias iguales: [x, y, ancho, alto]
 //               de cada frame dentro de la imagen (sustituye a frameWidth/frameHeight).
+//   outline: opcional (solo con frameRects), color de un reborde de 1 px que se añade al cargar,
+//            para sprites oscuros que se pierden contra el fondo. Los frameRects y el bodyOffset
+//            se siguen escribiendo con las medidas de la imagen original.
 export const ENEMY_IMAGE_SPRITES = {
   // img/carretilla.png mide 221x80: dibujos en x 0-107 y x 112-219.
   forklift: {
@@ -118,12 +121,38 @@ export const ENEMY_IMAGE_SPRITES = {
     sheetKey: 'crow_sheet',
     path: 'img/cuervo.png',
     frameRects: [[0, 0, 28, 30], [32, 0, 28, 30]],
+    outline: 'rgba(170, 178, 192, 0.9)',
     frames: 2,
     frameRate: 10,
     scale: 1,
     facingLeftByDefault: false,
     radius: 10,
     bodyOffset: [4, 5]
+  },
+  // img/rat.png mide 74x20: dibujos en x 0-35 y x 40-72. Se alinean por el borde derecho (la cabeza).
+  mutantRat: {
+    sheetKey: 'rat_sheet',
+    path: 'img/rat.png',
+    frameRects: [[0, 0, 36, 20], [37, 0, 36, 20]],
+    frames: 2,
+    frameRate: 10,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 9,
+    bodyOffset: [9, 1]
+  },
+  // Hombre trajeado. img/trajeado.png mide 91x52: dibujos en x 0-42 y x 50-88; la cabeza está en
+  // x 26 y x 76, así que el segundo recorte empieza en x 49 para que no "salte" al andar.
+  execSuit: {
+    sheetKey: 'suit_sheet',
+    path: 'img/trajeado.png',
+    frameRects: [[0, 0, 43, 52], [49, 0, 43, 52]],
+    frames: 2,
+    frameRate: 5,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 14,
+    bodyOffset: [8, 20]
   }
 };
 

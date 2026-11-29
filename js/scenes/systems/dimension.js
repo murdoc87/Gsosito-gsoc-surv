@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=21';
-import { AudioSys } from '../../audio.js?v=21';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=21';
+import Phaser from '../../phaser.js?v=33';
+import { AudioSys } from '../../audio.js?v=33';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=33';
 
 export const DimensionMethods = {
   clearPortalVisuals() {
@@ -161,6 +161,7 @@ export const DimensionMethods = {
     this.enemyProjectiles.clear(true, true);
     if (this.tamperFxGraphics) this.tamperFxGraphics.clear();
     if (this.enemyHpBarsGraphics) this.enemyHpBarsGraphics.clear();
+    if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
 
     if (this.dimensionPortalSprite) {
       this.dimensionPortalSprite.setVisible(false);
@@ -256,6 +257,7 @@ export const DimensionMethods = {
     this.enemyProjectiles.clear(true, true);
     if (this.tamperFxGraphics) this.tamperFxGraphics.clear();
     if (this.enemyHpBarsGraphics) this.enemyHpBarsGraphics.clear();
+    if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
 
     this.clearDimensionRoomVisuals();

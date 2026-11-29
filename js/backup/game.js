@@ -1892,7 +1892,7 @@ class SurvivorScene extends Phaser.Scene {
         <div class="fusion-desc">
           Tus dos sistemas láser se han fundido en un único núcleo de plasma violeta: emite un <strong>anillo giratorio de 360°</strong> con perforación y dispara <strong>ráfagas concentradas</strong> contra el objetivo más cercano.
         </div>
-        <button id="fusion-accept-btn" type="button">¡ENTENDIDO, A REPARTIR CAÑA! ▶</button>
+        <button id="fusion-accept-btn" type="button">¡Tomo nota, gracias por la información! ▶</button>
       </div>
     `;
 

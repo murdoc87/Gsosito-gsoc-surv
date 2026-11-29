@@ -6,7 +6,7 @@
 // no saturen el audio del móvil: cada efecto frecuente suena como mucho una vez cada X ms
 // y nunca hay más de MAX_VOICES osciladores sonando a la vez.
 const MAX_VOICES = 24;
-const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60 };
+const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380 };
 
 export const AudioSys = {
   ctx: null,
@@ -73,6 +73,7 @@ export const AudioSys = {
     this.playTone(1480, 'sawtooth', 0.09, 0.065, 320);
     setTimeout(() => this.playTone(860, 'square', 0.08, 0.045, 190), 35);
   },
+  voceoPulse() { if (!this.canPlay('voceoPulse')) return; this.playTone(240, 'sine', 0.12, 0.03, 170); },
   bossOrbShoot() { this.playTone(310, 'sine', 0.16, 0.065, 110); },
   sawShoot() { this.playTone(340, 'sawtooth', 0.16, 0.055, 140); },
   hit() { if (!this.canPlay('hit')) return; this.playTone(185, 'sawtooth', 0.055, 0.045, 80); },

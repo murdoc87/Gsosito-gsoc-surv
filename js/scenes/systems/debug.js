@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Panel de diagnóstico de rendimiento. Solo aparece si la URL lleva ?debug=1
 // (por ejemplo: https://tu-sitio/index.html?debug=1). No afecta al juego normal.
+// Teclas de prueba (solo con ?debug=1): G = enemigo dorado · O = abrir el portal a la sala CRA.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
 // Versión de los archivos que se están ejecutando (el ?v=N con el que se cargó este módulo).
@@ -56,5 +57,24 @@ export const DebugMethods = {
       stats.logic = stats.render = stats.frames = stats.worst = stats.physSteps = 0;
     };
     this._debugTimer = setInterval(tick, 1000);
+
+    // Prueba: la tecla G hace aparecer un enemigo dorado.
+    this.input.keyboard?.on('keydown-G', () => {
+      if (this.gameState !== 'PLAYING' || this.inCraDimension) return;
+      this.forceNextGolden = true;
+      this.spawnEnemy(false, false, null, null, 1);
+    });
+
+    // Prueba: la tecla O abre el portal a la sala CRA al momento (sin esperar al 5 % ni al segundo 90).
+    this.input.keyboard?.on('keydown-O', () => {
+      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
+      if (this.dimensionPortalSprite && this.dimensionPortalSprite.active) return;
+      this.runPortalRollDone = true;
+      this.runHasDimensionPortal = true;
+      this.dimensionEventChecked = true;
+      // Permite abrir otro aunque ya haya salido (y se haya cerrado) uno en esta partida.
+      this.dimensionPortalSpawned = false;
+      this.spawnDimensionPortal();
+    });
   }
 };

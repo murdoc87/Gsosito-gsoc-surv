@@ -1,10 +1,21 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=21';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=21';
-import Phaser from '../../phaser.js?v=21';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged } from '../../utils.js?v=21';
+import { AudioSys } from '../../audio.js?v=33';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=33';
+import Phaser from '../../phaser.js?v=33';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
+
+// Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
+const GOLDEN_FIRST_MIN = 75;           // segundos de partida antes del primero
+const GOLDEN_FIRST_MAX = 110;
+const GOLDEN_INTERVAL_MIN = 45;        // separación entre uno y el siguiente
+const GOLDEN_INTERVAL_MAX = 70;
+const GOLDEN_MAX_ALIVE = 2;            // como mucho 2 a la vez
+const GOLDEN_TINT = 0xffd54a;
+const GOLDEN_SHINE_TINT = 0xfff7cc;    // destello breve
+const GOLDEN_MULT = { hp: 12, damage: 1.25, speed: 0.92, xp: 4, scale: 1.55 };
+const GOLDEN_SHOT_RANGE = 430;         // solo dispara si el jugador está a esta distancia o menos
 
 export const EnemyMethods = {
   computeCutOffSpawnPosition(slotIndex = 0, totalSlots = 1) {
@@ -37,6 +48,23 @@ export const EnemyMethods = {
       const pos = this.computeCutOffSpawnPosition(i, steps);
       this.spawnEnemy(false, false, pos.x, pos.y, isSupreme ? 1.15 : 1);
     }
+  },
+
+  // ¿El siguiente enemigo normal sale dorado? Uno cada 45-70 s (el primero hacia el minuto 1:15-1:50),
+  // nunca más de GOLDEN_MAX_ALIVE vivos ni dentro de la sala CRA.
+  shouldSpawnGolden() {
+    if (this.forceNextGolden) {
+      this.forceNextGolden = false;
+      return true;
+    }
+    if (this.inCraDimension || this.levelCleared) return false;
+    if (this.nextGoldenTime == null) {
+      this.nextGoldenTime = Phaser.Math.FloatBetween(GOLDEN_FIRST_MIN, GOLDEN_FIRST_MAX);
+    }
+    if (this.elapsedTime < this.nextGoldenTime) return false;
+    if ((this.goldenAliveCount || 0) >= GOLDEN_MAX_ALIVE) return false;
+    this.nextGoldenTime = this.elapsedTime + Phaser.Math.FloatBetween(GOLDEN_INTERVAL_MIN, GOLDEN_INTERVAL_MAX);
+    return true;
   },
 
   spawnEnemy(forceBoss = false, isSupremeColossus = false, customX = null, customY = null, hpScale = 1, eliteOpts = null) {
@@ -119,12 +147,24 @@ export const EnemyMethods = {
       cfg.radius = img.radius;
     }
 
+    const isGolden = this.shouldSpawnGolden();
+    if (isGolden) {
+      // El dorado sustituye al tinte rojo de la 3ª horda, pero conserva su velocidad y daño extra.
+      cfg.hp *= GOLDEN_MULT.hp;
+      cfg.xp = Math.round(cfg.xp * GOLDEN_MULT.xp);
+      eliteOpts = {
+        speedMult: (eliteOpts?.speedMult || 1) * GOLDEN_MULT.speed,
+        dmgMult: (eliteOpts?.dmgMult || 1) * GOLDEN_MULT.damage,
+        tint: GOLDEN_TINT
+      };
+    }
+
     const speedMult = eliteOpts?.speedMult || 1;
     const dmgMult = eliteOpts?.dmgMult || 1;
     const finalSpeed = Math.round(cfg.speed * speedMult);
     const finalDamage = Math.round(cfg.damage * dmgMult);
 
-    const spriteScale = cfg.scale || 1;
+    const spriteScale = (cfg.scale || 1) * (isGolden ? GOLDEN_MULT.scale : 1);
     const enemy = useImage
       ? this.enemies.create(ex, ey, img.sheetKey, 0)
       : this.enemies.create(ex, ey, `${cfg.key}_0`);
@@ -135,7 +175,8 @@ export const EnemyMethods = {
       enemy.setTint(eliteOpts.tint);
     }
     if (useImage && img.bodyOffset) {
-      enemy.body.setCircle(cfg.radius, img.bodyOffset[0], img.bodyOffset[1]);
+      const pad = img.outline ? 1 : 0; // el reborde desplaza el dibujo 1 px
+      enemy.body.setCircle(cfg.radius, img.bodyOffset[0] + pad, img.bodyOffset[1] + pad);
     } else {
       enemy.body.setCircle(cfg.radius);
     }
@@ -149,8 +190,79 @@ export const EnemyMethods = {
       isBoss: false,
       facingLeftByDefault: Boolean(cfg.facingLeftByDefault),
       baseTint: eliteOpts?.tint ?? null,
+      isGolden,
+      goldenShotTimer: isGolden ? Phaser.Math.FloatBetween(1.8, 2.6) : 0,
+      goldenShineTimer: isGolden ? Phaser.Math.FloatBetween(0.4, 1.2) : 0,
       orbCd: 0
     });
+
+    if (isGolden) {
+      this.goldenAliveCount = (this.goldenAliveCount || 0) + 1;
+      AudioSys.fireworkPop();
+      this.addFloatingText(this.player.x, this.player.y - 38, '✨ ¡HA APARECIDO UN ENEMIGO DORADO!', '#facc15');
+    }
+  },
+
+  // Ráfaga de 3 balas doradas en abanico hacia el jugador.
+  fireGoldenEnemyShot(enemy, eData, depth) {
+    const base = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+    const dmg = Math.max(8, Math.round((eData.damage || 10) * 0.6));
+    for (let k = -1; k <= 1; k++) {
+      this.spawnEnemyProjectile(enemy.x, enemy.y, 'golden_shot', base + k * 0.24, 165, dmg, 3200, {
+        depth: depth + 2,
+        bodyCircle: [6, 3, 3],
+        angularVelocity: 600
+      });
+    }
+    AudioSys.bossOrbShoot();
+  },
+
+  // Brillo de los dorados: halo pulsante en el suelo (capa por debajo de todo) y destellos encima.
+  drawGoldenEnemyFx(enemy, eData, time, dt) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.006 + enemy.x * 0.01);
+    if (!this.goldenGlowGraphics) {
+      this.goldenGlowGraphics = this.add.graphics().setDepth(WORLD_BASE_DEPTH - 5);
+    }
+    const g = this.goldenGlowGraphics;
+    const w = Math.max(30, enemy.displayWidth * 1.05);
+    const h = Math.max(14, enemy.displayHeight * 0.42);
+    const footY = enemy.y + enemy.displayHeight * 0.32;
+    g.fillStyle(0xfacc15, 0.12 + 0.12 * pulse);
+    g.fillEllipse(enemy.x, footY, w * (1.15 + 0.12 * pulse), h * 1.3);
+    g.fillStyle(0xfde68a, 0.22 + 0.18 * pulse);
+    g.fillEllipse(enemy.x, footY, w * 0.8, h * 0.85);
+
+    // Destellos: dos estrellitas de 4 puntas que giran alrededor del enemigo.
+    const s = this.enemyHpBarsGraphics;
+    if (s) {
+      for (let k = 0; k < 2; k++) {
+        const a = time * 0.0025 + k * Math.PI;
+        const r = enemy.displayWidth * 0.45 + 4;
+        const sx = enemy.x + Math.cos(a) * r;
+        const sy = enemy.y - enemy.displayHeight * 0.1 + Math.sin(a) * r * 0.55;
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 0.009 + k * 1.7));
+        const len = 2 + 3 * tw;
+        s.fillStyle(0xfffbeb, 0.95 * tw);
+        s.fillRect(Math.round(sx - 0.5), Math.round(sy - len), 1.5, len * 2);
+        s.fillRect(Math.round(sx - len), Math.round(sy - 0.5), len * 2, 1.5);
+      }
+    }
+
+    // Destello del sprite: cada ~1,3 s se aclara 0,12 s (si no está parpadeando por un golpe).
+    if (!(eData.hitFlashTimer > 0)) {
+      eData.goldenShineTimer -= dt;
+      if (eData.goldenShineTimer <= 0) {
+        if (eData.goldenShining) {
+          eData.goldenShining = false;
+          eData.goldenShineTimer = Phaser.Math.FloatBetween(1.0, 1.6);
+          enemy.setTint(GOLDEN_TINT);
+        } else {
+          eData.goldenShining = true;
+          eData.goldenShineTimer = 0.12;
+          enemy.setTint(GOLDEN_SHINE_TINT);
+        }
+      }
+    }
   },
 
   // Crea un proyectil enemigo que viaja en línea recta y se autodestruye tras lifeMs.
@@ -300,6 +412,8 @@ export const EnemyMethods = {
   updateEnemies(time, dt, enemies) {
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
     if (this.enemyHpBarsGraphics) this.enemyHpBarsGraphics.clear();
+    if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
+    let goldenAlive = 0;
 
     const camView = this.cameras?.main?.worldView;
     const cullPad = 60;
@@ -323,6 +437,13 @@ export const EnemyMethods = {
         }
       }
 
+      // Ralentización de Voceo.
+      let moveSpeed = eData.speed;
+      if (eData.slowTimer > 0) {
+        eData.slowTimer -= dt;
+        moveSpeed *= eData.slowMult || 0.6;
+      }
+
       if (eData.stunTimer && eData.stunTimer > 0) {
         eData.stunTimer = Math.max(0, eData.stunTimer - dt);
         enemy.setVelocity(0, 0);
@@ -333,7 +454,7 @@ export const EnemyMethods = {
         this.updateCorruptOperatorAttacks(enemy, eData, dt);
         if (!enemy.active) continue;
         if (!this.corruptDashState) {
-          const vx = this.steerEnemyTowards(enemy, eData.speed, this.player.x, this.player.y);
+          const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
           applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);
         }
         if (this.dimensionRoomBounds) {
@@ -342,7 +463,7 @@ export const EnemyMethods = {
           enemy.y = Phaser.Math.Clamp(enemy.y, b.minY + 12, b.maxY - 12);
         }
       } else {
-        const vx = this.steerEnemyTowards(enemy, eData.speed, this.player.x, this.player.y);
+        const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
 
         if (eData.isTolcrap) {
           this.applyTolcrapDirectionSprite(enemy, vx, enemy.body.velocity.y);
@@ -372,18 +493,41 @@ export const EnemyMethods = {
       const enemyDepth = getEnemyDepth(enemy, Boolean(eData.isBoss));
       setDepthIfChanged(enemy, enemyDepth);
 
-      if (this.enemyHpBarsGraphics && eData.hp > 0 && (eData.isBoss || eData.hp < eData.maxHp) &&
-          enemy.x >= viewMinX && enemy.x <= viewMaxX && enemy.y >= viewMinY && enemy.y <= viewMaxY) {
-        const bw = eData.isBoss ? 52 : 26;
-        const bh = eData.isBoss ? 6 : 4;
+      const onScreen = enemy.x >= viewMinX && enemy.x <= viewMaxX && enemy.y >= viewMinY && enemy.y <= viewMaxY;
+
+      if (eData.isGolden && eData.hp > 0) {
+        goldenAlive++;
+        if (onScreen) this.drawGoldenEnemyFx(enemy, eData, time || 0, dt);
+        // Dispara cada 2,6-3,4 s si está en pantalla, cerca del jugador y no aturdido.
+        if (!(eData.stunTimer > 0)) {
+          eData.goldenShotTimer -= dt;
+          if (eData.goldenShotTimer <= 0) {
+            eData.goldenShotTimer = Phaser.Math.FloatBetween(2.6, 3.4);
+            const dx = this.player.x - enemy.x;
+            const dy = this.player.y - enemy.y;
+            if (onScreen && dx * dx + dy * dy <= GOLDEN_SHOT_RANGE * GOLDEN_SHOT_RANGE) {
+              this.fireGoldenEnemyShot(enemy, eData, enemyDepth);
+            }
+          }
+        }
+      }
+
+      // Los dorados llevan siempre la barra (dorada); el resto solo cuando están heridos.
+      if (this.enemyHpBarsGraphics && eData.hp > 0 && (eData.isBoss || eData.isGolden || eData.hp < eData.maxHp) && onScreen) {
+        const bw = eData.isBoss ? 52 : (eData.isGolden ? 36 : 26);
+        const bh = eData.isBoss ? 6 : (eData.isGolden ? 5 : 4);
         // Por encima del sprite: los enemigos grandes (p. ej. la carretilla, 80 px de alto) la llevan más arriba.
         const yOffset = eData.isBoss ? 36 : Math.max(22, Math.round(enemy.displayHeight * 0.5) + 4);
         const bx = Math.round(enemy.x - bw / 2);
         const by = Math.round(enemy.y - yOffset);
         const pct = Math.max(0, Math.min(1, eData.hp / eData.maxHp));
+        if (eData.isGolden) {
+          this.enemyHpBarsGraphics.fillStyle(0xfef08a, 0.9);
+          this.enemyHpBarsGraphics.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        }
         this.enemyHpBarsGraphics.fillStyle(0x000000, 0.75);
         this.enemyHpBarsGraphics.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-        this.enemyHpBarsGraphics.fillStyle(eData.isBoss ? 0xa855f7 : 0xef4444, 1);
+        this.enemyHpBarsGraphics.fillStyle(eData.isBoss ? 0xa855f7 : (eData.isGolden ? 0xeab308 : 0xef4444), 1);
         this.enemyHpBarsGraphics.fillRect(bx, by, Math.round(bw * pct), bh);
       }
 
@@ -400,6 +544,7 @@ export const EnemyMethods = {
         }
       }
     }
+    this.goldenAliveCount = goldenAlive;
   },
 
   // Mueve el enemigo hacia (tx, ty) a `speed`. Igual que cos/sin del ángulo, pero sin trigonometría.
