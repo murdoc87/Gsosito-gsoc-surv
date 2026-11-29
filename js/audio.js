@@ -6,7 +6,7 @@
 // no saturen el audio del móvil: cada efecto frecuente suena como mucho una vez cada X ms
 // y nunca hay más de MAX_VOICES osciladores sonando a la vez.
 const MAX_VOICES = 24;
-const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380, corruptBlast: 70 };
+const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380, corruptBlast: 70, stampThud: 60 };
 
 export const AudioSys = {
   ctx: null,
@@ -159,7 +159,28 @@ export const AudioSys = {
       setTimeout(() => this.playTone(f, 'square', 0.16, 0.05, f * 0.5), 120 + i * 110);
     });
   },
-  chestDrop() { this.playTone(900, 'sine', 0.5, 0.05, 160); }
+  chestDrop() { this.playTone(900, 'sine', 0.5, 0.05, 160); },
+  // ZDRINK: chasquido de lata + burbujeo que sube
+  zdrink() {
+    this.playTone(1800, 'square', 0.04, 0.04, 600);
+    [520, 660, 830, 1040, 1310].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 'triangle', 0.09, 0.05, f * 1.25), 50 + i * 55);
+    });
+  },
+  zdrinkEnd() { this.playTone(700, 'sine', 0.3, 0.04, 220); },
+
+  // --- Inspector de EULEN ---
+  paperRustle() { this.playTone(2400, 'square', 0.05, 0.012, 1800); setTimeout(() => this.playTone(2100, 'square', 0.05, 0.012, 1500), 60); },
+  paperThrow() { this.playTone(1600, 'triangle', 0.1, 0.03, 600); },
+  stampThud() {
+    if (!this.canPlay('stampThud')) return;
+    this.playTone(90, 'square', 0.18, 0.09, 40);
+    setTimeout(() => this.playTone(240, 'triangle', 0.08, 0.04, 120), 20);
+  },
+  protocolBeep() { [880, 880, 1320].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.08, 0.035), i * 140)); },
+  fine() { [400, 300, 200].forEach((f, i) => setTimeout(() => this.playTone(f, 'sawtooth', 0.16, 0.06, f * 0.8), i * 110)); },
+  parte() { this.playTone(520, 'square', 0.12, 0.045, 300); },
+  approved() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.07, f * 1.02), i * 90)); }
 };
 
 function unlockAudioOnFirstInteraction() {

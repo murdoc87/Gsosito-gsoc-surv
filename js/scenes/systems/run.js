@@ -75,6 +75,7 @@ export const RunMethods = {
   // portal, sala CRA, puerta, modales y fuegos artificiales) y deja el mundo exterior visible.
   clearRunEntities() {
     this.clearFloatingLabels();
+    this.clearInspectorEffects();
     this.clearPortalVisuals();
     this.clearDimensionRoomVisuals();
     this.clearExitDoorVisuals();
@@ -112,10 +113,7 @@ export const RunMethods = {
     this.lastHitBossSprite = null;
     this._pausedByPortrait = false;
 
-    if (this.hordeBannerText) {
-      this.tweens.killTweensOf(this.hordeBannerText);
-      this.hordeBannerText.setVisible(false).setAlpha(1);
-    }
+    this.hideHordeBanner();
   },
 
   // Valores iniciales de todos los contadores y banderas de una partida.
@@ -157,6 +155,7 @@ export const RunMethods = {
 
   // Muestra/oculta los props del mapa exterior y activa/desactiva sus colisiones.
   setOverworldPropsActive(active) {
+    this.setFloorDecalsVisible(active);
     this.solidProps.getChildren().forEach(p => {
       if (!p) return;
       p.setVisible(active);
@@ -203,6 +202,10 @@ export const RunMethods = {
 
     this.clearRunEntities();
     this.resetRunState();
+    this.reseedFloorDecals();
+    // Obstáculos nuevos en cada partida, colocados según la ciudad (data/props.js).
+    this.generateWastelandProps();
+    this.buildPropGrid();
 
     this.player.setPosition(0, 0);
     this.player.setVelocity(0, 0);
@@ -274,11 +277,11 @@ export const RunMethods = {
 
         ${hasEndImg ? `
           <div class="victory-image">
-            <img src="img/end.jpg" alt="Victoria" class="victory-image-img">
+            <img src="img/Menu/end.jpg" alt="Victoria" class="victory-image-img">
           </div>
         ` : `
           <div class="victory-fallback">
-            🎆 ¡Has sobrevivido al perímetro y derrotado al Jefe Supremo! 🎆
+            🎆 ¡Has sobrevivido al perímetro y has superado la inspección! 🎆
           </div>
         `}
 
@@ -353,8 +356,7 @@ export const RunMethods = {
 
       if (!this.supremeColossusSpawned && this.elapsedTime >= 720) {
         this.supremeColossusSpawned = true;
-        this.spawnEnemy(true, true);
-        this.spawnBlockingFormation(7, true);
+        this.spawnInspectorBoss();
       }
 
       if (!this.horde3Triggered && this.elapsedTime >= 1080) {

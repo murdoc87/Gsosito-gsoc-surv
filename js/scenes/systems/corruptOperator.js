@@ -40,11 +40,10 @@ const ROTATION = [
 ];
 const STUN_DURATION = 1.2;
 
-// Gráfico: img/corrupt_operator.png con 3 poses (frente, lado, espaldas; ver
+// Gráfico: img/Bosses/corrupt_operator.png con 3 poses (frente, lado, espaldas; ver
 // registerCorruptOperatorFrames en SurvivorScene.js). La pose de lado del dibujo mira a la derecha.
 const CORRUPT_SIDE_FACES_LEFT = false;
 const CORRUPT_TARGET_HEIGHT = 82;   // alto aproximado en pantalla (se usa escala entera: pixel art nítido)
-const POSE_AXIS_MARGIN = 1.2;       // margen para no alternar poses en diagonal
 const CHARGE_TYPES = new Set(['fan', 'nova', 'dash', 'sweep']);
 const STUN_IMMUNITY = 6;
 
@@ -93,19 +92,6 @@ export const CorruptOperatorMethods = {
     const texKey = hasPoses ? 'corrupt_operator_img' : 'corrupt_operator_boss';
     const boss = this.enemies.create(bx, by, texKey, hasPoses ? 'front' : undefined)
       .setDepth(getEnemyDepth({ y: by }, true));
-    const fw = boss.frame.width;
-    const fh = boss.frame.height;
-    const baseScale = hasPoses ? Math.max(1, Math.round(CORRUPT_TARGET_HEIGHT / fh)) : 1.2;
-    boss.setScale(baseScale);
-    if (hasPoses) {
-      // Círculo de colisión en la mitad baja del cuerpo (torso y piernas), centrado.
-      const r = Math.round(fw * 0.38);
-      boss.body.setCircle(r, Math.round(fw / 2 - r), Math.round(fh * 0.68 - r));
-    } else {
-      boss.body.setCircle(20, 12, 22);
-    }
-    // El sprite con física se queda invisible: lo que se ve es la "marioneta" (updateCorruptPuppet).
-    boss.setVisible(false);
 
     const maxHp = Math.round(BOSS_BASE_HP * Math.max(1, diff));
 
@@ -121,10 +107,7 @@ export const CorruptOperatorMethods = {
       facingLeftByDefault: false,
       orbCd: 0,
       stunImmune: 0,
-      hasPoses,
-      baseScale,
-      pose: 'front',
-      anim: { lastKey: null, pop: 0, land: 0 },
+      animKey: null,
       ai: {
         phase: 1,
         action: null,
@@ -138,11 +121,14 @@ export const CorruptOperatorMethods = {
 
     this._corruptBoss = boss;
     this.lastHitBossSprite = boss;
+    // El sprite con física se queda invisible: lo que se ve es la marioneta (systems/puppet.js).
     if (this._corruptPuppet) this._corruptPuppet.destroy();
-    this._corruptPuppet = this.add.image(bx, by + boss.displayHeight / 2, texKey, hasPoses ? 'front' : undefined)
-      .setOrigin(0.5, 1)
-      .setScale(baseScale)
-      .setDepth(boss.depth);
+    this._corruptPuppet = this.setupBossPuppet(boss, boss.getData('enemy'), texKey, hasPoses, {
+      targetHeight: CORRUPT_TARGET_HEIGHT,
+      sideFacesLeft: CORRUPT_SIDE_FACES_LEFT,
+      scale: hasPoses ? null : 1.2,
+      bodyCircle: hasPoses ? null : [20, 12, 22]
+    });
     this.ensureCorruptFxGraphics();
     this.corruptBurst(bx, by, PURPLE, { rings: 2, sparks: 18, radius: 70 });
     this.addFloatingText(this.player.x, this.player.y - 36, '⚠️ SALA CRA BLANCA · OPERADOR CORRUPTO', '#c084fc');
@@ -489,37 +475,19 @@ export const CorruptOperatorMethods = {
   // MARIONETA: pose (frente/lado/espaldas), volteo y animación por código
   // ---------------------------------------------------------------------------
 
-  // Elige la pose mirando en la dirección (dx, dy), con margen para no alternar en diagonal.
-  pickCorruptPose(eData, dx, dy) {
-    const ax = Math.abs(dx);
-    const ay = Math.abs(dy);
-    if (ax < 0.5 && ay < 0.5) return eData.pose;
-    const goSide = eData.pose === 'side' ? !(ay > ax * POSE_AXIS_MARGIN) : ax > ay * POSE_AXIS_MARGIN;
-    if (goSide) return 'side';
-    return dy < 0 ? 'back' : 'front';
-  },
-
-  // Coloca y anima la marioneta sobre el sprite con física. Tres poses estáticas no dan para
-  // andar, así que el movimiento se hace estirando, aplastando, inclinando y haciendo temblar el
-  // dibujo (el origen está en los pies: se deforma desde el suelo).
+  // Traduce el estado de la IA a la animación de la marioneta común (systems/puppet.js).
   updateCorruptPuppet(boss, eData, dt, T) {
-    const puppet = this._corruptPuppet;
-    if (!puppet || !puppet.scene) return;
-    const ai = eData.ai;
-    const act = ai.action;
-    const anim = eData.anim;
+    const act = eData.ai.action;
     const stunned = eData.stunTimer > 0;
 
     // Momentos clave: estirón al disparar o lanzar runas, aplastamiento al aterrizar.
     const key = act ? `${act.type}:${act.stage}` : null;
-    if (key !== anim.lastKey) {
-      if (act && (act.stage === 'fire' || act.type === 'zones')) anim.pop = 0.14;
-      if (act && act.type === 'blink' && act.stage === 'in') anim.land = 0.22;
-      if (anim.lastKey === 'dash:dash') anim.land = 0.18;
-      anim.lastKey = key;
+    if (key !== eData.animKey) {
+      if (act && (act.stage === 'fire' || act.type === 'zones')) this.puppetPop(eData);
+      if (act && act.type === 'blink' && act.stage === 'in') this.puppetLand(eData, 0.22);
+      if (eData.animKey === 'dash:dash') this.puppetLand(eData, 0.18);
+      eData.animKey = key;
     }
-    anim.pop = Math.max(0, anim.pop - dt);
-    anim.land = Math.max(0, anim.land - dt);
 
     // Hacia dónde mira: hacia donde embiste, o hacia el jugador.
     let dx = this.player.x - boss.x;
@@ -527,92 +495,18 @@ export const CorruptOperatorMethods = {
     if (act && act.type === 'dash' && act.stage === 'dash') { dx = act.vx; dy = act.vy; }
     else if (act && act.type === 'dash' && act.stage === 'charge') { dx = act.tx - boss.x; dy = act.ty - boss.y; }
 
-    let pose = 'front';
-    let flip = false;
-    if (eData.hasPoses) {
-      pose = stunned ? 'front' : this.pickCorruptPose(eData, dx, dy);
-      if (pose === 'side') flip = CORRUPT_SIDE_FACES_LEFT ? dx > 0 : dx < 0;
-    } else {
-      flip = eData.facingLeftByDefault ? dx > 0 : dx < 0;
-    }
-    eData.pose = pose;
-
-    let sx = 1;
-    let sy = 1;
-    let rot = 0;
-    let ox = 0;
-    let oy = 0;
-    const p2 = ai.phase === 2;
-
-    if (stunned) {
-      // Mareado: se balancea despacio, algo hundido.
-      rot = Math.sin(T * 3.2) * 0.14;
-      sy = 0.96;
-      sx = 1.02;
-    } else if (act && act.type === 'overload') {
-      // Sobrecarga: tiembla con fuerza y vibra.
-      ox = Phaser.Math.Between(-2, 2);
-      oy = Phaser.Math.Between(-1, 0);
-      sy = 1 + Math.sin(T * 40) * 0.035;
-      sx = 1 - Math.sin(T * 40) * 0.02;
-    } else if (act && act.stage === 'charge' && CHARGE_TYPES.has(act.type)) {
-      // Carga: se agacha poco a poco y tiembla.
-      const k = Math.min(1, act.t / (act.chargeDur || 0.5));
-      sy = 1 - 0.07 * k;
-      sx = 1 + 0.05 * k;
-      ox = (Math.random() < 0.5 ? -1 : 1) * Math.round(k);
+    let mode = 'idle';
+    const opts = { fast: eData.ai.phase === 2 };
+    if (stunned) mode = 'stunned';
+    else if (act && act.type === 'overload') mode = 'shake';
+    else if (act && act.stage === 'charge' && CHARGE_TYPES.has(act.type)) {
+      mode = 'charge';
+      opts.chargeK = act.t / (act.chargeDur || 0.5);
     } else if (act && act.type === 'dash' && act.stage === 'dash') {
-      // Embestida: inclinado hacia donde va, estirado y botando.
-      const dir = Math.abs(act.vx) > Math.abs(act.vy) * 0.4 ? Math.sign(act.vx) : 0;
-      rot = dir * 0.18;
-      sx = 1.08;
-      sy = 0.94;
-      oy = -Math.abs(Math.sin(T * 24)) * 4;
-    } else {
-      // Reposo: respira (más deprisa en sobrecarga) y se mece un poco.
-      const speed = p2 ? 4.4 : 2.8;
-      const b = Math.sin(T * speed);
-      sy = 1 + 0.025 * b;
-      sx = 1 - 0.012 * b;
-      rot = Math.sin(T * speed * 0.5) * 0.03;
+      mode = 'dash';
+      opts.dashDir = Math.abs(act.vx) > Math.abs(act.vy) * 0.4 ? Math.sign(act.vx) : 0;
     }
-
-    if (anim.pop > 0) {
-      const k = anim.pop / 0.14;
-      sy *= 1 + 0.08 * k;
-      sx *= 1 - 0.04 * k;
-    }
-    if (anim.land > 0) {
-      const k = anim.land / 0.22;
-      sy *= 1 - 0.12 * k;
-      sx *= 1 + 0.1 * k;
-    }
-    // Golpe recibido: sacudida mientras dura el parpadeo blanco.
-    if (eData.hitFlashTimer > 0) ox += Phaser.Math.Between(-2, 2);
-
-    // El sprite con física lleva la misma pose (la copian las estelas y la silueta al morir).
-    if (eData.hasPoses && boss.frame.name !== pose) boss.setFrame(pose);
-    if (boss.flipX !== flip) boss.setFlipX(flip);
-
-    const base = eData.baseScale || 1;
-    if (eData.hasPoses && puppet.frame.name !== pose) puppet.setFrame(pose);
-    puppet
-      .setFlipX(flip)
-      .setPosition(Math.round(boss.x + ox), Math.round(boss.y + boss.displayHeight / 2 + oy))
-      .setScale(base * sx, base * sy)
-      .setRotation(rot)
-      .setAlpha(boss.alpha);
-    if (puppet.depth !== boss.depth) puppet.setDepth(boss.depth);
-
-    // Mismo tinte que el sprite con física (parpadeo blanco al recibir daño, rojizo en sobrecarga).
-    if (boss.isTinted) {
-      puppet.setTint(boss.tintTopLeft);
-      if (typeof puppet.setTintMode === 'function' && boss.tintMode !== undefined && puppet.tintMode !== boss.tintMode) {
-        puppet.setTintMode(boss.tintMode);
-      }
-    } else if (puppet.isTinted) {
-      puppet.clearTint();
-    }
+    this.updateBossPuppet(this._corruptPuppet, boss, eData, dt, T, { dx, dy }, mode, opts);
   },
 
   // ---------------------------------------------------------------------------

@@ -6,6 +6,11 @@ import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=33';
 import { loadMeta } from '../meta.js?v=33';
 import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=33';
 import { buildAllTextures } from '../textures.js?v=33';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=33';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=33';
+import { getParteMult } from '../data/inspector.js?v=33';
+import { FLOOR } from '../data/floor.js?v=33';
+import { ZDRINK } from '../data/powerups.js?v=33';
 import { installFrameLimiter } from '../frameLimiter.js?v=33';
 import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=33';
 import { RunMethods } from './systems/run.js?v=33';
@@ -21,6 +26,10 @@ import { DimensionMethods } from './systems/dimension.js?v=33';
 import { CrowdMethods } from './systems/crowd.js?v=33';
 import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=33';
 import { DebugMethods } from './systems/debug.js?v=33';
+import { FloorMethods } from './systems/floor.js?v=33';
+import { PropMethods } from './systems/props.js?v=33';
+import { PuppetMethods } from './systems/puppet.js?v=33';
+import { InspectorMethods } from './systems/inspector.js?v=33';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -33,39 +42,41 @@ export class SurvivorScene extends Phaser.Scene {
   preload() {
     this.load.on('loaderror', () => {});
 
-    this.load.image('custom_block', 'img/block.png');
-    this.load.image('retrato_1', 'img/retrato_1.png');
-    this.load.image('chapa', 'img/chapa.png');
-    this.load.image('prop_barrel', 'img/prop_barrel.png');
-    this.load.image('prop_barrel_2', 'img/prop_barrel_2.png');
-    this.load.image('prop_car', 'img/prop_car.png');
-    this.load.image('prop_car_2', 'img/prop_car_2.png');
-    this.load.image('prop_car_3', 'img/prop_car_3.png');
-    this.load.image('prop_crate', 'img/prop_crate.png');
-    this.load.image('prop_crate_2', 'img/prop_crate_2.png');
-    this.load.image('prop_barrier', 'img/prop_barrier.png');
-    this.load.image('tolcrap_custom', 'img/tolcrap.png');
-    this.load.image('tolcrap_side', 'img/tolcrap_side.png');
-    this.load.image('tolcrap_up', 'img/tolcrap_up.png');
-    this.load.image('tolcrap_down', 'img/tolcrap_down.png');
-    this.load.image('dim_portal_img', 'img/dim_portal.png');
-    this.load.image('corrupt_operator_img', 'img/corrupt_operator.png');
-    this.load.image('cra_white_floor_img', 'img/cra_white_floor.png');
+    // Suelo: imagen propia solo si se indica en data/floor.js (si no, se genera en pixel art).
+    if (FLOOR.baseImage) this.load.image('floor_base_img', FLOOR.baseImage);
+    this.load.image('retrato_1', 'img/Player/gsosito/retrato_1.png');
+    this.load.image('chapa', 'img/Items/chapa.png');
+    this.load.image('prop_barrel', 'img/Props/prop_barrel.png');
+    this.load.image('prop_barrel_2', 'img/Props/prop_barrel_2.png');
+    this.load.image('prop_car', 'img/Props/prop_car.png');
+    this.load.image('prop_car_2', 'img/Props/prop_car_2.png');
+    this.load.image('prop_car_3', 'img/Props/prop_car_3.png');
+    this.load.image('prop_crate', 'img/Props/prop_crate.png');
+    this.load.image('prop_crate_2', 'img/Props/prop_crate_2.png');
+    this.load.image('prop_barrier', 'img/Props/prop_barrier.png');
+    this.load.image('tolcrap_custom', 'img/Bosses/tolcrap.png');
+    this.load.image('tolcrap_side', 'img/Bosses/tolcrap_side.png');
+    this.load.image('tolcrap_up', 'img/Bosses/tolcrap_up.png');
+    this.load.image('tolcrap_down', 'img/Bosses/tolcrap_down.png');
+    this.load.image('dim_portal_img', 'img/World/dim_portal.png');
+    this.load.image('corrupt_operator_img', 'img/Bosses/corrupt_operator.png');
+    this.load.image('inspector_img', 'img/Bosses/inspector.png');
+    this.load.image('cra_white_floor_img', 'img/World/cra_white_floor.png');
 
-    this.load.image('gsosito_idle_front', 'img/gsosito/idle_front.png');
-    this.load.image('gsosito_idle_back', 'img/gsosito/idle_back.png');
-    this.load.image('gsosito_idle_side', 'img/gsosito/idle_side.png');
+    this.load.image('gsosito_idle_front', 'img/Player/gsosito/idle_front.png');
+    this.load.image('gsosito_idle_back', 'img/Player/gsosito/idle_back.png');
+    this.load.image('gsosito_idle_side', 'img/Player/gsosito/idle_side.png');
 
-    this.load.spritesheet('gsosito_walk_down', 'img/gsosito/walk_down_sheet.png', {
+    this.load.spritesheet('gsosito_walk_down', 'img/Player/gsosito/walk_down_sheet.png', {
       frameWidth: 32, frameHeight: 48
     });
-    this.load.spritesheet('gsosito_walk_up', 'img/gsosito/walk_up_sheet.png', {
+    this.load.spritesheet('gsosito_walk_up', 'img/Player/gsosito/walk_up_sheet.png', {
       frameWidth: 33, frameHeight: 48
     });
-    this.load.spritesheet('gsosito_walk_side', 'img/gsosito/walk_side_sheet.png', {
+    this.load.spritesheet('gsosito_walk_side', 'img/Player/gsosito/walk_side_sheet.png', {
       frameWidth: 31, frameHeight: 48
     });
-    this.load.image('end_bg', 'img/end.jpg');
+    this.load.image('end_bg', 'img/Menu/end.jpg');
 
     // Hojas de sprites de enemigos con imagen propia (ver data/enemies.js).
     Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
@@ -89,6 +100,7 @@ export class SurvivorScene extends Phaser.Scene {
     setActiveScene(this);
     this.selectedShopUpgradeId = SHOP_UPGRADES[0].id;
     buildAllTextures(this);
+    buildInspectorTextures(this);
     this.createAnimations();
     this.initFloatingLabels();
     this.setupDebugOverlay();
@@ -122,13 +134,17 @@ export class SurvivorScene extends Phaser.Scene {
     this.lastDirection = 'down';
     this.isLookingLeft = false;
 
-    const groundTex = this.hasValidTexture('custom_block') ? 'custom_block' : 'ground_proc';
+    // Suelo: base tranquila que se repite (data/floor.js) + detalles sueltos (systems/floor.js).
+    buildFloorBaseTexture(this);
+    const groundTex = this.hasValidTexture('floor_base_img') ? 'floor_base_img' : 'floor_base';
 
     this.bgTile = this.add.tileSprite(0, 0, 1280, 720, groundTex)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(-1000);
     this.bgTile.setTileScale(1, 1);
+
+    this.initFloorDecals();
 
     this.solidProps = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group();
@@ -269,7 +285,7 @@ export class SurvivorScene extends Phaser.Scene {
     };
   }
 
-  // img/dim_portal.png mide 112x60 y lleva 2 frames: el remolino ocupa x 0-50 en el primero y
+  // img/World/dim_portal.png mide 112x60 y lleva 2 frames: el remolino ocupa x 0-50 en el primero y
   // x 62-110 en el segundo (no están a la misma distancia). Se recortan de 52x60 desde x 0 y x 60
   // para que el remolino quede en el mismo sitio en los dos y no "salte" al animarse.
   registerPortalFrames() {
@@ -287,14 +303,14 @@ export class SurvivorScene extends Phaser.Scene {
     }
   }
 
-  // img/corrupt_operator.png: tira con 3 poses en orden frente, lado y espaldas. Los dibujos se
+  // Tiras con 3 poses en orden frente, lado y espaldas (img/Bosses/corrupt_operator.png, img/Bosses/inspector.png). Los dibujos se
   // localizan solos (grupos de columnas con píxeles, separados por columnas transparentes), así que
   // no hace falta que estén a la misma distancia. Cada pose se recorta con el mismo ancho, centrada
   // en su dibujo y con todo el alto de la imagen, para que los pies queden siempre en el mismo sitio.
   // Si no hay exactamente 3 dibujos, se reparte la imagen en tercios.
-  registerCorruptOperatorFrames() {
-    if (!this.hasValidTexture('corrupt_operator_img')) return;
-    const tex = this.textures.get('corrupt_operator_img');
+  registerThreePoseFrames(texKey, opts = {}) {
+    if (!this.hasValidTexture(texKey)) return;
+    const tex = this.textures.get(texKey);
     if (tex.has('front')) return;
     const src = tex.getSourceImage();
     const W = src.width;
@@ -327,15 +343,104 @@ export class SurvivorScene extends Phaser.Scene {
       groups = [0, 1, 2].map(i => [Math.round(i * third), Math.round((i + 1) * third) - 1]);
     }
 
-    const frameW = Math.min(W, Math.max(...groups.map(([a, b]) => b - a + 1)) + 2);
-    const rects = groups.map(([a, b]) => {
-      const x = Math.max(0, Math.min(W - frameW, Math.round((a + b + 1) / 2 - frameW / 2)));
-      return [x, 0, frameW, H];
+    // Cada pose se copia a su propio hueco (del ancho de la más ancha + 2 px), centrada y con todo
+    // el alto: así no se cuelan trozos de las poses vecinas aunque estén muy juntas en la imagen
+    // (en img/Bosses/inspector.png las separan solo 2 px).
+    const frameW = Math.max(...groups.map(([a, b]) => b - a + 1)) + 2;
+    const sheet = document.createElement('canvas');
+    sheet.width = frameW * 3;
+    sheet.height = H;
+    const sg = sheet.getContext('2d');
+    sg.imageSmoothingEnabled = false;
+    const rects = groups.map(([a, b], i) => {
+      const gw = b - a + 1;
+      sg.drawImage(src, a, 0, gw, H, i * frameW + Math.round((frameW - gw) / 2), 0, gw, H);
+      return [i * frameW, 0, frameW, H];
     });
-    ['front', 'side', 'back'].forEach((name, i) => tex.add(name, 0, ...rects[i]));
+    this.textures.remove(texKey);
+    const sheetTex = this.textures.addCanvas(texKey, sheet);
+    ['front', 'side', 'back'].forEach((name, i) => sheetTex.add(name, 0, ...rects[i]));
     if (new URLSearchParams(window.location.search).has('debug')) {
-      console.info('[Operador Corrupto] frames frente/lado/espaldas:', JSON.stringify(rects));
+      console.info(`[${texKey}] frames frente/lado/espaldas:`, JSON.stringify(rects));
     }
+    if (opts.walk) this.buildWalkFrames(texKey, sheet, rects);
+  }
+
+  // Pasos de andar a partir de las 3 poses estáticas, moviendo solo la zona de las piernas (el 38 %
+  // de abajo del dibujo). Se guardan en la textura `${texKey}_walk` como frames "pose_w1" y "pose_w2":
+  //   · Frente y espaldas: w1 levanta la pierna izquierda 3 px y w2, la derecha.
+  //   · Lado: las piernas se tuercen hacia delante (w1) o hacia atrás (w2) desde la cadera, como
+  //     una zancada (cuanto más abajo, más se desplaza: los pies hasta 3 px).
+  // La marioneta (systems/puppet.js) alterna pose_w1, pose, pose_w2, pose mientras camina.
+  buildWalkFrames(texKey, src, rects) {
+    const walkKey = `${texKey}_walk`;
+    if (this.textures.exists(walkKey)) return;
+    const [, , fw, fh] = rects[0];
+    const out = document.createElement('canvas');
+    out.width = fw * 6;
+    out.height = fh;
+    const og = out.getContext('2d');
+    const poses = ['front', 'side', 'back'];
+    poses.forEach((pose, i) => {
+      const [rx, ry] = rects[i];
+      const c = document.createElement('canvas');
+      c.width = fw;
+      c.height = fh;
+      const g = c.getContext('2d');
+      g.drawImage(src, rx, ry, fw, fh, 0, 0, fw, fh);
+      const base = g.getImageData(0, 0, fw, fh);
+      // Alto real del dibujo y centro de las piernas
+      let top = fh;
+      let bottom = 0;
+      let minX = fw;
+      let maxX = 0;
+      for (let y = 0; y < fh; y++) {
+        for (let x = 0; x < fw; x++) {
+          if (base.data[(y * fw + x) * 4 + 3] > 20) {
+            if (y < top) top = y;
+            if (y > bottom) bottom = y;
+          }
+        }
+      }
+      const legTop = Math.round(bottom - (bottom - top) * 0.38);
+      for (let y = legTop; y <= bottom; y++) {
+        for (let x = 0; x < fw; x++) {
+          if (base.data[(y * fw + x) * 4 + 3] > 20) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+        }
+      }
+      const midX = Math.round((minX + maxX) / 2);
+      [1, 2].forEach(step => {
+        const dst = g.createImageData(fw, fh);
+        const copy = (sx, sy, dx, dy) => {
+          if (dx < 0 || dy < 0 || dx >= fw || dy >= fh) return;
+          const s = (sy * fw + sx) * 4;
+          if (base.data[s + 3] <= 20) return;
+          const d = (dy * fw + dx) * 4;
+          dst.data[d] = base.data[s]; dst.data[d + 1] = base.data[s + 1];
+          dst.data[d + 2] = base.data[s + 2]; dst.data[d + 3] = base.data[s + 3];
+        };
+        for (let y = 0; y < fh; y++) {
+          for (let x = 0; x < fw; x++) {
+            if (y < legTop) { copy(x, y, x, y); continue; }
+            if (pose === 'side') {
+              const k = (y - legTop) / Math.max(1, bottom - legTop);
+              const shift = Math.round(k * 3) * (step === 1 ? 1 : -1);
+              copy(x, y, x + shift, y);
+            } else {
+              const lifted = step === 1 ? x < midX : x >= midX;
+              copy(x, y, x, lifted ? y - 3 : y);
+            }
+          }
+        }
+        g.putImageData(dst, 0, 0);
+        og.drawImage(c, (i * 2 + step - 1) * fw, 0);
+      });
+    });
+    const tex = this.textures.addCanvas(walkKey, out);
+    poses.forEach((pose, i) => {
+      tex.add(`${pose}_w1`, 0, i * 2 * fw, 0, fw, fh);
+      tex.add(`${pose}_w2`, 0, (i * 2 + 1) * fw, 0, fw, fh);
+    });
   }
 
   // Recorta los frames 0, 1… de las hojas de enemigos definidas con frameRects.
@@ -387,7 +492,9 @@ export class SurvivorScene extends Phaser.Scene {
   createAnimations() {
     this.registerEnemyImageFrames();
     this.registerPortalFrames();
-    this.registerCorruptOperatorFrames();
+    // Jefes con 3 poses (frente, lado, espaldas): Operador Corrupto e Inspector.
+    this.registerThreePoseFrames('corrupt_operator_img');
+    this.registerThreePoseFrames('inspector_img', { walk: true });
     this.anims.create({
       key: 'gsosito_down',
       frames: this.anims.generateFrameNumbers('gsosito_walk_down', { start: 0, end: 1 }),
@@ -444,77 +551,7 @@ export class SurvivorScene extends Phaser.Scene {
     });
   }
 
-  generateWastelandProps() {
-    this.solidProps.clear(true, true);
-    const propTypes = [
-      { key: 'prop_car', solid: true, w: 181, h: 83, weight: 2 },
-      { key: 'prop_car_2', solid: true, w: 192, h: 72, weight: 2 },
-      { key: 'prop_car_3', solid: true, w: 82, h: 193, weight: 2 },
-      { key: 'prop_barrier', solid: true, w: 28, h: 12, weight: 3 },
-      { key: 'prop_barrel', solid: true, w: 27, h: 32, weight: 3 },
-      { key: 'prop_barrel_2', solid: true, w: 27, h: 32, weight: 3 },
-      { key: 'prop_crate', solid: true, w: 48, h: 32, weight: 3 },
-      { key: 'prop_crate_2', solid: true, w: 48, h: 32, weight: 3 }
-    ].filter(t => this.hasValidTexture(t.key));
-
-    if (propTypes.length === 0) return;
-
-    const placed = [];
-    const minSpacing = 125;
-    const sameTypeRadius = 380;
-    const mapMin = -2200;
-    const mapMax = 2200;
-    const cellSize = 420;
-
-    const cells = [];
-    for (let gx = mapMin; gx < mapMax; gx += cellSize) {
-      for (let gy = mapMin; gy < mapMax; gy += cellSize) {
-        cells.push({ gx, gy });
-      }
-    }
-    Phaser.Utils.Array.Shuffle(cells);
-
-    for (const cell of cells) {
-      const margin = 45;
-      const px = Phaser.Math.Between(cell.gx + margin, Math.min(mapMax, cell.gx + cellSize - margin));
-      const py = Phaser.Math.Between(cell.gy + margin, Math.min(mapMax, cell.gy + cellSize - margin));
-
-      if (Math.hypot(px, py) < 185) continue;
-
-      if (placed.some(p => Math.hypot(p.x - px, p.y - py) < minSpacing)) continue;
-
-      const nearbyKeys = new Set(
-        placed
-          .filter(p => Math.hypot(p.x - px, p.y - py) < sameTypeRadius)
-          .map(p => p.key)
-      );
-
-      let candidates = propTypes.filter(t => !nearbyKeys.has(t.key));
-      if (candidates.length === 0) candidates = propTypes;
-
-      const totalWeight = candidates.reduce((acc, t) => acc + t.weight, 0);
-      let r = Math.random() * totalWeight;
-      let chosen = candidates[0];
-      for (const item of candidates) {
-        r -= item.weight;
-        if (r <= 0) {
-          chosen = item;
-          break;
-        }
-      }
-
-      placed.push({ x: px, y: py, key: chosen.key });
-
-      if (chosen.solid) {
-        const obj = this.solidProps.create(px, py, chosen.key);
-        obj.setDepth(getWorldEntityDepth(py));
-        obj.body.setSize(chosen.w, chosen.h);
-        obj.refreshBody();
-      } else {
-        this.add.image(px, py, chosen.key).setDepth(-5);
-      }
-    }
-  }
+  // generateWastelandProps(): ver scenes/systems/props.js (obstáculos según la ciudad).
 
   // Bucle principal (~60 veces por segundo). Cada paso está en su propio método, en el archivo
   // del sistema al que pertenece; el orden es el mismo que tenía el update() original.
@@ -522,6 +559,7 @@ export class SurvivorScene extends Phaser.Scene {
     const dt = delta / 1000;
     this.bgTile.tilePositionX = this.cameras.main.scrollX;
     this.bgTile.tilePositionY = this.cameras.main.scrollY;
+    this.updateFloorDecals();
     this.updateFireworks(dt);
     this.syncWorldClock();
     // Los textos flotantes siguen animándose en tickets y modales (como hacían sus tweens), no en pausa.
@@ -553,6 +591,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateEnemies(time, dt, enemies);
     // Sala CRA: avisos, runas y efectos del Operador Corrupto, y su cofre (puede expulsar al jugador).
     this.updateCorruptRoom(dt);
+    // Inspector de EULEN (jefe final): sellos, zonas de protocolo, marcas y efectos.
+    this.updateInspector(dt);
     this.updateDrones(st, dt, enemies);
     this.updateGems(st, dt);
 
@@ -589,7 +629,13 @@ export class SurvivorScene extends Phaser.Scene {
       my /= len;
     }
 
-    this.player.setVelocity(mx * st.speed, my * st.speed);
+    // ZDRINK: más velocidad mientras dura (st.speed no se toca).
+    // y los partes del Inspector y sus marcas DENEGADO la reducen.
+    this.updatePartes(st, dt);
+    const speed = st.speed * (st.zdrinkTimer > 0 ? ZDRINK.speedMult : 1) *
+      getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1);
+    this.player.setVelocity(mx * speed, my * speed);
+    this.updateZdrink(st, dt, mx !== 0 || my !== 0);
 
     if (this.inCraDimension && this.dimensionRoomBounds) {
       const b = this.dimensionRoomBounds;
@@ -701,5 +747,9 @@ Object.assign(
   CorruptOperatorMethods,
   DimensionMethods,
   CrowdMethods,
-  DebugMethods
+  DebugMethods,
+  FloorMethods,
+  PropMethods,
+  PuppetMethods,
+  InspectorMethods
 );

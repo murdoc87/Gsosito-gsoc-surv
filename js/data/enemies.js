@@ -65,10 +65,10 @@ export const ENEMY_SPAWN_TABLE = [
 //            para sprites oscuros que se pierden contra el fondo. Los frameRects y el bodyOffset
 //            se siguen escribiendo con las medidas de la imagen original.
 export const ENEMY_IMAGE_SPRITES = {
-  // img/carretilla.png mide 221x80: dibujos en x 0-107 y x 112-219.
+  // img/Enemies/carretilla.png mide 221x80: dibujos en x 0-107 y x 112-219.
   forklift: {
     sheetKey: 'forklift_sheet',
-    path: 'img/carretilla.png',
+    path: 'img/Enemies/carretilla.png',
     frameRects: [[0, 0, 109, 80], [112, 0, 109, 80]],
     frames: 2,
     frameRate: 8,
@@ -77,11 +77,11 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 29,
     bodyOffset: [25, 19]
   },
-  // img/ladron.png mide 95x50 y sus dos dibujos no están a la misma distancia (x 1-37 y x 57-94),
+  // img/Enemies/ladron.png mide 95x50 y sus dos dibujos no están a la misma distancia (x 1-37 y x 57-94),
   // así que se recortan a mano para que el personaje no "salte" al cambiar de frame.
   thief: {
     sheetKey: 'thief_sheet',
-    path: 'img/ladron.png',
+    path: 'img/Enemies/ladron.png',
     frameRects: [[0, 0, 39, 50], [56, 0, 39, 50]],
     frames: 2,
     frameRate: 7,
@@ -90,10 +90,10 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 12,
     bodyOffset: [8, 22]
   },
-  // img/logistica_1.png mide 76x50: dibujos en x 1-33 y x 41-74.
+  // img/Enemies/logistica_1.png mide 76x50: dibujos en x 1-33 y x 41-74.
   logistics: {
     sheetKey: 'logistics_sheet',
-    path: 'img/logistica_1.png',
+    path: 'img/Enemies/logistica_1.png',
     frameRects: [[0, 0, 36, 50], [40, 0, 36, 50]],
     frames: 2,
     frameRate: 6,
@@ -102,24 +102,24 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 12,
     bodyOffset: [6, 22]
   },
-  // Capataz (la versión fuerte de logística). img/logistica_2.png mide 98x54: dibujos en x 0-45 y
-  // x 55-96 (más un píxel suelto en x 48). Los frames se alinean por el borde derecho (la caja),
-  // que es la parte que no se mueve al andar.
+  // Capataz (la versión fuerte de logística). img/Enemies/logistica_2.png mide 127x70: dibujos en x 1-58 y
+  // x 72-125. El segundo está desplazado 67 px respecto al primero (casco, torso y caja coinciden),
+  // así que los frames de 60x70 empiezan en x 0 y x 67 para que el personaje no "salte" al andar.
   foreman: {
     sheetKey: 'foreman_sheet',
-    path: 'img/logistica_2.png',
-    frameRects: [[0, 0, 47, 54], [51, 0, 47, 54]],
+    path: 'img/Enemies/logistica_2.png',
+    frameRects: [[0, 0, 60, 70], [67, 0, 60, 70]],
     frames: 2,
     frameRate: 5,
     scale: 1,
     facingLeftByDefault: false,
-    radius: 15,
-    bodyOffset: [7, 21]
+    radius: 19,
+    bodyOffset: [9, 28]
   },
-  // img/cuervo.png mide 60x30: dibujos en x 0-25 y x 32-59.
+  // img/Enemies/cuervo.png mide 60x30: dibujos en x 0-25 y x 32-59.
   crow: {
     sheetKey: 'crow_sheet',
-    path: 'img/cuervo.png',
+    path: 'img/Enemies/cuervo.png',
     frameRects: [[0, 0, 28, 30], [32, 0, 28, 30]],
     outline: 'rgba(170, 178, 192, 0.9)',
     frames: 2,
@@ -129,10 +129,10 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 10,
     bodyOffset: [4, 5]
   },
-  // img/rat.png mide 74x20: dibujos en x 0-35 y x 40-72. Se alinean por el borde derecho (la cabeza).
+  // img/Enemies/rat.png mide 74x20: dibujos en x 0-35 y x 40-72. Se alinean por el borde derecho (la cabeza).
   mutantRat: {
     sheetKey: 'rat_sheet',
-    path: 'img/rat.png',
+    path: 'img/Enemies/rat.png',
     frameRects: [[0, 0, 36, 20], [37, 0, 36, 20]],
     frames: 2,
     frameRate: 10,
@@ -141,11 +141,11 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 9,
     bodyOffset: [9, 1]
   },
-  // Hombre trajeado. img/trajeado.png mide 91x52: dibujos en x 0-42 y x 50-88; la cabeza está en
+  // Hombre trajeado. img/Enemies/trajeado.png mide 91x52: dibujos en x 0-42 y x 50-88; la cabeza está en
   // x 26 y x 76, así que el segundo recorte empieza en x 49 para que no "salte" al andar.
   execSuit: {
     sheetKey: 'suit_sheet',
-    path: 'img/trajeado.png',
+    path: 'img/Enemies/trajeado.png',
     frameRects: [[0, 0, 43, 52], [49, 0, 43, 52]],
     frames: 2,
     frameRate: 5,

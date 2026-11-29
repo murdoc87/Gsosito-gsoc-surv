@@ -12,9 +12,9 @@ export const LEVELS = [
   {
     id: 'day',
     name: 'Turno de día',
-    hours: '07:00 – 15:00',
+    hours: '06:00 – 14:00',
     icon: '☀️',
-    img: 'img/turno_dia.png',
+    img: 'img/Menu/turno_dia.jpg',
     gradient: 'linear-gradient(160deg, #fde68a 0%, #f59e0b 55%, #b45309 100%)',
     desc: 'El perímetro de siempre. Sobrevive 12 minutos y derrota al Jefe Supremo.',
     unlocked: true
@@ -22,9 +22,9 @@ export const LEVELS = [
   {
     id: 'afternoon',
     name: 'Turno de tarde',
-    hours: '15:00 – 23:00',
+    hours: '14:00 – 22:00',
     icon: '🌇',
-    img: 'img/turno_tarde.png',
+    img: 'img/Menu/turno_tarde.jpg',
     gradient: 'linear-gradient(160deg, #fdba74 0%, #ea580c 50%, #7c2d12 100%)',
     desc: 'Próximamente.',
     unlocked: false
@@ -32,9 +32,9 @@ export const LEVELS = [
   {
     id: 'night',
     name: 'Turno de noche',
-    hours: '23:00 – 07:00',
+    hours: '22:00 – 06:00',
     icon: '🌙',
-    img: 'img/turno_noche.png',
+    img: 'img/Menu/turno_noche.jpg',
     gradient: 'linear-gradient(160deg, #6366f1 0%, #1e1b4b 60%, #020617 100%)',
     desc: 'Próximamente.',
     unlocked: false
@@ -42,9 +42,9 @@ export const LEVELS = [
   {
     id: 'twelve',
     name: 'Turno de 12 horas',
-    hours: '07:00 – 19:00',
+    hours: '06:00 – 18:00\n18:00 – 06:00', // dos turnos: se muestran en dos líneas
     icon: '⏱️',
-    img: 'img/turno_12h.png',
+    img: 'img/Menu/turno_12h.jpg',
     gradient: 'linear-gradient(160deg, #f87171 0%, #b91c1c 55%, #450a0a 100%)',
     desc: 'Próximamente.',
     unlocked: false

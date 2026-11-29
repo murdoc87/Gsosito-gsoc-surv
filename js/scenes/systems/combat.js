@@ -4,6 +4,8 @@
 import Phaser from '../../phaser.js?v=33';
 import { AudioSys } from '../../audio.js?v=33';
 import { getXpValueByTier } from '../../data/enemies.js?v=33';
+import { ZDRINK } from '../../data/powerups.js?v=33';
+import { getParteMult } from '../../data/inspector.js?v=33';
 import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=33';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
@@ -74,6 +76,15 @@ export const CombatMethods = {
         return;
       }
 
+      if (eData.isInspector) {
+        const bx = enemy.x;
+        const by = enemy.y;
+        const bh = enemy.displayHeight;
+        enemy.destroy();
+        this.onInspectorDefeated(bx, by, bh);
+        return;
+      }
+
       if (eData.isSupremeBoss) {
         const bx = enemy.x;
         const by = enemy.y;
@@ -100,11 +111,12 @@ export const CombatMethods = {
       } else if (eData.isGolden) {
         this.dropGoldenEnemyLoot(enemy, eData);
       } else {
-        // Suerte: amplía la probabilidad de botiquín, imán y bomba (la de chatarra no cambia).
+        // Suerte: amplía la probabilidad de botiquín, imán, ZDRINK y bomba (la de chatarra no cambia).
         const luck = this.player.getData('stats')?.luck || 1;
         const pMed = 0.012 * luck;
         const pMag = pMed + 0.007 * luck;
-        const pBomb = pMag + 0.003 * luck;
+        const pDrink = pMag + ZDRINK.dropChance * luck;
+        const pBomb = pDrink + 0.003 * luck;
         const r = Math.random();
         if (r < pMed) {
           const med = this.gems.create(enemy.x, enemy.y, 'medkit').setDepth(getWorldEntityDepth(enemy.y, -5));
@@ -112,6 +124,9 @@ export const CombatMethods = {
         } else if (r < pMag) {
           const mag = this.gems.create(enemy.x, enemy.y, 'magnet_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
           mag.setData('gem', { type: 'magnet_drop', value: 0 });
+        } else if (r < pDrink) {
+          const can = this.gems.create(enemy.x, enemy.y, 'zdrink_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
+          can.setData('gem', { type: 'zdrink', value: 0 });
         } else if (r < pBomb) {
           const bmb = this.gems.create(enemy.x, enemy.y, 'bomb_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
           bmb.setData('gem', { type: 'bomb_drop', value: 0 });
@@ -193,7 +208,8 @@ export const CombatMethods = {
     const st = this.player.getData('stats');
     if (!st || st.invulnTimer > 0) return false;
 
-    const dmg = getReducedDamage(st, rawDamage);
+    // Parte "Fichaje pendiente" del Inspector: +25 % de daño recibido.
+    const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult'));
     st.hp -= dmg;
     st.invulnTimer = 0.5;
     this.cameras.main.shake(150, opts.shakeIntensity ?? 0.01);
@@ -284,7 +300,9 @@ export const CombatMethods = {
     if (!st || !pData) return;
 
     saw.destroy();
-    this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012 });
+    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012 });
+    // Hojas del Inspector: además del daño, te ponen un parte.
+    if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
   },
 
   rollXpTierDrop(eData) {
@@ -356,6 +374,8 @@ export const CombatMethods = {
       this.score += amount * 25;
       AudioSys.scrapPickup();
       this.addFloatingText(player.x, player.y - 18, `+${amount} CHATARRA`, '#fde047');
+    } else if (gData.type === 'zdrink') {
+      this.activateZdrink(st);
     } else if (gData.type === 'bomb_drop') {
       this.detonateBombDrop();
     } else if (gData.type === 'magnet_drop') {
@@ -370,17 +390,18 @@ export const CombatMethods = {
     } else if (gData.type === 'xp_pile') {
       // La XP de la pila ya lleva aplicado el multiplicador de XP (se calculó al juntarla).
       AudioSys.pickup();
-      const gainedXp = Math.max(1, Math.round(gData.value || 0));
+      const gainedXp = Math.max(1, Math.round((gData.value || 0) * getParteMult(st, 'xpMult')));
       this.score += gainedXp * 10;
       this.addFloatingText(player.x, player.y - 20, `+${gainedXp} XP (PILA x${gData.count || 0})`, '#facc15');
       this.addXp(gainedXp);
     } else if (gData.type === 'medkit') {
+      this.clearPartes(st); // el botiquín anula los partes del Inspector
       AudioSys.pickup();
       st.hp = Math.min(st.maxHp, st.hp + 25);
       this.addFloatingText(player.x, player.y - 18, '+25 PS', '#4ade80');
     } else {
       AudioSys.pickup();
-      const gainedXp = Math.max(1, Math.round((gData.value || 5) * (st.xpValueMult || 1)));
+      const gainedXp = Math.max(1, Math.round((gData.value || 5) * (st.xpValueMult || 1) * getParteMult(st, 'xpMult')));
       this.score += gainedXp * 10;
       if (gData.tier === 'red') {
         this.addFloatingText(player.x, player.y - 20, `+${gainedXp} XP ROJA!`, '#f87171');
@@ -389,6 +410,64 @@ export const CombatMethods = {
       }
       this.addXp(gainedXp);
     }
+  },
+
+  // ZDRINK: más velocidad y cadencia durante ZDRINK.duration s (otro bote reinicia el tiempo).
+  activateZdrink(st) {
+    st.zdrinkTimer = ZDRINK.duration;
+    AudioSys.zdrink();
+    const px = this.player.x;
+    const py = this.player.y;
+    this.addFloatingText(px, py - 30, '⚡ ZDRINK! ⚡', '#e879f9');
+    this.addFloatingText(px, py - 16, `+VELOCIDAD +CADENCIA (${ZDRINK.duration}s)`, '#22d3ee');
+    // Anillos de colores
+    const ring = this.add.graphics().setDepth(getWorldEntityDepth(py, 11500));
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 480,
+      ease: 'Cubic.easeOut',
+      onUpdate: (tw) => {
+        if (!ring || !ring.scene) return;
+        const t = tw.getValue();
+        ring.clear();
+        ring.lineStyle(4 * (1 - t * 0.6), 0xe879f9, 1 - t);
+        ring.strokeCircle(this.player.x, this.player.y, 12 + t * 70);
+        ring.lineStyle(3 * (1 - t * 0.6), 0x22d3ee, 1 - t);
+        ring.strokeCircle(this.player.x, this.player.y, 6 + t * 50);
+        ring.lineStyle(2, 0xa3e635, (1 - t) * 0.9);
+        ring.strokeCircle(this.player.x, this.player.y, 2 + t * 32);
+      },
+      onComplete: () => ring.destroy()
+    });
+  },
+
+  // Cuenta atrás de ZDRINK y estela de colores del jugador mientras dura (desde updatePlayer).
+  updateZdrink(st, dt, isMoving) {
+    if (!(st.zdrinkTimer > 0)) return;
+    st.zdrinkTimer -= dt;
+    if (st.zdrinkTimer <= 0) {
+      st.zdrinkTimer = 0;
+      AudioSys.zdrinkEnd();
+      this.addFloatingText(this.player.x, this.player.y - 22, 'ZDRINK agotado', '#94a3b8');
+      return;
+    }
+    if (!isMoving) return;
+    this._zdrinkTrailT = (this._zdrinkTrailT || 0) - dt;
+    if (this._zdrinkTrailT > 0) return;
+    this._zdrinkTrailT = 0.05;
+    const colors = [0xe879f9, 0x22d3ee, 0xa3e635];
+    this._zdrinkTrailIdx = ((this._zdrinkTrailIdx || 0) + 1) % colors.length;
+    const p = this.player;
+    const ghost = this.add.image(p.x, p.y, p.texture.key, p.frame.name)
+      .setFlipX(p.flipX)
+      .setAlpha(0.45)
+      .setDepth(p.depth - 1)
+      .setTint(colors[this._zdrinkTrailIdx]);
+    if (typeof ghost.setTintMode === 'function' && Phaser.TintModes && Phaser.TintModes.FILL !== undefined) {
+      ghost.setTintMode(Phaser.TintModes.FILL);
+    }
+    this.tweens.add({ targets: ghost, alpha: 0, duration: 260, onComplete: () => ghost.destroy() });
   },
 
   spawnBossLootChest(x, y, scrapAmount) {

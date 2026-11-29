@@ -1,5 +1,6 @@
 // @ts-nocheck
-// Jefes: Tolcrap y Coloso Supremo; puerta de salida. (El Operador Corrupto está en corruptOperator.js.)
+// Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
+// corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 import Phaser from '../../phaser.js?v=33';
 import { AudioSys } from '../../audio.js?v=33';
@@ -106,140 +107,6 @@ export const BossMethods = {
     AudioSys.sawShoot();
   },
 
-  fireWastelandBossPurpleOrbs(boss) {
-    if (!boss || !boss.active || !this.player || !this.player.active) return;
-    const eData = boss.getData('enemy');
-    const orbDmg = Math.max(15, Math.round((eData?.damage || 38) * 0.68));
-    const pattern = (eData.supremePatternIdx || 0) % 4;
-    eData.supremePatternIdx = (eData.supremePatternIdx || 0) + 1;
-
-    // Pulso visual morado en el boss al ejecutar un patrón
-    boss.setTint(0xd8b4fe);
-    this.time.delayedCall(150, () => { if (boss && boss.active) boss.clearTint(); });
-
-    if (pattern === 0) {
-      // Patrón 1: Nova radial morada de 360° (14 orbes)
-      const count = 14;
-      const offset = (eData.supremeSpiralAngle || 0);
-      eData.supremeSpiralAngle = offset + 0.22;
-      for (let i = 0; i < count; i++) {
-        const a = offset + (Math.PI * 2 * i) / count;
-        this.spawnEnemyProjectile(boss.x + Math.cos(a) * 28, boss.y + Math.sin(a) * 28, 'purple_orb', a, 185, orbDmg, 4000, {
-          depth: getEnemyDepth(boss, true) + 2,
-          scale: 1.12,
-          bodyCircle: [6, 2, 2]
-        });
-      }
-      this.addFloatingText(boss.x, boss.y - 44, '🔮 ¡NOVA DEL VACÍO!', '#d8b4fe');
-      AudioSys.bossOrbShoot();
-    } else if (pattern === 1) {
-      // Patrón 2: Doble ráfaga dirigida en abanico morado
-      const baseAngle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
-      [0, 1].forEach((wave) => {
-        this.time.delayedCall(wave * 240, () => {
-          if (!boss || !boss.active || this.gameState !== 'PLAYING') return;
-          const count = wave === 0 ? 5 : 6;
-          const spread = 0.21;
-          for (let i = 0; i < count; i++) {
-            const a = baseAngle + (i - (count - 1) / 2) * spread;
-            this.spawnEnemyProjectile(boss.x + Math.cos(a) * 28, boss.y + Math.sin(a) * 28, 'purple_orb', a, 225, orbDmg, 3800, {
-              depth: getEnemyDepth(boss, true) + 2,
-              tint: 0xe879f9,
-              scale: 1.18,
-              bodyCircle: [6, 2, 2]
-            });
-          }
-          AudioSys.bossOrbShoot();
-        });
-      });
-      this.addFloatingText(boss.x, boss.y - 44, '⚡ ¡ANDANADA ABISAL!', '#c084fc');
-    } else if (pattern === 2) {
-      // Patrón 3: Espiral morada giratoria en 3 brazos
-      const arms = 3;
-      const steps = 5;
-      for (let s = 0; s < steps; s++) {
-        this.time.delayedCall(s * 110, () => {
-          if (!boss || !boss.active || this.gameState !== 'PLAYING') return;
-          eData.supremeSpiralAngle = (eData.supremeSpiralAngle || 0) + 0.34;
-          for (let arm = 0; arm < arms; arm++) {
-            const a = eData.supremeSpiralAngle + (arm * Math.PI * 2) / arms;
-            this.spawnEnemyProjectile(boss.x + Math.cos(a) * 26, boss.y + Math.sin(a) * 26, 'purple_orb', a, 195, Math.max(12, Math.round(orbDmg * 0.85)), 3900, {
-              depth: getEnemyDepth(boss, true) + 2,
-              tint: 0xa855f7,
-              scale: 1.08,
-              bodyCircle: [6, 2, 2]
-            });
-          }
-          AudioSys.bossOrbShoot();
-        });
-      }
-      this.addFloatingText(boss.x, boss.y - 44, '🌀 ¡VÓRTICE MORADO!', '#e879f9');
-    } else {
-      // Patrón 4: Cargas gravitatorias moradas telegrafiadas sobre la zona del jugador
-      const targets = [
-        { x: this.player.x, y: this.player.y },
-        { x: this.player.x + Phaser.Math.Between(-95, 95), y: this.player.y + Phaser.Math.Between(-95, 95) },
-        { x: this.player.x + Phaser.Math.Between(-110, 110), y: this.player.y + Phaser.Math.Between(-110, 110) }
-      ];
-      targets.forEach((pt) => {
-        const warnGfx = this.add.graphics().setDepth(getWorldEntityDepth(pt.y, -10));
-        const radius = 56;
-        this.tweens.addCounter({
-          from: 0,
-          to: 1,
-          duration: 950,
-          onUpdate: (tw) => {
-            if (!warnGfx || !warnGfx.scene) return;
-            const p = tw.getValue();
-            warnGfx.clear();
-            warnGfx.fillStyle(0x7e22ce, 0.14 + p * 0.24);
-            warnGfx.fillCircle(pt.x, pt.y, radius);
-            warnGfx.lineStyle(2.5, 0xc084fc, 0.9);
-            warnGfx.strokeCircle(pt.x, pt.y, radius);
-            warnGfx.lineStyle(2, 0xf3e8ff, 0.85);
-            warnGfx.strokeCircle(pt.x, pt.y, radius * p);
-          },
-          onComplete: () => this.detonateSingularity(pt, radius, orbDmg, warnGfx)
-        });
-      });
-      this.addFloatingText(boss.x, boss.y - 44, '☄️ ¡SINGULARIDAD MORADA!', '#c084fc');
-    }
-  },
-
-  // Detonación de una carga de la Singularidad. Si coincide con un ticket o el modal de fusión,
-  // se aplaza con this.time (que está pausado en esos estados) en vez de perderse.
-  detonateSingularity(pt, radius, orbDmg, warnGfx) {
-    if (this.levelCleared || !this.isInActiveRun() || this.gameState === 'VICTORY') {
-      if (warnGfx) warnGfx.destroy();
-      return;
-    }
-    if (this.gameState !== 'PLAYING') {
-      this.time.delayedCall(1, () => this.detonateSingularity(pt, radius, orbDmg, warnGfx));
-      return;
-    }
-    if (warnGfx) warnGfx.destroy();
-
-    AudioSys.bossOrbShoot();
-    this.cameras.main.shake(110, 0.008);
-
-    // Detonación morada visual + fragmentos
-    const blast = this.add.graphics().setDepth(getWorldEntityDepth(pt.y, 100));
-    blast.fillStyle(0xa855f7, 0.55);
-    blast.fillCircle(pt.x, pt.y, radius);
-    blast.lineStyle(3, 0xf3e8ff, 0.95);
-    blast.strokeCircle(pt.x, pt.y, radius);
-    this.tweens.add({
-      targets: blast,
-      alpha: 0,
-      duration: 260,
-      onComplete: () => blast.destroy()
-    });
-
-    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, pt.x, pt.y) <= radius + 8) {
-      this.damagePlayer(Math.round(orbDmg * 1.15), { color: '#c084fc' });
-    }
-  },
-
   onSupremeBossDefeated(bossX, bossY) {
     if (this.levelCleared) return;
     this.levelCleared = true;
@@ -306,7 +173,7 @@ export const BossMethods = {
 
     AudioSys.portalOpen();
     this.cameras.main.flash(320, 250, 204, 21, false);
-    this.addFloatingText(this.player.x, this.player.y - 44, '🏆 ¡JEFE SUPREMO DERROTADO! RECOGE EL COFRE Y CRUZA LA PUERTA', '#facc15');
+    this.addFloatingText(this.player.x, this.player.y - 44, '🏆 ¡INSPECCIÓN SUPERADA! RECOGE EL COFRE Y CRUZA LA PUERTA', '#facc15');
   },
 
   clearExitDoorVisuals() {

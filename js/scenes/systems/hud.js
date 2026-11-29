@@ -4,9 +4,21 @@
 import Phaser from '../../phaser.js?v=33';
 import { AudioSys } from '../../audio.js?v=33';
 import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=33';
+import { PARTES } from '../../data/inspector.js?v=33';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
-const FLOATING_LABEL_DURATION = 0.65;
+const FLOATING_LABEL_DURATION = 0.65; // números de daño
+// Mensajes ("¡HA APARECIDO UN ENEMIGO DORADO!", "+2 CHATARRA"...): duran según su longitud para que
+// dé tiempo a leerlos. Suben al principio, se quedan quietos y se desvanecen al final.
+const MESSAGE_MIN_DURATION = 1.2;
+const MESSAGE_MAX_DURATION = 3.2;
+const MESSAGE_SECONDS_PER_CHAR = 0.07;
+const MESSAGE_RISE_TIME = 0.35;
+const MESSAGE_FADE_TIME = 0.5;
+function getMessageDuration(text) {
+  const len = String(text).length;
+  return Math.min(MESSAGE_MAX_DURATION, Math.max(MESSAGE_MIN_DURATION, 0.6 + len * MESSAGE_SECONDS_PER_CHAR));
+}
 const MAX_DAMAGE_NUMBERS = 40;
 const FLOATING_LABEL_CACHE_MAX = 300;
 
@@ -98,6 +110,27 @@ export const HudMethods = {
       ...hudInfoStyle,
       fontSize: '12px',
       color: '#f472b6'
+    }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+
+    // ZDRINK activo: bote y segundos restantes (debajo de las resurrecciones si las hay).
+    this.hudZdrinkIcon = this.add.image(18, 108, 'zdrink_drop')
+      .setScale(0.75)
+      .setScrollFactor(0)
+      .setDepth(HUD_BASE_DEPTH + 2)
+      .setVisible(false);
+
+    this.hudZdrinkText = this.add.text(30, 101, '', {
+      ...hudInfoStyle,
+      fontSize: '12px',
+      color: '#e879f9'
+    }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+
+    // Partes del Inspector activos (uno por línea), debajo de lo anterior.
+    this.hudPartesText = this.add.text(12, 122, '', {
+      ...hudInfoStyle,
+      fontSize: '11px',
+      color: '#fca5a5',
+      lineSpacing: 2
     }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
     this.hordeBannerText = this.add.text(this.scale.width / 2, 92, '⚠️ SE ACERCA UNA HORDA DE ENEMIGOS ⚠️', {
@@ -369,6 +402,41 @@ export const HudMethods = {
       if (this.hudReviveText.visible !== showRevives) this.hudReviveText.setVisible(showRevives);
       if (this.hudReviveIcon && this.hudReviveIcon.visible !== showRevives) this.hudReviveIcon.setVisible(showRevives);
       if (showRevives && this.hudReviveText.text !== `x${revives}`) this.hudReviveText.setText(`x${revives}`);
+    }
+
+    if (this.hudZdrinkText) {
+      const left = st.zdrinkTimer || 0;
+      const show = left > 0 && this.isInActiveRun();
+      if (this.hudZdrinkText.visible !== show) this.hudZdrinkText.setVisible(show);
+      if (this.hudZdrinkIcon.visible !== show) this.hudZdrinkIcon.setVisible(show);
+      if (show) {
+        const rowY = this.hudReviveText && this.hudReviveText.visible ? 122 : 101;
+        const label = `ZDRINK ${Math.ceil(left)}s`;
+        if (this.hudZdrinkText.text !== label) this.hudZdrinkText.setText(label);
+        if (this.hudZdrinkText.y !== rowY) {
+          this.hudZdrinkText.setY(rowY);
+          this.hudZdrinkIcon.setY(rowY + 7);
+        }
+        // Parpadea los últimos 3 segundos
+        const blink = left < 3 && Math.floor(left * 6) % 2 === 0;
+        this.hudZdrinkText.setAlpha(blink ? 0.35 : 1);
+        this.hudZdrinkIcon.setAlpha(blink ? 0.35 : 1);
+      }
+    }
+
+    if (this.hudPartesText) {
+      const partes = st.partes || {};
+      const ids = Object.keys(partes).filter(id => partes[id] > 0 && PARTES[id]);
+      const show = ids.length > 0 && this.isInActiveRun();
+      if (this.hudPartesText.visible !== show) this.hudPartesText.setVisible(show);
+      if (show) {
+        const text = ids.map(id => `${PARTES[id].icon} PARTE · ${PARTES[id].short} ${Math.ceil(partes[id])}s`).join('\n');
+        if (this.hudPartesText.text !== text) this.hudPartesText.setText(text);
+        let rowY = 101;
+        if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
+        if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudPartesText.y !== rowY) this.hudPartesText.setY(rowY);
+      }
     }
 
     this.updateBossHUD();
@@ -666,6 +734,7 @@ export const HudMethods = {
     item.t = 0;
     item.y0 = y;
     item.isDamage = isDamage;
+    item.duration = isDamage ? FLOATING_LABEL_DURATION : getMessageDuration(text);
     item.img
       .setTexture(entry.texKey)
       .setDisplaySize(entry.w, entry.h)
@@ -684,13 +753,21 @@ export const HudMethods = {
     for (let i = 0; i < active.length; i++) {
       const it = active[i];
       it.t += dt;
-      const p = it.t / FLOATING_LABEL_DURATION;
-      if (p >= 1) {
+      const dur = it.duration || FLOATING_LABEL_DURATION;
+      if (it.t >= dur) {
         this.releaseFloatingLabel(it);
         continue;
       }
-      it.img.y = it.y0 - 24 * p;
-      it.img.alpha = 1 - p;
+      if (it.isDamage) {
+        const p = it.t / dur;
+        it.img.y = it.y0 - 24 * p;
+        it.img.alpha = 1 - p;
+      } else {
+        // Sube 24 px con frenada, se queda quieto y se desvanece al final.
+        const rise = Math.min(1, it.t / MESSAGE_RISE_TIME);
+        it.img.y = it.y0 - 24 * (1 - (1 - rise) * (1 - rise));
+        it.img.alpha = Math.min(1, (dur - it.t) / MESSAGE_FADE_TIME);
+      }
       active[write++] = it;
     }
     active.length = write;
@@ -711,7 +788,7 @@ export const HudMethods = {
 
   showHordeBanner(msg, color = '#ef4444') {
     if (!this.hordeBannerText) return;
-    this.tweens.killTweensOf(this.hordeBannerText);
+    this.hideHordeBanner();
     this.hordeBannerText
       .setPosition(this.scale.width / 2, 86)
       .setText(msg)
@@ -719,19 +796,33 @@ export const HudMethods = {
       .setAlpha(1)
       .setVisible(true);
 
-    this.tweens.add({
-      targets: this.hordeBannerText,
-      alpha: 0.15,
-      duration: 280,
-      yoyo: true,
-      repeat: 3,
-      onComplete: () => {
-        if (this.hordeBannerText) {
-          this.hordeBannerText.setVisible(false);
-          this.hordeBannerText.setAlpha(1);
-        }
-      }
+    // Parpadea 3 veces para llamar la atención, se queda fijo para poder leerlo y se desvanece
+    // (unos 4,5 s en total; antes desaparecía a los 2 s parpadeando todo el rato).
+    const BLINK = 1.2;
+    const HOLD_END = 3.8;
+    const TOTAL = 4.5;
+    const banner = this.hordeBannerText;
+    this._hordeBannerTween = this.tweens.addCounter({
+      from: 0,
+      to: TOTAL,
+      duration: TOTAL * 1000,
+      onUpdate: (tw) => {
+        if (!banner || !banner.scene) return;
+        const t = tw.getValue();
+        if (t < BLINK) banner.setAlpha(0.6 + 0.4 * Math.cos((t / 0.4) * Math.PI * 2));
+        else if (t < HOLD_END) banner.setAlpha(1);
+        else banner.setAlpha(Math.max(0, 1 - (t - HOLD_END) / (TOTAL - HOLD_END)));
+      },
+      onComplete: () => this.hideHordeBanner()
     });
+  },
+
+  hideHordeBanner() {
+    if (this._hordeBannerTween) {
+      this._hordeBannerTween.stop();
+      this._hordeBannerTween = null;
+    }
+    if (this.hordeBannerText) this.hordeBannerText.setVisible(false).setAlpha(1);
   },
 
   spawnFireworkBurst() {

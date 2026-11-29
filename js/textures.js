@@ -566,6 +566,24 @@ export function buildAllTextures(scene) {
     pxRect(g, 13, 2, 2, 2, '#ffffff');
   });
 
+  // Bote de ZDRINK: lata magenta con franja cian, una "Z" verde lima y tapa plateada.
+  registerCanvasTexture(scene, 'zdrink_drop', 14, 22, (g) => {
+    pxRect(g, 2, 1, 10, 20, '#090d14');     // contorno
+    pxRect(g, 1, 3, 12, 16, '#090d14');
+    pxRect(g, 3, 2, 8, 2, '#cbd5e1');       // tapa
+    pxRect(g, 4, 2, 3, 1, '#ffffff');
+    pxRect(g, 2, 4, 10, 15, '#c026d3');     // cuerpo
+    pxRect(g, 2, 4, 2, 15, '#e879f9');      // brillo izquierdo
+    pxRect(g, 10, 4, 2, 15, '#86198f');     // sombra derecha
+    pxRect(g, 2, 8, 10, 2, '#22d3ee');      // franja
+    pxRect(g, 2, 16, 10, 1, '#22d3ee');
+    pxRect(g, 5, 11, 4, 1, '#a3e635');      // Z
+    pxRect(g, 7, 12, 2, 1, '#a3e635');
+    pxRect(g, 6, 13, 2, 1, '#a3e635');
+    pxRect(g, 5, 14, 4, 1, '#a3e635');
+    pxRect(g, 3, 19, 8, 1, '#94a3b8');      // base
+  });
+
   registerCanvasTexture(scene, 'bomb_drop', 22, 24, (g) => {
     pxRect(g, 15, 1, 2, 2, '#fef08a');
     pxRect(g, 14, 2, 4, 2, '#f97316');

@@ -3,6 +3,8 @@
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 import Phaser from '../../phaser.js?v=33';
 import { AudioSys } from '../../audio.js?v=33';
+import { ZDRINK } from '../../data/powerups.js?v=33';
+import { getParteMult } from '../../data/inspector.js?v=33';
 import { getWorldEntityDepth, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=33';
 
 export const WeaponMethods = {
@@ -289,7 +291,9 @@ export const WeaponMethods = {
 
   // Temporizadores y disparo de todas las armas del jugador.
   updatePlayerWeapons(st, dt, enemies) {
-    const globalRate = st.globalFirerateMult || 1;
+    // ZDRINK multiplica la cadencia de todas las armas mientras dura.
+    // y el parte "Retraso en el puesto" del Inspector la reduce.
+    const globalRate = (st.globalFirerateMult || 1) * (st.zdrinkTimer > 0 ? ZDRINK.fireRateMult : 1) * getParteMult(st, 'fireRateMult');
 
     if (st.fusionActive) {
       if (st.domoFish) st.domoFish.enabled = false;

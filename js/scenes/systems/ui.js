@@ -462,7 +462,7 @@ export const UiMethods = {
         <span class="vending-slot-icon">${upg.icon || '⚙️'}</span>
         <span class="vending-slot-name">${upg.name}</span>
         <span class="vending-slot-price${isMax ? ' is-max' : ''}">
-          ${isMax ? 'MÁX' : `<img src="img/chapa.png" alt="" width="11" height="11" style="image-rendering:pixelated;">${cost}`}
+          ${isMax ? 'MÁX' : `<img src="img/Items/chapa.png" alt="" width="11" height="11" style="image-rendering:pixelated;">${cost}`}
         </span>
       `;
 
@@ -504,7 +504,7 @@ export const UiMethods = {
           ${
             selIsMax
               ? '<span>MEJORA COMPLETADA</span>'
-              : `<img src="img/chapa.png" alt="" width="15" height="15" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>`
+              : `<img src="img/Items/chapa.png" alt="" width="15" height="15" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>`
           }
         </div>
       </div>

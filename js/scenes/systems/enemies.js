@@ -106,32 +106,8 @@ export const EnemyMethods = {
         return;
       }
 
-      const boss = this.enemies.create(ex, ey, 'boss_0').setDepth(getEnemyDepth({ y: ey }, true));
-      boss.setScale(1.65);
-      boss.body.setCircle(22, 6, 10);
-      const maxHp = Math.round(2800 * Math.max(1, diff));
-
-      boss.setData('enemy', {
-        name: 'BOSS · COLOSO SUPREMO',
-        hp: maxHp,
-        maxHp,
-        speed: 46,
-        damage: 38,
-        xp: 260,
-        isBoss: true,
-        isSupremeBoss: true,
-        isWastelandBoss: true,
-        facingLeftByDefault: false,
-        purpleOrbTimer: 1.4,
-        supremePatternIdx: 0,
-        supremeSpiralAngle: 0,
-        orbCd: 0
-      });
-
-      this.lastHitBossSprite = boss;
-      AudioSys.hordeAlert();
-      this.cameras.main.shake(220, 0.012);
-      this.addFloatingText(this.player.x, this.player.y - 40, '🔥 ¡BOSS COLOSO SUPREMO!', '#e879f9');
+      // Jefe final del turno de día: el Inspector de EULEN (systems/inspector.js).
+      this.spawnInspectorBoss(ex, ey);
       return;
     }
 
@@ -451,6 +427,10 @@ export const EnemyMethods = {
         // Aturdir al Operador cancela el ataque que esté preparando (sus runas siguen: updateCorruptRoom).
         if (eData.isCorruptOperator) this.onCorruptOperatorStunned(enemy, eData);
         this.drawStunIcon(enemy, eData, time);
+      } else if (eData.isInspector) {
+        // Se mueve y ataca él solo: ver systems/inspector.js.
+        this.updateInspectorAI(enemy, eData, dt);
+        if (!enemy.active) continue;
       } else if (eData.isCorruptOperator) {
         // Se mueve solo cuando presiona (teletransporte y embestida): ver corruptOperator.js.
         this.updateCorruptOperatorAI(enemy, eData, dt);
@@ -474,13 +454,6 @@ export const EnemyMethods = {
           if (eData.giantSawTimer <= 0) {
             eData.giantSawTimer = Phaser.Math.FloatBetween(2.4, 4.4);
             this.fireTolcrapGiantSaw(enemy);
-          }
-        } else if (eData.isWastelandBoss) {
-          applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);
-          eData.purpleOrbTimer = (eData.purpleOrbTimer ?? 1.4) - dt;
-          if (eData.purpleOrbTimer <= 0) {
-            eData.purpleOrbTimer = 2.45;
-            this.fireWastelandBossPurpleOrbs(enemy);
           }
         } else {
           applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);

@@ -8,7 +8,7 @@ import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=33';
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;
 const ROOM_HALF_H = 280;
-// Suelo pisable de img/cra_white_floor.png, medido sobre la imagen (coordenadas de la imagen):
+// Suelo pisable de img/World/cra_white_floor.png, medido sobre la imagen (coordenadas de la imagen):
 // la pared de arriba llega hasta y=124, la de abajo empieza en y=544, la izquierda llega hasta
 // x=56 y la derecha empieza en x=744. Se pasa a coordenadas del mundo restando el centro (400, 280).
 const CRA_FLOOR_IMG = { minX: 56 - ROOM_HALF_W, maxX: 744 - ROOM_HALF_W, minY: 124 - ROOM_HALF_H, maxY: 544 - ROOM_HALF_H };

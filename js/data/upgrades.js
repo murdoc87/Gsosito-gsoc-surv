@@ -93,7 +93,7 @@ export function activateVoceo(p) {
   p.voceo.timer = 0.3;
 }
 
-export const DOMO_ICON = '🔮';
+export const DOMO_ICON = '🌐';
 
 export const DRONE_ICON = '🤖';
 
