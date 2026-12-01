@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=54';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=54';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=61';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=61';
 
 export function applyVeterancyUpgrade(p) {
   p.veterancyLevel = (p.veterancyLevel || 0) + 1;
@@ -61,6 +61,14 @@ export const PASSIVE_UPGRADES = [
     title: 'Imán de Suministros',
     desc: 'Aumenta tu radio de recolección (+50%)',
     apply: (p) => { p.pickupRange *= 1.5; }
+  },
+  {
+    id: 'senses',
+    maxLevel: 5,
+    icon: '👁️',
+    title: 'Sentidos',
+    desc: 'Aumenta un 10% el área de tus armas de área (Defensa, Voceo, órbita de los Drones y saltos de la Tormenta Eléctrica)',
+    apply: (p) => { p.areaMult = Number(((p.areaMult || 1) * 1.1).toFixed(3)); }
   },
   {
     id: 'luck',
@@ -130,9 +138,18 @@ export function countOwnedPassives(stats) {
   return n;
 }
 
-// Armas con las que se empieza (el láser).
+// Arma inicial del personaje (data/characters.js → startingWeapon): se activa con su propia mejora
+// "activadora" (sin contarla en el ticket) y ocupa el primer hueco. Si no existe, el láser.
+export function applyStartingWeapon(stats, weaponId) {
+  const w = WEAPON_BY_ID.get(weaponId) || WEAPON_BY_ID.get('laser');
+  const activator = w.upgrades.find(u => u.activator);
+  if (activator) activator.apply(stats);
+  stats.weaponOrder = [w.id];
+}
+
+// Orden de huecos por defecto (si se pierde): las armas que se llevan, en el orden del registro.
 export function getStartingWeaponOrder() {
-  return WEAPONS.filter(w => w.starting).map(w => w.id);
+  return [];
 }
 
 // Mantiene stats.weaponOrder / stats.passiveOrder en el orden en que se consiguieron (para el
@@ -156,6 +173,8 @@ export function getWeaponSlotInfo(weaponId, stats) {
   return {
     id: weaponId,
     icon: evolved ? w.evolution.icon : w.icon,
+    // Imagen para el HUD (armas sin emoji, p. ej. la Defensa); se carga en SurvivorScene.preload().
+    iconKey: !evolved && w.iconImage ? `icon_${w.id}` : null,
     name: evolved ? w.evolution.name : w.name,
     level: getWeaponLevel(weaponId, stats),
     maxed: isWeaponMaxed(weaponId, stats),

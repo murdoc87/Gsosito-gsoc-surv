@@ -6,12 +6,12 @@
 // Guardado propio en localStorage (PROGRESS_STORAGE_KEY), separado del de la tienda (meta.js):
 //   { version, unlocked: { idLogro: fecha }, life: { ...estadísticas de por vida }, selectedCharacter,
 //     hiredCharacters: { idPersonaje: true } }
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED } from './data/achievements.js?v=54';
-import { LEVELS } from './data/levels.js?v=54';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=54';
-import { SHOP_UPGRADES } from './data/shop.js?v=54';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=54';
-import { notifyLocalSaved } from './cloud/cloud.js?v=54';
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED } from './data/achievements.js?v=61';
+import { LEVELS } from './data/levels.js?v=61';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=61';
+import { SHOP_UPGRADES } from './data/shop.js?v=61';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=61';
+import { notifyLocalSaved } from './cloud/cloud.js?v=61';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;
@@ -31,7 +31,8 @@ function emptyRun() {
 }
 
 function emptyProgress() {
-  return { version: PROGRESS_VERSION, unlocked: {}, life: emptyLife(), selectedCharacter: DEFAULT_CHARACTER_ID, hiredCharacters: {} };
+  // claimed: logros cuya recompensa ya se ha recogido en la Bitácora ({ idLogro: fecha }).
+  return { version: PROGRESS_VERSION, unlocked: {}, claimed: {}, life: emptyLife(), selectedCharacter: DEFAULT_CHARACTER_ID, hiredCharacters: {} };
 }
 
 let data = null;          // progreso cargado (se carga la primera vez que hace falta)
@@ -47,6 +48,9 @@ export function loadProgress() {
   const p = emptyProgress();
   if (parsed && typeof parsed === 'object') {
     p.unlocked = parsed.unlocked && typeof parsed.unlocked === 'object' ? parsed.unlocked : {};
+    // Guardados de antes de recoger recompensas a mano: esas recompensas ya se entregaron al
+    // conseguir el logro, así que cuentan como recogidas.
+    p.claimed = parsed.claimed && typeof parsed.claimed === 'object' ? { ...parsed.claimed } : { ...p.unlocked };
     const life = parsed.life || {};
     Object.keys(p.life).forEach(k => {
       if (k === 'best' || k === 'killsByType' || k === 'evolutions' || k === 'levelsWon') return;
@@ -81,6 +85,7 @@ export function resetProgress() {
   data = emptyProgress();
   run = emptyRun();
   saveProgress();
+  refreshAchievementBadge();
 }
 
 // Mejoras de la expendedora al máximo (para "Cliente VIP"). Llamar tras comprar o borrar datos.
@@ -102,10 +107,11 @@ function getShopSnapshot() {
 // ---------------------------------------------------------------------------
 
 // Al empezar un turno. metaLevels: niveles de la expendedora (para "Contrato basura").
-export function startRun(metaLevels = {}) {
+// shopDisabled: interruptor de la expendedora apagado (cuenta como no tener mejoras).
+export function startRun(metaLevels = {}, shopDisabled = false) {
   getData();
   run = emptyRun();
-  run.noShop = Object.values(metaLevels).every(lvl => !lvl);
+  run.noShop = shopDisabled || Object.values(metaLevels).every(lvl => !lvl);
 }
 
 // Cuenta lo que pasa en la partida. Eventos:
@@ -206,7 +212,9 @@ export function isAchievementsEnabled() {
   }
 }
 
-// Desbloquea los logros conseguidos y entrega sus recompensas. Devuelve los nuevos (para avisar).
+// Desbloquea los logros conseguidos. Devuelve los nuevos (para avisar).
+// La recompensa NO se entrega aquí: se recoge en la Bitácora (claimAchievement). Los logros sin
+// recompensa se dan por recogidos.
 // Un logro desbloqueado no se vuelve a bloquear nunca. Con los logros desactivados no desbloquea nada
 // (las estadísticas se siguen contando y se desbloquearán al activarlos).
 export function checkAchievements() {
@@ -218,12 +226,50 @@ export function checkAchievements() {
     if (d.unlocked[ach.id]) return;
     if (progressOf(ach, s) >= (ach.target || 1)) {
       d.unlocked[ach.id] = Date.now();
+      if (!hasReward(ach)) d.claimed[ach.id] = d.unlocked[ach.id];
       fresh.push(ach);
     }
   });
   if (fresh.length === 0) return fresh;
+  saveProgress();
+  refreshAchievementBadge();
+  return fresh;
+}
 
-  const chapas = fresh.reduce((sum, a) => sum + (Number(a.reward?.chapas) || 0), 0);
+export function isAchievementUnlocked(id) {
+  return Boolean(getData().unlocked[id]);
+}
+
+// ---------------------------------------------------------------------------
+// RECOMPENSAS: se recogen en la Bitácora del Operador
+// ---------------------------------------------------------------------------
+
+function hasReward(ach) {
+  return Boolean(ach?.reward && (ach.reward.chapas || ach.reward.character));
+}
+
+export function isAchievementClaimed(id) {
+  return Boolean(getData().claimed[id]);
+}
+
+// Conseguido pero con la recompensa sin recoger.
+export function isAchievementClaimable(id) {
+  const d = getData();
+  return Boolean(d.unlocked[id] && !d.claimed[id]);
+}
+
+export function getClaimableAchievements() {
+  if (!isAchievementsEnabled()) return [];
+  return ACHIEVEMENTS.filter(a => isAchievementClaimable(a.id));
+}
+
+// Recoge la recompensa de un logro. Devuelve el logro, o null si no había nada que recoger.
+export function claimAchievement(id) {
+  if (!isAchievementClaimable(id)) return null;
+  const ach = ACHIEVEMENTS.find(a => a.id === id);
+  if (!ach) return null;
+  getData().claimed[id] = Date.now();
+  const chapas = Number(ach.reward?.chapas) || 0;
   if (chapas > 0) {
     const meta = loadMeta();
     meta.chapas += chapas;
@@ -231,11 +277,32 @@ export function checkAchievements() {
     refreshMenuChatarraUI();
   }
   saveProgress();
-  return fresh;
+  refreshAchievementBadge();
+  return ach;
 }
 
-export function isAchievementUnlocked(id) {
-  return Boolean(getData().unlocked[id]);
+// Recoge todas las pendientes. Devuelve { count, chapas }.
+export function claimAllAchievements() {
+  const pending = getClaimableAchievements();
+  let chapas = 0;
+  pending.forEach(a => { if (claimAchievement(a.id)) chapas += Number(a.reward?.chapas) || 0; });
+  return { count: pending.length, chapas };
+}
+
+// Globo rojo con el número de recompensas pendientes en el botón 🏆 del menú.
+export function refreshAchievementBadge() {
+  const btn = document.getElementById('achievements-btn');
+  if (!btn) return;
+  let badge = btn.querySelector('.menu-badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'menu-badge';
+    btn.appendChild(badge);
+  }
+  const n = getClaimableAchievements().length;
+  badge.textContent = n > 9 ? '9+' : String(n);
+  badge.classList.toggle('hidden', n === 0);
+  btn.title = n > 0 ? `Bitácora del Operador · ${n} recompensa${n === 1 ? '' : 's'} por recoger` : 'Bitácora del Operador (logros)';
 }
 
 // Datos para el menú de logros: cada logro con su estado y progreso.
@@ -245,8 +312,9 @@ export function getAchievementView() {
   return ACHIEVEMENTS.map(ach => {
     const target = ach.target || 1;
     const unlocked = Boolean(d.unlocked[ach.id]);
+    const claimable = unlocked && !d.claimed[ach.id];
     const value = unlocked ? target : Math.min(target, progressOf(ach, s));
-    return { ach, unlocked, value, target, pct: value / target, hiddenLocked: Boolean(ach.hidden) && !unlocked };
+    return { ach, unlocked, claimable, value, target, pct: value / target, hiddenLocked: Boolean(ach.hidden) && !unlocked };
   });
 }
 
@@ -269,7 +337,8 @@ export function describeReward(reward) {
 export function isCharacterUnlocked(id) {
   const c = CHARACTERS.find(ch => ch.id === id);
   if (!c) return false;
-  return !c.unlockedBy || isAchievementUnlocked(c.unlockedBy);
+  // El personaje es la recompensa de su logro: queda libre al RECOGERLA en la Bitácora.
+  return !c.unlockedBy || (isAchievementUnlocked(c.unlockedBy) && isAchievementClaimed(c.unlockedBy));
 }
 
 // Desbloqueado y (gratis o ya contratado).

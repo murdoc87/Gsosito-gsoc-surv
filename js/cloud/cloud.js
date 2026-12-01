@@ -13,7 +13,7 @@
 //     · Si la cuenta es nueva, se sube lo que haya en el navegador (no se pierde lo jugado
 //       antes de iniciar sesión), salvo que ese progreso sea de OTRA cuenta: entonces empieza de cero.
 //   Al descargar, se avisa con el evento 'gsosito:progress-replaced' para refrescar el menú.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=54';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=61';
 
 // Versión fijada de la librería de Supabase (como Phaser en js/phaser.js).
 const SUPABASE_JS_URL = 'https://esm.sh/@supabase/supabase-js@2.120.0';
@@ -303,13 +303,38 @@ export function notifyLocalSaved() {
 // NÓMINAS (puntuaciones)
 // ---------------------------------------------------------------------------------------
 
-// Al terminar un turno (ganado o perdido). Solo cuenta con sesión iniciada y apodo elegido;
-// la base de datos se queda con la mejor de cada jugador en cada turno.
-export async function submitScore({ levelId, score, kills, timeS, won }) {
-  if (!state.user || !state.nickname) return;
+// Código de error de Supabase cuando la función pedida no existe en la base de datos.
+const FUNCTION_NOT_FOUND = 'PGRST202';
+
+// Al EMPEZAR un turno: pide al servidor un "ticket de partida" (apunta la hora de inicio; ver
+// supabase/002_antitrampas.sql). Devuelve una promesa con { id } del ticket, o null si no hay
+// sesión/apodo (esa partida no contará para las Nóminas).
+// Si la base de datos aún no tiene el antitrampas (002_antitrampas.sql sin ejecutar), devuelve
+// { legacy: true } y la puntuación se envía como antes, sin ticket.
+export function startRun(levelId) {
+  if (!state.user || !state.nickname) return null;
+  return getClient().then(async sb => {
+    if (!sb) return null;
+    const { data, error } = await sb.rpc('start_run', { p_level: String(levelId || 'day') });
+    if (error) {
+      if (error.code === FUNCTION_NOT_FOUND) return { legacy: true };
+      console.warn('[nube] no se pudo empezar la partida en el servidor:', error);
+      return null;
+    }
+    return { id: data };
+  }).catch(() => null);
+}
+
+// Al terminar un turno (ganado o perdido). Necesita el ticket de startRun(); la base de datos se
+// queda con la mejor de cada jugador en cada turno.
+export async function submitScore({ runTicket, levelId, score, kills, timeS, won }) {
+  if (!state.user || !state.nickname || !runTicket) return;
+  const ticket = await runTicket;
+  if (!ticket || (!ticket.id && !ticket.legacy)) return;
   const sb = await getClient();
   if (!sb) return;
   const { error } = await sb.rpc('submit_score', {
+    ...(ticket.legacy ? {} : { p_run: ticket.id }),
     p_level: String(levelId || 'day'),
     p_score: Math.max(0, Math.floor(Number(score) || 0)),
     p_kills: Math.max(0, Math.floor(Number(kills) || 0)),

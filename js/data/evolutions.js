@@ -6,7 +6,7 @@
 // La evolución se entrega SOLO en cofres: de jefe (Tolcrap), del Operador Corrupto y los que sueltan
 // los enemigos dorados cuando hay una evolución lista (ver combat.js / corruptOperator.js).
 // Una evolución por cofre, al azar entre las que estén listas.
-import { WEAPONS, isWeaponOwned, isWeaponMaxed, getWeaponLevel } from '../weapons/index.js?v=54';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed, getWeaponLevel } from '../weapons/index.js?v=61';
 
 export function isEvolved(stats, weaponId) {
   return Boolean(stats?.evolved?.[weaponId]);

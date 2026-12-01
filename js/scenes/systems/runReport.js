@@ -3,9 +3,9 @@
 // armas. Sirve para comparar partidas (sin mejoras / con la expendedora al máximo) y ajustar el equilibrio.
 // La chatarra de la partida se suma SIEMPRE con addRunChapas(cantidad, origen), haya informe o no.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=54';
-import { removeDomElement } from '../../dom.js?v=54';
-import { formatTime } from '../../utils.js?v=54';
+import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=61';
+import { removeDomElement } from '../../dom.js?v=61';
+import { formatTime } from '../../utils.js?v=61';
 
 const REPORT_ID = 'run-report';
 const SOURCE_LABELS = {

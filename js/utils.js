@@ -45,3 +45,10 @@ export function getDpr() {
 export function setDepthIfChanged(obj, depth) {
   if (obj.depth !== depth) obj.setDepth(depth);
 }
+
+// Icono de imagen en pixel art para los textos HTML (ticket, evolución, informe...): ocupa lo mismo
+// que un emoji del mismo tamaño de letra (estilo .px-icon en style.css). Para armas sin emoji
+// adecuado: ver iconImage en js/weapons/baton.js.
+export function pixelIconHtml(src) {
+  return `<img class="px-icon" src="${src}" alt="">`;
+}

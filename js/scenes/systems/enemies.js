@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=54';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=54';
-import { HORDES } from '../../data/hordes.js?v=54';
-import Phaser from '../../phaser.js?v=54';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=54';
+import { AudioSys } from '../../audio.js?v=61';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=61';
+import { HORDES } from '../../data/hordes.js?v=61';
+import Phaser from '../../phaser.js?v=61';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=61';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 const GOLDEN_FIRST_MIN = 110;          // segundos de partida antes del primero

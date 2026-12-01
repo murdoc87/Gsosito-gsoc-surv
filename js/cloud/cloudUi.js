@@ -4,11 +4,11 @@
 import {
   initCloud, onCloudChange, getCloudState, signInWithGoogle, signOut,
   saveNickname, fetchPayroll, NICKNAME_RE
-} from './cloud.js?v=54';
-import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=54';
-import { loadProgress, invalidateShopSnapshot } from '../achievements.js?v=54';
-import { refreshMenuChatarraUI } from '../meta.js?v=54';
-import { formatTime } from '../utils.js?v=54';
+} from './cloud.js?v=61';
+import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=61';
+import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=61';
+import { refreshMenuChatarraUI } from '../meta.js?v=61';
+import { formatTime } from '../utils.js?v=61';
 
 const $ = (id) => document.getElementById(id);
 
@@ -231,13 +231,15 @@ export function initCloudUi() {
     loadProgress();
     invalidateShopSnapshot();
     refreshMenuChatarraUI();
+    refreshAchievementBadge();
   });
 
   onCloudChange(s => {
     renderAccountChip(s);
     // Primera vez con la cuenta: se pide el apodo (una vez por visita; luego, desde el botón).
+    // Con error (p. ej. servidor pausado) no se sabe si ya tiene apodo: no se pide.
     const onMenu = !$('start-screen')?.classList.contains('hidden');
-    if (s.ready && s.user && !s.syncing && !s.nickname && !nicknamePromptShown && onMenu) {
+    if (s.ready && s.user && !s.syncing && !s.error && !s.nickname && !nicknamePromptShown && onMenu) {
       nicknamePromptShown = true;
       openAccountModal();
     }

@@ -25,8 +25,8 @@ export const DAY_SHIFT = {
     { at: 510,  type: 'miniBoss', boss: 'tolcrap', variant: 'heavy' },
     { at: 570,  type: 'horde', id: 'second' },
     { at: 720,  type: 'finalBoss', boss: 'inspector' },
-    // Si a los 18:00 el Inspector sigue vivo, horda mortal.
-    { at: 1080, type: 'horde', id: 'deadly' }
+    // Si a los 15:00 el Inspector sigue vivo (3 min después de aparecer), horda mortal.
+    { at: 900,  type: 'horde', id: 'deadly' }
   ],
 
   // Eventos aleatorios. Las ventanas evitan las hordas (3:00, 9:30), los Tolcrap (5:00 y 8:30)

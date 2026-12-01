@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Voceo: ondas de sonido alrededor del jugador que dañan y ralentizan.
 // Evolución: Megafonía de Intrusión (Voceo MAX + Veteranía): las ondas además empujan y curan.
-import { AudioSys } from '../audio.js?v=54';
-import { WORLD_BASE_DEPTH } from '../utils.js?v=54';
+import { AudioSys } from '../audio.js?v=61';
+import { WORLD_BASE_DEPTH } from '../utils.js?v=61';
 
 const ICON = '📢';
 
@@ -15,7 +15,7 @@ const MEGAPHONE = { push: 4, healPerHit: 0.25, maxHealPerPulse: 0.5, radiusMult:
 function fireVoceo(scene, st, enemies) {
   const vc = st.voceo;
   const evolved = Boolean(st.evolved?.voceo);
-  const r = vc.radius || 70;
+  const r = (vc.radius || 70) * (st.areaMult || 1); // Sentidos amplía el área
   const rSq = r * r;
   const px = scene.player.x;
   const py = scene.player.y;
@@ -66,7 +66,7 @@ function drawVoceoAura(scene, st) {
   const fill = evolved ? 0xfde68a : 0x7dd3fc;
   const ring = evolved ? 0xfef3c7 : 0xe0f2fe;
   const edge = evolved ? 0xf59e0b : 0x38bdf8;
-  const r = vc.radius || 70;
+  const r = (vc.radius || 70) * (st.areaMult || 1); // Sentidos amplía el área
   const px = scene.player.x;
   const py = scene.player.y + 4;
   g.fillStyle(fill, 0.07 + (vc.pulse || 0) * 0.08);

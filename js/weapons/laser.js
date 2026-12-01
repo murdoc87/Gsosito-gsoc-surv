@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
 // Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish NV.5). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=54';
-import { AudioSys } from '../audio.js?v=54';
-import { getWorldEntityDepth } from '../utils.js?v=54';
+import Phaser from '../phaser.js?v=61';
+import { AudioSys } from '../audio.js?v=61';
+import { getWorldEntityDepth } from '../utils.js?v=61';
 
 const ICON = '🔴';
 
@@ -82,25 +82,40 @@ export const LASER = {
   id: 'laser',
   name: 'Láser Táctico',
   icon: ICON,
-  starting: true, // se lleva desde el principio (ocupa el primer hueco)
+  // Arma inicial de los personajes con startingWeapon: 'laser' (data/characters.js). Los demás
+  // pueden conseguirlo en el ticket como un arma más.
 
   initStats: () => ({
-    weapon: { damage: 18, cooldown: 1, timer: 0, projectileSpeed: 350, projectileCount: 1, pierce: 1 },
+    // enabled: lo activa getDefaultStats() según el personaje, o la mejora 'laser' del ticket.
+    weapon: { enabled: false, damage: 18, cooldown: 1, timer: 0, projectileSpeed: 350, projectileCount: 1, pierce: 1 },
     fusionActive: false,
     fusionTimer: 0,
     fusionCooldown: 1.28,
     fusionRingOffset: 0
   }),
-  isActive: () => true,
+  isActive: (p) => Boolean(p.weapon?.enabled),
 
   upgrades: [
+    {
+      id: 'laser',
+      activator: true,
+      maxLevel: 1,
+      icon: ICON,
+      title: 'Láser Táctico',
+      desc: 'Dispara un láser al enemigo más cercano cada segundo',
+      requires: (p) => !p.weapon?.enabled,
+      apply: (p) => {
+        p.weapon.enabled = true;
+        p.weapon.timer = 0.3;
+      }
+    },
     {
       id: 'firerate',
       maxLevel: 5,
       icon: ICON,
       title: 'Overclocking',
       desc: 'Aumenta cadencia de disparo del láser básico',
-      requires: (p) => !p.fusionActive,
+      requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive,
       apply: (p) => { p.weapon.cooldown *= 0.78; }
     },
     {
@@ -109,7 +124,7 @@ export const LASER = {
       icon: ICON,
       title: 'Alta Potencia',
       desc: 'Aumenta daño base del láser básico',
-      requires: (p) => !p.fusionActive,
+      requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive,
       apply: (p) => { p.weapon.damage = Math.round(p.weapon.damage * 1.32); }
     },
     {
@@ -118,7 +133,7 @@ export const LASER = {
       icon: ICON,
       title: 'Bi-Spectrum',
       desc: '+1 disparo láser simultáneo',
-      requires: (p) => !p.fusionActive,
+      requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive,
       apply: (p) => { p.weapon.projectileCount += 1; }
     },
     {
@@ -127,7 +142,7 @@ export const LASER = {
       icon: ICON,
       title: 'Láser Perforante',
       desc: 'Cada láser básico atraviesa +1 enemigo',
-      requires: (p) => !p.fusionActive,
+      requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive,
       apply: (p) => { p.weapon.pierce += 1; }
     }
   ],

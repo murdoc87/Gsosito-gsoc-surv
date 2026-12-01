@@ -7,6 +7,8 @@
 //   desc        descripción (arma inicial, estilo de juego...).
 //   unlockedBy  id del logro que lo desbloquea (data/achievements.js); null = disponible desde el principio.
 //   cost        chatarra para contratarlo una vez desbloqueado (0 = gratis al desbloquearlo).
+//   startingWeapon  id del arma con la que empieza (js/weapons/: 'laser', 'baton'...). Las demás
+//               armas, incluida la de los otros personajes, se consiguen en el ticket.
 //   playable    false = aún no se puede jugar con él (le falta el arte): sale como "Próximamente" y
 //               no se puede contratar todavía. Para probar el contrato, ponlo a true.
 //
@@ -21,6 +23,7 @@ export const CHARACTERS = [
     title: 'Operador CRA',
     portrait: 'img/Player/gsosito/retrato_1.png',
     desc: 'Arma inicial: Láser Táctico · Equilibrio entre velocidad y daño.',
+    startingWeapon: 'laser',
     unlockedBy: null,
     cost: 0,
     playable: true
@@ -30,7 +33,8 @@ export const CHARACTERS = [
     name: 'Vigilante',
     title: 'Vigilante de seguridad',
     portrait: 'img/Player/gsosito/retrato_1.png',
-    desc: 'Rondas a pie por el perímetro.',
+    desc: 'Arma inicial: Defensa · Rondas a pie por el perímetro, porra en mano.',
+    startingWeapon: 'baton',
     unlockedBy: 'inspeccion',
     cost: 600,
     playable: false

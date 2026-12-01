@@ -3,14 +3,15 @@
 // La lógica (estadísticas, comprobación, recompensas y guardado) está en js/achievements.js
 // y la lista editable, en data/achievements.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=54';
-import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=54';
-import { CHARACTERS } from '../../data/characters.js?v=54';
+import { AudioSys } from '../../audio.js?v=61';
+import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=61';
+import { CHARACTERS } from '../../data/characters.js?v=61';
 import {
   tickRun, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
-  isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter
-} from '../../achievements.js?v=54';
-import { loadMeta } from '../../meta.js?v=54';
+  isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter,
+  isAchievementUnlocked, claimAchievement, claimAllAchievements, getClaimableAchievements, refreshAchievementBadge
+} from '../../achievements.js?v=61';
+import { loadMeta } from '../../meta.js?v=61';
 
 const TOAST_SECONDS = 3.5;
 const CHECK_INTERVAL = 1;   // comprobación de logros durante la partida (s)
@@ -77,7 +78,7 @@ export const AchievementMethods = {
       <div class="achv-toast-text">
         <small>🏆 LOGRO DESBLOQUEADO</small>
         <strong>${ach.name}</strong>
-        ${reward ? `<span class="achv-toast-reward">${reward}</span>` : ''}
+        ${reward ? `<span class="achv-toast-reward">🎁 ${reward} · recógelo en la Bitácora</span>` : ''}
       </div>
     `;
     el.classList.remove('is-visible');
@@ -101,6 +102,31 @@ export const AchievementMethods = {
     modal.classList.remove('hidden');
   },
 
+  // Recoge la recompensa de un logro (o todas, con id = null) desde la Bitácora.
+  claimAchievementRewards(id) {
+    let chapas = 0;
+    let count = 0;
+    if (id) {
+      const ach = claimAchievement(id);
+      if (ach) { count = 1; chapas = Number(ach.reward?.chapas) || 0; }
+    } else {
+      ({ count, chapas } = claimAllAchievements());
+    }
+    if (count === 0) return;
+    AudioSys.chestPickup();
+    const fb = document.getElementById('achievements-claim-feedback');
+    if (fb) {
+      const parts = [];
+      if (chapas > 0) parts.push(`+${chapas} chatarra`);
+      if (count > 1) parts.push(`${count} recompensas`);
+      fb.textContent = `🎁 ¡Recogido! ${parts.join(' · ')}`;
+      fb.classList.remove('is-visible');
+      void fb.offsetWidth; // reinicia la animación
+      fb.classList.add('is-visible');
+    }
+    this.renderAchievementsModal();
+  },
+
   renderAchievementsModal() {
     const tabs = document.getElementById('achievements-tabs');
     const list = document.getElementById('achievements-list');
@@ -109,6 +135,19 @@ export const AchievementMethods = {
     const view = getAchievementView();
     const done = view.filter(v => v.unlocked).length;
     if (counter) counter.textContent = `${done}/${view.length} · ${Math.round((done / Math.max(1, view.length)) * 100)} %`;
+    refreshAchievementBadge();
+
+    // "Recoger todo": solo con varias recompensas pendientes.
+    const claimAllBtn = document.getElementById('achievements-claim-all-btn');
+    const pendingCount = getClaimableAchievements().length;
+    if (claimAllBtn) {
+      claimAllBtn.classList.toggle('hidden', pendingCount < 2);
+      claimAllBtn.textContent = `🎁 RECOGER TODO (${pendingCount})`;
+      claimAllBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.claimAchievementRewards(null);
+      };
+    }
 
     const cat = this._achvCategory || 'all';
     tabs.innerHTML = '';
@@ -116,10 +155,11 @@ export const AchievementMethods = {
       const inCat = c.id === 'all' ? view : view.filter(v => v.ach.category === c.id);
       if (inCat.length === 0) return;
       const doneCat = inCat.filter(v => v.unlocked).length;
+      const pendingCat = inCat.filter(v => v.claimable).length;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `achv-tab${c.id === cat ? ' is-active' : ''}`;
-      btn.innerHTML = `${c.icon} ${c.name} <small>${doneCat}/${inCat.length}</small>`;
+      btn.innerHTML = `${c.icon} ${c.name} <small>${doneCat}/${inCat.length}</small>${pendingCat ? ' <span class="achv-tab-dot">🎁</span>' : ''}`;
       btn.onclick = (e) => {
         e.stopPropagation();
         this._achvCategory = c.id;
@@ -129,10 +169,12 @@ export const AchievementMethods = {
       tabs.appendChild(btn);
     });
 
-    const shown = cat === 'all' ? view : view.filter(v => v.ach.category === cat);
+    // Las recompensas por recoger, las primeras.
+    const shown = (cat === 'all' ? view : view.filter(v => v.ach.category === cat))
+      .slice().sort((a, b) => Number(b.claimable) - Number(a.claimable));
     list.innerHTML = shown.map(v => {
       const a = v.ach;
-      const cls = v.unlocked ? 'is-unlocked' : (v.hiddenLocked ? 'is-hidden' : 'is-locked');
+      const cls = (v.unlocked ? 'is-unlocked' : (v.hiddenLocked ? 'is-hidden' : 'is-locked')) + (v.claimable ? ' is-claimable' : '');
       const name = v.hiddenLocked ? '???' : a.name;
       const desc = v.hiddenLocked ? 'Logro oculto. Sigue jugando para descubrirlo.' : a.desc;
       const icon = v.hiddenLocked ? '<span class="achv-card-icon">❔</span>' : iconHtml(a.icon, 'achv-card-icon');
@@ -141,7 +183,12 @@ export const AchievementMethods = {
         ? `<div class="achv-bar"><div class="achv-bar-fill" style="width:${Math.round(v.pct * 100)}%"></div><span>${Math.floor(v.value).toLocaleString('es-ES')} / ${v.target.toLocaleString('es-ES')}</span></div>`
         : '';
       const reward = describeReward(a.reward);
-      const rewardHtml = reward && !v.hiddenLocked ? `<div class="achv-reward">🎁 ${reward}</div>` : '';
+      let rewardHtml = '';
+      if (reward && !v.hiddenLocked) {
+        rewardHtml = v.claimable
+          ? `<button type="button" class="achv-claim-btn" data-claim="${a.id}">🎁 RECOGER · ${reward}</button>`
+          : `<div class="achv-reward${v.unlocked ? ' is-claimed' : ''}">${v.unlocked ? '✔ Recogido' : '🎁'} ${reward}</div>`;
+      }
       const check = v.unlocked ? '<span class="achv-check">✔</span>' : '';
       return `
         <div class="achv-card ${cls}">
@@ -154,6 +201,12 @@ export const AchievementMethods = {
           </div>
         </div>`;
     }).join('');
+    list.querySelectorAll('[data-claim]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        this.claimAchievementRewards(btn.dataset.claim);
+      };
+    });
   },
 
   // ---------------------------------------------------------------------------
@@ -170,7 +223,7 @@ export const AchievementMethods = {
     const footer = document.getElementById('characters-footer');
     if (footer) {
       footer.textContent = isAchievementsEnabled()
-        ? 'Desbloquea nuevos operadores consiguiendo logros (🏆 en el menú principal) y contrátalos con chatarra.'
+        ? 'Desbloquea nuevos operadores consiguiendo logros de la Bitácora del Operador (🏆 en el menú principal) y contrátalos con chatarra.'
         : 'Más operadores próximamente.';
     }
 
@@ -190,7 +243,9 @@ export const AchievementMethods = {
       if (!unlocked) {
         const req = view.find(v => v.ach.id === c.unlockedBy);
         const reqName = req ? (req.hiddenLocked ? '???' : req.ach.name) : c.unlockedBy;
-        badge = `<span class="char-badge is-locked">🔒 Logro: ${reqName}</span>`;
+        badge = isAchievementUnlocked(c.unlockedBy)
+          ? '<span class="char-badge is-hire">🎁 Recógelo en la Bitácora</span>'
+          : `<span class="char-badge is-locked">🔒 Logro: ${reqName}</span>`;
       } else if (!c.playable) {
         const price = needsHire ? ` · ${c.cost} 🪙` : '';
         badge = `<span class="char-badge is-soon">DESBLOQUEADO${price} · PRÓXIMAMENTE</span>`;

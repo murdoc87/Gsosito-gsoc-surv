@@ -14,7 +14,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=54">
+		<link rel="stylesheet" href="css/style.css?v=61">
 	</head>
 	<body>
 
@@ -39,7 +39,7 @@
 		    <div class="menu-topbar">
 		      <button id="account-btn" type="button" class="account-chip hidden"></button>
 		      <div class="menu-icon-row">
-		        <button id="achievements-btn" type="button" class="menu-icon-btn" title="Logros" aria-label="Logros">🏆</button>
+		        <button id="achievements-btn" type="button" class="menu-icon-btn" title="Bitácora del Operador (logros)" aria-label="Bitácora del Operador (logros)">🏆</button>
 		        <button id="options-btn" type="button" class="menu-icon-btn" title="Opciones" aria-label="Opciones">⚙️</button>
 		      </div>
 		    </div>
@@ -54,6 +54,7 @@
 		    <div id="menu-chapas-box">
 		      <img src="img/Items/chapa.png" alt="Chatarra" width="16" height="16" style="image-rendering:pixelated;">
 		      <span>CHATARRA: <strong id="menu-chapas-val">0</strong></span>
+		      <span id="menu-shop-off" class="menu-shop-off hidden" title="Las mejoras de la expendedora están desactivadas">🔌 MEJORAS OFF</span>
 		    </div>
 
 		    <div class="menu-buttons-col">
@@ -75,6 +76,8 @@
 						<h2>EXPENDEDORA DE MEJORAS</h2>
 					</div>
 					<div class="vending-topbar-right">
+						<!-- Interruptor "Jugar sin mejoras" (ui.js → renderShopToggle) -->
+						<button id="shop-toggle-btn" type="button" class="vending-toggle" role="switch" aria-checked="true" title="Activar o desactivar todas las mejoras compradas"></button>
 						<div class="vending-balance-badge">
 							<img src="img/Items/chapa.png" alt="Chatarra" width="16" height="16" style="image-rendering:pixelated;">
 							<span>CHATARRA: <strong id="shop-chapas-val">0</strong></span>
@@ -134,16 +137,20 @@
 			</div>
 		</div>
 
-		<!-- Modal de Logros (lista editable en js/data/achievements.js) -->
+		<!-- Modal de Logros: "Bitácora del Operador" (lista editable en js/data/achievements.js) -->
 		<div id="achievements-modal" class="overlay hidden" style="z-index: 66;">
 			<div class="modern-panel achievements-panel">
 				<div class="achievements-topbar">
 					<div>
-						<div class="title-badge">Expediente del operador</div>
-						<h2 style="font-size: 18px; color: #facc15;">LOGROS <span id="achievements-counter" class="achievements-counter"></span></h2>
+						<div class="title-badge">Registro de logros</div>
+						<h2 style="font-size: 18px; color: #facc15;">BITÁCORA DEL OPERADOR <span id="achievements-counter" class="achievements-counter"></span></h2>
 					</div>
-					<button id="close-achievements-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
+					<div class="achv-topbar-actions">
+						<button id="achievements-claim-all-btn" type="button" class="action-btn achv-claim-all hidden"></button>
+						<button id="close-achievements-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
+					</div>
 				</div>
+				<div id="achievements-claim-feedback" class="achv-claim-feedback" aria-live="polite"></div>
 				<div id="achievements-tabs" class="achv-tabs"></div>
 				<div id="achievements-list" class="achv-list"></div>
 			</div>
@@ -184,28 +191,55 @@
 
 		<!-- Modal de Opciones -->
 		<div id="options-modal" class="overlay hidden" style="z-index: 65;">
-			<div class="modern-panel" style="padding: 20px; width: min(460px, 92vw); text-align: left;">
-				<div class="title-badge">Sistema</div>
-				<h2 style="font-size: 18px; color: #facc15; margin-bottom: 12px;">OPCIONES Y CONTROLES</h2>
-				<div style="font-size: 13px; color: #cbd5e1; line-height: 1.5; margin-bottom: 14px;">
-					<p>• <strong>PC:</strong> Muévete con <strong>WASD</strong> o <strong>Flechas</strong>. Pausa con <strong>ESC</strong> o <strong>P</strong>.</p>
-					<p>• <strong>Móvil:</strong> Arrastra el joystick táctil en pantalla. Usa el botón <strong>⛶</strong> arriba a la derecha para pantalla completa.</p>					
+			<div class="modern-panel options-panel">
+				<div class="options-header">
+					<div>
+						<div class="title-badge">Sistema</div>
+						<h2>OPCIONES Y CONTROLES</h2>
+					</div>
+					<button id="close-options-x-btn" type="button" class="secondary-btn options-x" aria-label="Cerrar">✕</button>
 				</div>
 
-				<div class="reset-data-box" style="border-top: 1px solid rgba(148, 163, 184, 0.25); padding-top: 12px; margin-bottom: 14px;">
-					<div style="font-size: 12px; font-weight: 700; color: #f87171; margin-bottom: 6px; text-transform: uppercase;">Zona de datos guardados</div>
-					<button id="reset-data-btn" type="button" class="secondary-btn" style="width: 100%; border-color: rgba(239, 68, 68, 0.55); color: #fca5a5;">
-						🗑️ Borrar chatarra y mejoras
-					</button>
-					<button id="reset-progress-btn" type="button" class="secondary-btn" style="width: 100%; margin-top: 6px; border-color: rgba(239, 68, 68, 0.55); color: #fca5a5;">
-						🗑️ Borrar logros y estadísticas
-					</button>
-					<div id="reset-data-feedback" style="font-size: 12px; color: #4ade80; margin-top: 6px; min-height: 16px;"></div>
+				<div class="options-columns">
+					<!-- Izquierda: sonido y controles -->
+					<div class="options-col">
+						<section class="options-section">
+							<h3>🔊 Sonido</h3>
+							<div class="volume-row">
+								<button id="mute-btn" type="button" class="menu-icon-btn" title="Silenciar" aria-label="Silenciar">🔊</button>
+								<input id="volume-slider" class="volume-slider" type="range" min="0" max="100" step="5" value="100" aria-label="Volumen de los efectos">
+								<span id="volume-value" class="volume-value">100 %</span>
+							</div>
+						</section>
+
+						<section class="options-section">
+							<h3>🎮 Controles</h3>
+							<p><strong>PC:</strong> muévete con <strong>WASD</strong> o las <strong>flechas</strong>. Pausa con <strong>ESC</strong> o <strong>P</strong>.</p>
+							<p><strong>Móvil:</strong> arrastra el joystick en pantalla. El botón <strong>⛶</strong> (arriba a la derecha) pone la pantalla completa.</p>
+						</section>
+					</div>
+
+					<!-- Derecha: acciones (en partida) o borrar datos (en el menú) -->
+					<div class="options-col options-col-actions">
+						<section id="inrun-options-actions" class="options-section">
+							<h3>⏸ Partida</h3>
+							<button id="options-restart-btn" type="button" class="secondary-btn">🔄 Reiniciar partida</button>
+							<button id="options-menu-btn" type="button" class="secondary-btn">🏠 Volver al menú</button>
+						</section>
+
+						<section class="options-section reset-data-box">
+							<h3 class="options-danger-title">Zona de datos guardados</h3>
+							<button id="reset-data-btn" type="button" class="secondary-btn options-danger-btn">🗑️ Borrar chatarra y mejoras</button>
+							<button id="reset-progress-btn" type="button" class="secondary-btn options-danger-btn">🗑️ Borrar logros y estadísticas</button>
+							<div id="reset-data-feedback" class="options-feedback"></div>
+						</section>
+
+						<button id="close-options-btn" type="button" class="action-btn options-close">Cerrar</button>
+					</div>
 				</div>
 
-				<button id="close-options-btn" type="button" class="action-btn" style="width: 100%;">Cerrar</button>
-				<div style="text-align: center; margin-top: 10px;">
-					<a href="privacidad.html" target="_blank" rel="noopener" style="font-size: 12px; color: #94a3b8;">Política de privacidad</a>
+				<div class="options-footer">
+					<a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
 				</div>
 			</div>
 		</div>
@@ -279,6 +313,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=54"></script>
+		<script type="module" src="js/game.js?v=61"></script>
 	</body>
 </html>

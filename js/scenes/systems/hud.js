@@ -1,11 +1,11 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=54';
-import { AudioSys } from '../../audio.js?v=54';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=54';
-import { PARTES } from '../../data/inspector.js?v=54';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=54';
+import Phaser from '../../phaser.js?v=61';
+import { AudioSys } from '../../audio.js?v=61';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=61';
+import { PARTES } from '../../data/inspector.js?v=61';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=61';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -195,7 +195,10 @@ export const HudMethods = {
           fontSize: '8px',
           color: '#ffffff'
         }).setOrigin(1, 1).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 3).setVisible(false);
-        this.hudSlotItems.push({ kind, sx, sy, icon, level });
+        // Para armas con icono de imagen (iconKey en getWeaponSlotInfo), en lugar del texto.
+        const iconImg = this.add.image(sx + size / 2, sy + size / 2, '__DEFAULT')
+          .setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+        this.hudSlotItems.push({ kind, sx, sy, icon, iconImg, level });
       }
     });
     this._hudSlotsKey = null;
@@ -237,7 +240,7 @@ export const HudMethods = {
     g.clear();
     this.hudReadySlots = [];
     if (!show) {
-      this.hudSlotItems.forEach(it => { it.icon.setVisible(false); it.level.setVisible(false); });
+      this.hudSlotItems.forEach(it => { it.icon.setVisible(false); it.iconImg.setVisible(false); it.level.setVisible(false); });
       return;
     }
 
@@ -268,7 +271,13 @@ export const HudMethods = {
         // Brillo arriba a la izquierda (pixel art)
         g.fillStyle(0xffffff, 0.18);
         g.fillRect(it.sx + 1, it.sy + 1, size - 2, 1);
-        it.icon.setText(info.icon).setVisible(true);
+        if (info.iconKey && this.hasValidTexture(info.iconKey)) {
+          it.iconImg.setTexture(info.iconKey).setDisplaySize(16, 16).setVisible(true);
+          it.icon.setVisible(false);
+        } else {
+          it.icon.setText(info.icon).setVisible(true);
+          it.iconImg.setVisible(false);
+        }
         const label = info.evolved ? 'EVO' : (info.maxed ? 'MAX' : String(info.level));
         const labelColor = info.evolved ? '#e9d5ff' : (info.maxed ? '#facc15' : '#ffffff');
         it.level.setText(label).setColor(labelColor).setVisible(true);
@@ -277,6 +286,7 @@ export const HudMethods = {
         g.lineStyle(1, 0x334155, 0.9);
         g.strokeRect(it.sx + 0.5, it.sy + 0.5, size - 1, size - 1);
         it.icon.setVisible(false);
+        it.iconImg.setVisible(false);
         it.level.setVisible(false);
       }
     });

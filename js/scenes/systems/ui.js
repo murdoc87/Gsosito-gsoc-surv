@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=54';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=54';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=54';
-import { LEVELS } from '../../data/levels.js?v=54';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=54';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement } from '../../achievements.js?v=54';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=54';
+import { AudioSys } from '../../audio.js?v=61';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=61';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=61';
+import { LEVELS } from '../../data/levels.js?v=61';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=61';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=61';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=61';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 const RESET_TEXTS = {
@@ -51,64 +51,89 @@ export const UiMethods = {
     levelupScreen.classList.add('hidden');
   },
 
+  // Opciones: en partida se ven "Reiniciar" y "Volver al menú"; en el menú principal, la zona de
+  // borrar datos (index.html → #options-modal).
   ensureInRunOptionsControls() {
     if (!optionsModal) return;
-    let container = document.getElementById('inrun-options-actions');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'inrun-options-actions';
-      container.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:10px;';
-
-      const restartRunBtn = document.createElement('button');
-      restartRunBtn.type = 'button';
-      restartRunBtn.className = 'action-btn';
-      restartRunBtn.textContent = '🔄 Reiniciar partida';
-      restartRunBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.startGame();
-      };
-
-      const returnMenuRunBtn = document.createElement('button');
-      returnMenuRunBtn.type = 'button';
-      returnMenuRunBtn.className = 'action-btn';
-      returnMenuRunBtn.textContent = '🏠 Volver al menú principal';
-      returnMenuRunBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.returnToMenu();
-      };
-
-      container.appendChild(restartRunBtn);
-      container.appendChild(returnMenuRunBtn);
-
-      const closeBtn = document.getElementById('close-options-btn');
-      if (closeBtn && closeBtn.parentElement) {
-        closeBtn.parentElement.insertBefore(container, closeBtn);
-      } else {
-        optionsModal.appendChild(container);
-      }
-    }
-
     const inRun = this.isInActiveRun();
-    container.style.display = inRun ? 'flex' : 'none';
-
-    const resetBtn = document.getElementById('reset-data-btn');
-    const resetBox = resetBtn ? resetBtn.parentElement : null;
+    document.getElementById('inrun-options-actions')?.classList.toggle('hidden', !inRun);
+    optionsModal.querySelector('.reset-data-box')?.classList.toggle('hidden', inRun);
     const feedbackEl = document.getElementById('reset-data-feedback');
-    if (resetBox) {
-      resetBox.style.display = inRun ? 'none' : '';
-    } else if (resetBtn) {
-      resetBtn.style.display = inRun ? 'none' : '';
-    }
-    if (feedbackEl) {
-      feedbackEl.style.display = inRun ? 'none' : '';
-      if (!inRun) feedbackEl.textContent = '';
-    }
+    if (feedbackEl && !inRun) feedbackEl.textContent = '';
   },
 
   openOptionsModal() {
     if (!optionsModal) return;
     this.ensureInRunOptionsControls();
+    this.refreshVolumeControls();
     optionsModal.classList.remove('hidden');
+  },
+
+  // Volumen de los efectos (js/audio.js).
+  refreshVolumeControls() {
+    const slider = document.getElementById('volume-slider');
+    const valueEl = document.getElementById('volume-value');
+    const muteBtn = document.getElementById('mute-btn');
+    const pct = Math.round(AudioSys.getVolume() * 100);
+    const muted = AudioSys.isMuted() || pct === 0;
+    if (slider) slider.value = String(pct);
+    if (valueEl) valueEl.textContent = AudioSys.isMuted() ? 'Silencio' : `${pct} %`;
+    if (muteBtn) {
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+      muteBtn.title = AudioSys.isMuted() ? 'Activar sonido' : 'Silenciar';
+      muteBtn.setAttribute('aria-label', muteBtn.title);
+    }
+    optionsModal?.querySelector('.volume-row')?.classList.toggle('is-muted', AudioSys.isMuted());
+  },
+
+  bindOptionsControls() {
+    const slider = document.getElementById('volume-slider');
+    if (slider) {
+      // Mientras se arrastra cambia el volumen; al soltar suena un "bip" para probarlo.
+      slider.addEventListener('input', () => {
+        AudioSys.setMuted(false);
+        AudioSys.setVolume(Number(slider.value) / 100);
+        this.refreshVolumeControls();
+      });
+      slider.addEventListener('change', () => AudioSys.previewVolume());
+      // El juego usa las flechas para moverse: que no las robe al ajustar el volumen con el teclado.
+      ['keydown', 'keyup'].forEach(t => slider.addEventListener(t, e => e.stopPropagation()));
+    }
+
+    const muteBtn = document.getElementById('mute-btn');
+    if (muteBtn) {
+      muteBtn.onclick = (e) => {
+        e.stopPropagation();
+        AudioSys.setMuted(!AudioSys.isMuted());
+        if (!AudioSys.isMuted() && AudioSys.getVolume() <= 0) AudioSys.setVolume(0.5);
+        this.refreshVolumeControls();
+        if (!AudioSys.isMuted()) AudioSys.previewVolume();
+      };
+    }
+
+    const restartBtn = document.getElementById('options-restart-btn');
+    if (restartBtn) {
+      restartBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.startGame();
+      };
+    }
+
+    const menuBtn = document.getElementById('options-menu-btn');
+    if (menuBtn) {
+      menuBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.returnToMenu();
+      };
+    }
+
+    const closeX = document.getElementById('close-options-x-btn');
+    if (closeX) {
+      closeX.onclick = (e) => {
+        e.stopPropagation();
+        if (optionsModal) optionsModal.classList.add('hidden');
+      };
+    }
   },
 
   isIOSDevice() {
@@ -232,6 +257,7 @@ export const UiMethods = {
     if (achievementsBtn) {
       // Interruptor ACHIEVEMENTS_ENABLED (data/achievements.js): sin logros, no hay botón.
       if (!isAchievementsEnabled()) achievementsBtn.style.display = 'none';
+      refreshAchievementBadge(); // globo con las recompensas por recoger
       achievementsBtn.onclick = (e) => {
         e.stopPropagation();
         this.openAchievementsModal();
@@ -270,6 +296,8 @@ export const UiMethods = {
         this.openOptionsModal();
       };
     }
+
+    this.bindOptionsControls();
 
     const closeOptionsBtn = document.getElementById('close-options-btn');
     if (closeOptionsBtn) {
@@ -494,11 +522,32 @@ export const UiMethods = {
     document.body.classList.add('shop-modal-open');
   },
 
+  // Interruptor "Jugar sin mejoras": con OFF, las partidas se juegan como si no se hubiera
+  // comprado nada (meta.disabled; se aplica en getDefaultStats). Se puede seguir comprando.
+  renderShopToggle(meta) {
+    const btn = document.getElementById('shop-toggle-btn');
+    if (!btn) return;
+    const on = !meta.disabled;
+    btn.classList.toggle('is-off', !on);
+    btn.setAttribute('aria-checked', String(on));
+    btn.innerHTML = `<span class="vending-toggle-knob"></span><span>MEJORAS: ${on ? 'ON' : 'OFF'}</span>`;
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const latest = loadMeta();
+      latest.disabled = !latest.disabled;
+      saveMeta(latest);
+      AudioSys.pickup();
+      this.renderShopUpgrades();
+    };
+    if (upgradesModal) upgradesModal.classList.toggle('shop-is-off', !on);
+  },
+
   renderShopUpgrades() {
     const inspectorEl = document.getElementById('shop-upgrade-inspector');
     if (!shopUpgradesList || !inspectorEl) return;
     const meta = loadMeta();
     refreshMenuChatarraUI();
+    this.renderShopToggle(meta);
 
     if (!this.selectedShopUpgradeId || !SHOP_UPGRADES.some(u => u.id === this.selectedShopUpgradeId)) {
       this.selectedShopUpgradeId = SHOP_UPGRADES[0]?.id;
@@ -586,6 +635,7 @@ export const UiMethods = {
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 8px;">
+        ${meta.disabled ? '<div class="vending-off-note">🔌 <strong>Mejoras desactivadas:</strong> jugarás sin ninguna, como al principio. No pierdes nada: puedes seguir comprando y vuelven al ponerlas en ON.</div>' : ''}
         <button id="vending-confirm-buy-btn" type="button" class="action-btn vending-buy-btn" ${canAfford ? '' : 'disabled'}>
           ${selIsMax ? 'MÁXIMO ALCANZADO' : (canAfford ? 'COMPRAR' : 'CHATARRA INSUFICIENTE')}
         </button>

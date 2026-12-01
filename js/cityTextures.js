@@ -2,8 +2,8 @@
 // Gráficos de la ciudad (aceras, adoquines, líneas, pasos de cebra, STOP...), generados en pixel
 // art como canvas sueltos. No son texturas de Phaser: scenes/systems/floor.js los usa para pintar
 // cada trozo de mapa en un único lienzo (patrones para lo que se repite, imágenes para el resto).
-import { FLOOR } from './data/floor.js?v=54';
-import { makeRng } from './floorTextures.js?v=54';
+import { FLOOR } from './data/floor.js?v=61';
+import { makeRng } from './floorTextures.js?v=61';
 
 let ART = null;
 

@@ -2,11 +2,11 @@
 // Armas del jugador: pool de proyectiles, bucle de disparo y utilidades compartidas (bomba, drones).
 // El comportamiento de cada arma está en su ficha: js/weapons/*.js (registro en js/weapons/index.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=54';
-import { ZDRINK } from '../../data/powerups.js?v=54';
-import { getParteMult } from '../../data/inspector.js?v=54';
-import { getWorldEntityDepth } from '../../utils.js?v=54';
-import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=54';
+import { AudioSys } from '../../audio.js?v=61';
+import { ZDRINK } from '../../data/powerups.js?v=61';
+import { getParteMult } from '../../data/inspector.js?v=61';
+import { getWorldEntityDepth } from '../../utils.js?v=61';
+import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=61';
 
 export const WeaponMethods = {
   // ---------------------------------------------------------------------------

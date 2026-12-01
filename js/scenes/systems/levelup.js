@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=54';
-import { AudioSys } from '../../audio.js?v=54';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=54';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=54';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=54';
-import { track } from '../../achievements.js?v=54';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=54';
-import { checkOrientation } from '../../orientation.js?v=54';
-import { formatTime } from '../../utils.js?v=54';
+import Phaser from '../../phaser.js?v=61';
+import { AudioSys } from '../../audio.js?v=61';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=61';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=61';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=61';
+import { track } from '../../achievements.js?v=61';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=61';
+import { checkOrientation } from '../../orientation.js?v=61';
+import { formatTime } from '../../utils.js?v=61';
 
 // Sube un nivel y encola su ticket.
 // Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
@@ -102,7 +102,10 @@ export const LevelUpMethods = {
         <div class="thermal-items cols-${pool.length}" id="thermal-items-list" style="--cols:${pool.length}"></div>
         <div class="thermal-footer">
           <span>${rareFourChoice ? 'EVENTO RARO: 4 OPCIONES' : 'SELECCIONA 1 MEJORA'}</span>
-          <button type="button" class="thermal-reroll hidden" id="thermal-reroll-btn"></button>
+          <div class="thermal-footer-actions">
+            <button type="button" class="thermal-reroll hidden" id="thermal-reroll-btn"></button>
+            <button type="button" class="thermal-reroll thermal-skip" id="thermal-skip-btn" title="No coger ninguna mejora en este ticket">⏭ PASAR</button>
+          </div>
           <span>--UNION--</span>
         </div>
       </div>
@@ -134,6 +137,42 @@ export const LevelUpMethods = {
         AudioSys.ticketPrint();
         renderOptions();
         refreshRerollButton();
+      };
+    }
+
+    // Cierra el ticket y vuelve a la partida (tras elegir una mejora o pasar).
+    const closeTicket = () => {
+      this._currentTicketHasFireworks = false;
+      this.clearFireworks();
+      levelupScreen.classList.add('hidden');
+
+      this._pausedByPortrait = false;
+      this.gameState = 'PLAYING';
+      this.physics.resume();
+      this.updatePauseButtonVisibility();
+      checkOrientation();
+    };
+
+    // "Pasar": no coger nada (para quien quiera jugar con desventaja). Pide un segundo toque para
+    // confirmar, que en el móvil es fácil pulsarlo sin querer.
+    const skipBtn = document.getElementById('thermal-skip-btn');
+    if (skipBtn) {
+      let armed = false;
+      skipBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (this.gameState !== 'LEVELUP' || allOptionButtons.some(b => b.disabled)) return;
+        if (!armed) {
+          armed = true;
+          skipBtn.textContent = '¿SEGURO? PASAR';
+          skipBtn.classList.add('is-armed');
+          return;
+        }
+        allOptionButtons.forEach(b => { b.disabled = true; });
+        if (rerollBtn) rerollBtn.disabled = true;
+        skipBtn.disabled = true;
+        removeDomElement('fusion-evolution-modal');
+        track('skip');
+        closeTicket();
       };
     }
 
@@ -169,15 +208,7 @@ export const LevelUpMethods = {
 
           track('pick', { newWeapon: Boolean(upg.activator), passive: Boolean(upg.passive) });
           applyUpgradePick(upg, st, this);
-          this._currentTicketHasFireworks = false;
-          this.clearFireworks();
-          levelupScreen.classList.add('hidden');
-
-          this._pausedByPortrait = false;
-          this.gameState = 'PLAYING';
-          this.physics.resume();
-          this.updatePauseButtonVisibility();
-          checkOrientation();
+          closeTicket();
         };
         allOptionButtons.push(btn);
         itemsList.appendChild(btn);

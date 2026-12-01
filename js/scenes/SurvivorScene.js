@@ -1,43 +1,45 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=54';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=54';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=54';
-import { loadMeta } from '../meta.js?v=54';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=54';
-import { buildAllTextures } from '../textures.js?v=54';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=54';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=54';
-import { getParteMult } from '../data/inspector.js?v=54';
-import { FLOOR } from '../data/floor.js?v=54';
-import { ZDRINK } from '../data/powerups.js?v=54';
-import { installFrameLimiter } from '../frameLimiter.js?v=54';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=54';
-import { RunMethods } from './systems/run.js?v=54';
-import { UiMethods } from './systems/ui.js?v=54';
-import { HudMethods } from './systems/hud.js?v=54';
-import { InputMethods } from './systems/input.js?v=54';
-import { LevelUpMethods } from './systems/levelup.js?v=54';
-import { WeaponMethods } from './systems/weapons.js?v=54';
-import { CombatMethods } from './systems/combat.js?v=54';
-import { EnemyMethods } from './systems/enemies.js?v=54';
-import { BossMethods } from './systems/bosses.js?v=54';
-import { DimensionMethods } from './systems/dimension.js?v=54';
-import { CrowdMethods } from './systems/crowd.js?v=54';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=54';
-import { DebugMethods } from './systems/debug.js?v=54';
-import { FloorMethods } from './systems/floor.js?v=54';
-import { PropMethods } from './systems/props.js?v=54';
-import { PuppetMethods } from './systems/puppet.js?v=54';
-import { InspectorMethods } from './systems/inspector.js?v=54';
-import { MapEventMethods } from './systems/mapEvents.js?v=54';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=54';
-import { PopupEventMethods } from './systems/eventPopup.js?v=54';
-import { POPUP } from '../data/mapEvents.js?v=54';
-import { AchievementMethods } from './systems/achievements.js?v=54';
-import { RunReportMethods } from './systems/runReport.js?v=54';
-import { createWeaponStats } from '../weapons/index.js?v=54';
-import { getStartingWeaponOrder } from '../data/upgrades.js?v=54';
+import Phaser from '../phaser.js?v=61';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=61';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=61';
+import { loadMeta } from '../meta.js?v=61';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=61';
+import { buildAllTextures } from '../textures.js?v=61';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=61';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=61';
+import { getParteMult } from '../data/inspector.js?v=61';
+import { FLOOR } from '../data/floor.js?v=61';
+import { ZDRINK } from '../data/powerups.js?v=61';
+import { installFrameLimiter } from '../frameLimiter.js?v=61';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=61';
+import { RunMethods } from './systems/run.js?v=61';
+import { UiMethods } from './systems/ui.js?v=61';
+import { HudMethods } from './systems/hud.js?v=61';
+import { InputMethods } from './systems/input.js?v=61';
+import { LevelUpMethods } from './systems/levelup.js?v=61';
+import { WeaponMethods } from './systems/weapons.js?v=61';
+import { CombatMethods } from './systems/combat.js?v=61';
+import { EnemyMethods } from './systems/enemies.js?v=61';
+import { BossMethods } from './systems/bosses.js?v=61';
+import { DimensionMethods } from './systems/dimension.js?v=61';
+import { CrowdMethods } from './systems/crowd.js?v=61';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=61';
+import { DebugMethods } from './systems/debug.js?v=61';
+import { FloorMethods } from './systems/floor.js?v=61';
+import { PropMethods } from './systems/props.js?v=61';
+import { PuppetMethods } from './systems/puppet.js?v=61';
+import { InspectorMethods } from './systems/inspector.js?v=61';
+import { MapEventMethods } from './systems/mapEvents.js?v=61';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=61';
+import { PopupEventMethods } from './systems/eventPopup.js?v=61';
+import { POPUP } from '../data/mapEvents.js?v=61';
+import { AchievementMethods } from './systems/achievements.js?v=61';
+import { RunReportMethods } from './systems/runReport.js?v=61';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=61';
+import { applyStartingWeapon } from '../data/upgrades.js?v=61';
+import { CHARACTERS } from '../data/characters.js?v=61';
+import { getSelectedCharacter } from '../achievements.js?v=61';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -87,6 +89,8 @@ export class SurvivorScene extends Phaser.Scene {
       frameWidth: 31, frameHeight: 48
     });
     this.load.image('end_bg', 'img/Menu/end.jpg');
+    // Iconos de imagen de las armas que no tienen emoji (para los huecos del HUD).
+    WEAPONS.forEach(w => { if (w.iconImage) this.load.image(`icon_${w.id}`, w.iconImage); });
 
     // Hojas de sprites de enemigos con imagen propia (ver data/enemies.js).
     Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
@@ -212,7 +216,8 @@ export class SurvivorScene extends Phaser.Scene {
   getDefaultStats() {
     // Mejoras de la expendedora: lo que da cada nivel está en data/shop.js (perLevel).
     const meta = loadMeta();
-    const bonus = (id) => getShopBonus(meta.levels, id);
+    // Con la expendedora apagada ("Jugar sin mejoras") no se aplica ninguna.
+    const bonus = (id) => (meta.disabled ? 0 : getShopBonus(meta.levels, id));
     const hpBonus = Math.round(bonus('perm_hp'));
     const speedMult = 1 + bonus('perm_speed');
     const dmgMult = 1 + bonus('perm_dmg');
@@ -223,7 +228,7 @@ export class SurvivorScene extends Phaser.Scene {
     const hpRegen = bonus('perm_regen');
     const pickupMult = 1 + bonus('perm_magnet');
 
-    return {
+    const stats = {
       hp: 100 + hpBonus,
       maxHp: 100 + hpBonus,
       xp: 0,
@@ -242,8 +247,9 @@ export class SurvivorScene extends Phaser.Scene {
       luck: 1,          // multiplica la probabilidad de gemas raras y objetos (Suerte)
       veterancyLevel: 0,
       upgradeCounts: {},
+      areaMult: 1,      // tamaño de las armas de área (sube con la pasiva Sentidos)
       // Huecos de armas y pasivas en el orden en que se consiguieron (ver data/upgrades.js).
-      weaponOrder: getStartingWeaponOrder(),
+      weaponOrder: [],
       passiveOrder: [],
       evolved: {},   // armas evolucionadas: { idArma: idEvolución } (ver data/evolutions.js)
       consumed: {},  // armas consumidas por una evolución (liberan su hueco)
@@ -252,6 +258,10 @@ export class SurvivorScene extends Phaser.Scene {
       // Campos de cada arma (st.weapon, st.domoFish, st.tamper...): los declara su ficha en js/weapons/.
       ...createWeaponStats()
     };
+    // Arma inicial del personaje elegido (Gsosito: láser · Vigilante: Defensa).
+    const character = CHARACTERS.find(c => c.id === getSelectedCharacter());
+    applyStartingWeapon(stats, character?.startingWeapon || 'laser');
+    return stats;
   }
 
   // img/World/dim_portal.png mide 112x60 y lleva 2 frames: el remolino ocupa x 0-50 en el primero y
@@ -674,6 +684,8 @@ export class SurvivorScene extends Phaser.Scene {
     }
 
     const isMoving = Math.abs(mx) > 0.05 || Math.abs(my) > 0.05;
+    // Ángulo exacto hacia el que mira (última dirección de movimiento): lo usa la Defensa.
+    if (isMoving) this.facingAngle = Math.atan2(my, mx);
     if (isMoving) {
       // Elección de dirección con un pequeño margen: en diagonales (joystick a ~45°) se mantiene
       // la dirección actual en vez de alternar entre "de lado" y "de frente" en cada frame.

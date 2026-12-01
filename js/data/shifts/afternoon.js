@@ -25,7 +25,7 @@ export const AFTERNOON_SHIFT = {
     { at: 510,  type: 'miniBoss', boss: 'tolcrap', variant: 'heavy' },
     { at: 570,  type: 'horde', id: 'second' },
     { at: 720,  type: 'finalBoss', boss: 'inspector' },
-    { at: 1080, type: 'horde', id: 'deadly' }
+    { at: 900,  type: 'horde', id: 'deadly' }
   ],
 
   mapEvents: [

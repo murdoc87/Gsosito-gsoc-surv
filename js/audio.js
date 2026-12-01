@@ -6,12 +6,48 @@
 // no saturen el audio del móvil: cada efecto frecuente suena como mucho una vez cada X ms
 // y nunca hay más de MAX_VOICES osciladores sonando a la vez.
 const MAX_VOICES = 24;
-const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380, corruptBlast: 70, stampThud: 60 };
+const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380, corruptBlast: 70, stampThud: 60, batonSwing: 150, batonHit: 90 };
+
+// Volumen de los efectos (Opciones). Se guarda en este dispositivo, no en la nube.
+const VOLUME_STORAGE_KEY = 'gsosito_survivor_audio_v1';
+
+function loadAudioSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(VOLUME_STORAGE_KEY) || 'null');
+    const volume = Number(s?.volume);
+    return { volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1, muted: Boolean(s?.muted) };
+  } catch (e) {
+    return { volume: 1, muted: false };
+  }
+}
 
 export const AudioSys = {
   ctx: null,
+  master: null, // ganancia general: todos los sonidos pasan por aquí
+  settings: loadAudioSettings(),
   activeVoices: 0,
   _lastPlayedAt: {},
+
+  // 0..1
+  getVolume() { return this.settings.volume; },
+  isMuted() { return this.settings.muted; },
+  setVolume(v) {
+    this.settings.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    this.applyVolume();
+  },
+  setMuted(m) {
+    this.settings.muted = Boolean(m);
+    this.applyVolume();
+  },
+  applyVolume() {
+    try { localStorage.setItem(VOLUME_STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) {}
+    if (this.master) this.master.gain.value = this.settings.muted ? 0 : this.settings.volume;
+  },
+  // Sonido corto para probar el volumen al moverlo.
+  previewVolume() {
+    this.init();
+    this.playTone(660, 'triangle', 0.08, 0.06, 880);
+  },
   // Devuelve false si el efecto `key` sonó hace menos de su intervalo mínimo.
   canPlay(key) {
     const gap = MIN_GAP_MS[key];
@@ -24,7 +60,12 @@ export const AudioSys = {
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (AC) {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.connect(this.ctx.destination);
+        this.applyVolume();
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -32,6 +73,8 @@ export const AudioSys = {
   },
   playTone(freq, type, duration, vol = 0.07, slideTo = null) {
     if (!this.ctx || this.activeVoices >= MAX_VOICES) return;
+    // En silencio no se crea nada (ahorra trabajo en móvil).
+    if (this.settings.muted || this.settings.volume <= 0) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -43,7 +86,7 @@ export const AudioSys = {
       gain.gain.setValueAtTime(vol, this.ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.master || this.ctx.destination);
       this.activeVoices++;
       osc.onended = () => {
         this.activeVoices = Math.max(0, this.activeVoices - 1);
@@ -73,6 +116,9 @@ export const AudioSys = {
     this.playTone(1480, 'sawtooth', 0.09, 0.065, 320);
     setTimeout(() => this.playTone(860, 'square', 0.08, 0.045, 190), 35);
   },
+  // Defensa (porra): silbido del barrido y golpe seco si alcanza a alguien.
+  batonSwing() { if (!this.canPlay('batonSwing')) return; this.playTone(520, 'triangle', 0.07, 0.03, 180); },
+  batonHit() { if (!this.canPlay('batonHit')) return; this.playTone(150, 'square', 0.06, 0.05, 70); },
   voceoPulse() { if (!this.canPlay('voceoPulse')) return; this.playTone(240, 'sine', 0.12, 0.03, 170); },
   bossOrbShoot() { this.playTone(310, 'sine', 0.16, 0.065, 110); },
   sawShoot() { this.playTone(340, 'sawtooth', 0.16, 0.055, 140); },

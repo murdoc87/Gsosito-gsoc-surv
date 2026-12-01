@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=54';
-import { AudioSys } from '../audio.js?v=54';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=54';
+import Phaser from '../phaser.js?v=61';
+import { AudioSys } from '../audio.js?v=61';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=61';
 
 const ICON = '🤖';
 
@@ -11,6 +11,8 @@ const ICON = '🤖';
 // venga (reloj propio de los drones, que solo avanza jugando).
 const HIT_INTERVAL = 0.35;
 const HIT_RADIUS = 26;
+// Radio de órbita máximo con la pasiva Sentidos (sin ella, el tope es 145 de 'Alcance de Dron').
+const MAX_ORBIT_WITH_SENSES = 190;
 // Enjambre Autónomo: cada dron dispara cada SHOT_INTERVAL s (se turnan, así los disparos van seguidos).
 const SWARM = { shotInterval: 1.2, range: 260, speed: 380, damageMult: 1.1, tint: 0x67e8f9 };
 
@@ -18,7 +20,8 @@ function updateDrones(scene, st, dt, rate, enemies) {
   scene.syncDrones(st.orbitals);
   const player = scene.player;
   st.orbitalAngle += (st.droneOrbitSpeed || 2.1) * dt;
-  const orbitR = st.droneOrbitRadius || 68;
+  // Sentidos amplía la órbita, con tope: muy lejos dejarían sin cubrir la zona del jugador.
+  const orbitR = Math.min(MAX_ORBIT_WITH_SENSES, (st.droneOrbitRadius || 68) * (st.areaMult || 1));
   const droneDmg = Math.max(1, Math.round(14 * (st.globalDamageMult || 1)));
   const hitRSq = HIT_RADIUS * HIT_RADIUS;
   scene._droneClock = (scene._droneClock || 0) + dt;

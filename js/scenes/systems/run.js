@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=54';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=54';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=54';
-import { checkOrientation } from '../../orientation.js?v=54';
-import { formatTime } from '../../utils.js?v=54';
-import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=54';
-import { getShift } from '../../data/shifts/index.js?v=54';
-import { submitScore } from '../../cloud/cloud.js?v=54';
-import { track, startRun, saveProgress } from '../../achievements.js?v=54';
+import { AudioSys } from '../../audio.js?v=61';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=61';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=61';
+import { checkOrientation } from '../../orientation.js?v=61';
+import { formatTime } from '../../utils.js?v=61';
+import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=61';
+import { getShift } from '../../data/shifts/index.js?v=61';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=61';
+import { track, startRun, saveProgress } from '../../achievements.js?v=61';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -113,6 +113,7 @@ export const RunMethods = {
     if (this.enemyHpBarsGraphics) this.enemyHpBarsGraphics.clear();
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
     if (this.voceoGraphics) this.voceoGraphics.clear();
+    if (this.batonGraphics) this.batonGraphics.clear();
     if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
 
     this.lastHitBossSprite = null;
@@ -131,6 +132,7 @@ export const RunMethods = {
     this.resetRunReport();
     this.bonusChapasEarned = 0;
     this.bossSpawnCount = 0;
+    this.facingAngle = Math.PI / 2; // mirando hacia abajo (como el sprite inicial)
     // Guion del turno (oleadas, línea de tiempo, eventos aleatorios, portal): js/data/shifts/.
     this.shift = getShift(this.currentLevelId);
     this.timelineIndex = 0;      // siguiente evento fijo de shift.timeline
@@ -209,7 +211,10 @@ export const RunMethods = {
 
     this.clearRunEntities();
     this.resetRunState();
-    startRun(loadMeta().levels); // estadísticas de logros de este turno
+    const runMeta = loadMeta();
+    startRun(runMeta.levels, runMeta.disabled); // estadísticas de logros de este turno
+    // Nóminas: ticket de partida del servidor (null sin sesión: la partida no cuenta).
+    this.cloudRunTicket = startCloudRun(this.currentLevelId);
     this.reseedFloorDecals();
     // Obstáculos nuevos en cada partida, colocados según la ciudad (data/props.js).
     this.generateWastelandProps();
@@ -243,7 +248,11 @@ export const RunMethods = {
 
   // Nóminas: envía la puntuación del turno (solo con sesión iniciada; ver js/cloud/cloud.js).
   submitRunToPayroll(won) {
+    // Cada ticket vale una sola vez.
+    const runTicket = this.cloudRunTicket;
+    this.cloudRunTicket = null;
     submitScore({
+      runTicket,
       levelId: this.currentLevelId,
       score: this.score,
       kills: this.kills,
