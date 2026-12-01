@@ -1,21 +1,29 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=34';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=34';
-import Phaser from '../../phaser.js?v=34';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=34';
+import { AudioSys } from '../../audio.js?v=54';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=54';
+import { HORDES } from '../../data/hordes.js?v=54';
+import Phaser from '../../phaser.js?v=54';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=54';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
-const GOLDEN_FIRST_MIN = 75;           // segundos de partida antes del primero
-const GOLDEN_FIRST_MAX = 110;
-const GOLDEN_INTERVAL_MIN = 45;        // separación entre uno y el siguiente
-const GOLDEN_INTERVAL_MAX = 70;
+const GOLDEN_FIRST_MIN = 110;          // segundos de partida antes del primero
+const GOLDEN_FIRST_MAX = 150;
+const GOLDEN_INTERVAL_MIN = 75;        // separación entre uno y el siguiente
+const GOLDEN_INTERVAL_MAX = 105;
 const GOLDEN_MAX_ALIVE = 2;            // como mucho 2 a la vez
 const GOLDEN_TINT = 0xffd54a;
 const GOLDEN_SHINE_TINT = 0xfff7cc;    // destello breve
-const GOLDEN_MULT = { hp: 12, damage: 1.25, speed: 0.92, xp: 4, scale: 1.55 };
+// Más duros que su versión normal: x20 de vida, algo más rápidos (+12 %) y más grandes.
+const GOLDEN_MULT = { hp: 20, damage: 1.25, speed: 1.12, xp: 4, scale: 1.8 };
 const GOLDEN_SHOT_RANGE = 430;         // solo dispara si el jugador está a esta distancia o menos
+
+// Presión fuera de las hordas: cuántos enemigos caben a la vez y cuántos salen en cada oleada
+// según el tiempo de turno (las hordas tienen sus propios valores, abajo).
+//   maxActive = maxActiveBase + segundos × maxActivePerSec (como mucho maxActiveCap)
+//   oleada    = 1 + 1 cada burstEverySec segundos (como mucho maxBurst)
+const SPAWN_PRESSURE = { maxActiveBase: 70, maxActivePerSec: 0.15, maxActiveCap: 180, burstEverySec: 200, maxBurst: 4 };
 
 export const EnemyMethods = {
   computeCutOffSpawnPosition(slotIndex = 0, totalSlots = 1) {
@@ -50,7 +58,7 @@ export const EnemyMethods = {
     }
   },
 
-  // ¿El siguiente enemigo normal sale dorado? Uno cada 45-70 s (el primero hacia el minuto 1:15-1:50),
+  // ¿El siguiente enemigo normal sale dorado? Uno cada 75-105 s (el primero hacia el minuto 1:50-2:30),
   // nunca más de GOLDEN_MAX_ALIVE vivos ni dentro de la sala CRA.
   shouldSpawnGolden() {
     if (this.forceNextGolden) {
@@ -81,30 +89,8 @@ export const EnemyMethods = {
       this.bossSpawnCount = (this.bossSpawnCount || 0) + 1;
 
       if (!isSupremeColossus) {
-        const truckKey = this.getTolcrapBaseTexture();
-        const boss = this.enemies.create(ex, ey, truckKey).setDepth(getEnemyDepth({ y: ey }, true));
-        this.syncTolcrapHitbox(boss, 'side');
-        const maxHp = Math.round(2150 * Math.max(1, diff));
-
-        boss.setData('enemy', {
-          name: 'MINI BOSS · TOLCRAP',
-          hp: maxHp,
-          maxHp,
-          speed: 45,
-          damage: 32,
-          xp: 140,
-          isBoss: true,
-          isMiniBoss: true,
-          isTolcrap: true,
-          facingLeftByDefault: false,
-          sawTimer: 1.4,
-          giantSawTimer: 2.3,
-          orbCd: 0
-        });
-
-        this.lastHitBossSprite = boss;
-        AudioSys.hordeAlert();
-        this.addFloatingText(this.player.x, this.player.y - 38, '⚠️ MINI BOSS: TOLCRAP HA APARECIDO!', '#facc15');
+        // Mini-jefe Tolcrap (variantes en systems/bosses.js → TOLCRAP_VARIANTS).
+        this.spawnTolcrap(eliteOpts?.tolcrapVariant || 'normal', ex, ey);
         return;
       }
 
@@ -113,7 +99,7 @@ export const EnemyMethods = {
       return;
     }
 
-    const baseCfg = pickEnemySpawnConfig(this.elapsedTime, Math.random());
+    const baseCfg = pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
     const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
     // orientación y círculo de colisión en lugar de los del gráfico generado por código.
@@ -166,6 +152,7 @@ export const EnemyMethods = {
       damage: finalDamage,
       xp: cfg.xp,
       isBoss: false,
+      type: cfg.key, // tipo de enemigo (catOrange, mutantRat...): estadísticas de logros
       facingLeftByDefault: Boolean(cfg.facingLeftByDefault),
       baseTint: eliteOpts?.tint ?? null,
       isGolden,
@@ -269,61 +256,48 @@ export const EnemyMethods = {
     return proj;
   },
 
-  triggerFirstHordeEvent() {
-    if (this.horde1Triggered) return;
-    this.horde1Triggered = true;
-    this.hordeTier = 1;
-    this.hordeActiveTimer = 36;
-
-    AudioSys.hordeAlert();
-    this.showHordeBanner('⚠️ ¡PRIMERA HORDA DE ENEMIGOS! ⚠️', '#f97316');
-
-    this.spawnBlockingFormation(12, false);
-    for (let i = 0; i < 8; i++) {
-      this.spawnEnemy(false, false, null, null, 1.0);
+  // Lanza la horda `id` de data/hordes.js (la llama la línea de tiempo del turno).
+  triggerHorde(id) {
+    const h = HORDES[id];
+    if (!h) {
+      console.warn('[turno] horda desconocida:', id);
+      return;
     }
-  },
-
-  triggerSecondHordeEvent() {
-    if (this.horde2Triggered) return;
-    this.horde2Triggered = true;
-    this.hordeTier = 2;
-    this.hordeActiveTimer = 46;
+    this.hordeTier = h.tier;
+    this.hordeActiveTimer = h.duration;
+    if (h.afterMult) this.postHordeMult = Math.max(this.postHordeMult || 1, h.afterMult);
 
     AudioSys.hordeAlert();
-    this.cameras.main.shake(220, 0.012);
-    this.showHordeBanner('🔥 ¡SEGUNDA HORDA MASIVA EN CAMINO! 🔥', '#ef4444');
+    if (h.shake) this.cameras.main.shake(h.shake[0], h.shake[1]);
+    if (h.flash) this.cameras.main.flash(h.flash[0], h.flash[1], h.flash[2], h.flash[3], false);
+    this.showHordeBanner(h.banner, h.color);
 
-    this.spawnBlockingFormation(18, true);
-    for (let i = 0; i < 16; i++) {
-      this.spawnEnemy(false, false, null, null, 1.25);
-    }
+    h.groups.forEach(group => {
+      // Los grupos con retraso se cuentan en updateHordePendingGroups() (respeta pausas y tickets).
+      if (group.delay > 0) this.hordePendingGroups.push({ timer: group.delay, group });
+      else this.spawnHordeGroup(group);
+    });
   },
 
-  triggerThirdDeadlyHordeEvent() {
-    if (this.horde3Triggered) return;
-    this.horde3Triggered = true;
-    this.hordeTier = 3;
-    this.hordeActiveTimer = 9999;
-
-    AudioSys.hordeAlert();
-    this.cameras.main.shake(320, 0.016);
-    this.cameras.main.flash(240, 220, 38, 38, false);
-    this.showHordeBanner('💀 ¡TERCERA HORDA MORTAL LIBERADA! 💀', '#dc2626');
-
-    this.spawnDeadlyWave(26);
-    // La segunda oleada se cuenta en update() para que respete pausas y tickets.
-    this.horde3SecondWaveTimer = 2.5;
-  },
-
-  spawnDeadlyWave(count) {
+  // Un grupo de una horda: en formación cortando el paso (ring) o en sitios al azar.
+  spawnHordeGroup(group) {
+    const { count, ring, hpScale = 1, elite = null } = group;
     for (let i = 0; i < count; i++) {
-      const pos = this.computeCutOffSpawnPosition(i, count);
-      this.spawnEnemy(false, false, pos.x, pos.y, 1.75, {
-        speedMult: 1.42,
-        dmgMult: 1.45,
-        tint: 0xfca5a5
-      });
+      const pos = ring ? this.computeCutOffSpawnPosition(i, Math.max(2, count)) : null;
+      this.spawnEnemy(false, false, pos?.x ?? null, pos?.y ?? null, hpScale, elite);
+    }
+  },
+
+  updateHordePendingGroups(dt) {
+    const pending = this.hordePendingGroups;
+    if (!pending || pending.length === 0) return;
+    for (let i = pending.length - 1; i >= 0; i--) {
+      pending[i].timer -= dt;
+      if (pending[i].timer <= 0) {
+        const { group } = pending[i];
+        pending.splice(i, 1);
+        this.spawnHordeGroup(group);
+      }
     }
   },
 
@@ -332,8 +306,15 @@ export const EnemyMethods = {
     if (this.inCraDimension || this.levelCleared) return;
     const baseSpawnInterval = Math.max(0.45, 1.35 - this.elapsedTime / 280);
     const hordeIntervalMult = this.hordeTier === 3 ? 0.25 : (this.hordeTier === 2 ? 0.36 : (this.hordeTier === 1 ? 0.55 : 1));
-    const spawnInterval = baseSpawnInterval * hordeIntervalMult;
-    const maxActiveEnemies = this.hordeTier === 3 ? 165 : (this.hordeTier === 2 ? 125 : (this.hordeTier === 1 ? 95 : 70));
+    // A partir de la primera horda la presión no vuelve a ser la del principio: salen un 30 % más
+    // de enemigos (un 45 % tras la segunda) y caben más a la vez.
+    const postHordeMult = this.postHordeMult || 1;
+    const spawnInterval = baseSpawnInterval * hordeIntervalMult / postHordeMult;
+    const P = SPAWN_PRESSURE;
+    const t = this.elapsedTime;
+    const baseMaxActive = this.hordeTier === 3 ? 165 : (this.hordeTier === 2 ? 125 : (this.hordeTier === 1 ? 95 : 70));
+    const timeMaxActive = Math.min(P.maxActiveCap, P.maxActiveBase + t * P.maxActivePerSec);
+    const maxActiveEnemies = Math.round(Math.max(timeMaxActive, baseMaxActive * (this.hordeTier === 3 ? 1 : postHordeMult)));
 
     this.spawnTimer += dt;
     if (this.spawnTimer < spawnInterval) return;
@@ -342,7 +323,8 @@ export const EnemyMethods = {
     if (activeCount >= maxActiveEnemies) return;
 
     this.spawnTimer = 0;
-    const burst = this.hordeTier === 3 ? 4 : (this.hordeTier === 2 ? 3 : (this.hordeTier === 1 ? 2 : 1));
+    const hordeBurst = this.hordeTier === 3 ? 4 : (this.hordeTier === 2 ? 3 : (this.hordeTier === 1 ? 2 : 1));
+    const burst = Math.max(hordeBurst, Math.min(P.maxBurst, 1 + Math.floor(t / P.burstEverySec)));
     const hpMult = this.hordeTier === 3 ? 1.7 : (this.hordeTier === 2 ? 1.15 : 1);
     const eliteOpts = this.hordeTier === 3 ? { speedMult: 1.38, dmgMult: 1.4, tint: 0xfca5a5 } : null;
     for (let b = 0; b < burst && activeCount < maxActiveEnemies; b++) {
@@ -438,6 +420,8 @@ export const EnemyMethods = {
         enemy.setVelocity(0, 0);
         // Aturdir al Operador cancela el ataque que esté preparando (sus runas siguen: updateCorruptRoom).
         if (eData.isCorruptOperator) this.onCorruptOperatorStunned(enemy, eData);
+        // El Tolcrap no se queda "plegado" a mitad de giro mientras está aturdido.
+        if (eData.isTolcrap) this.finishTolcrapTurn(enemy, eData);
         this.drawStunIcon(enemy, eData, time);
       } else if (eData.isInspector) {
         // Se mueve y ataca él solo: ver systems/inspector.js.
@@ -460,15 +444,16 @@ export const EnemyMethods = {
         const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
 
         if (eData.isTolcrap) {
-          this.applyTolcrapDirectionSprite(enemy, vx, enemy.body.velocity.y);
+          this.applyTolcrapDirectionSprite(enemy, eData, vx, enemy.body.velocity.y, dt);
           eData.sawTimer = (eData.sawTimer ?? 1.4) - dt;
           if (eData.sawTimer <= 0) {
-            eData.sawTimer = 2.6;
+            eData.sawTimer = eData.sawInterval || 2.6;
             this.fireTolcrapSaw(enemy);
           }
           eData.giantSawTimer = (eData.giantSawTimer ?? 2.3) - dt;
           if (eData.giantSawTimer <= 0) {
-            eData.giantSawTimer = Phaser.Math.FloatBetween(2.4, 4.4);
+            const [gMin, gMax] = eData.giantSaw || [2.4, 4.4];
+            eData.giantSawTimer = Phaser.Math.FloatBetween(gMin, gMax);
             this.fireTolcrapGiantSaw(enemy);
           }
         } else {

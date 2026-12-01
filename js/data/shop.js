@@ -1,5 +1,13 @@
 // @ts-nocheck
 // Mejoras permanentes de la tienda (máquina expendedora).
+//   perLevel   lo que da cada nivel. Es el ÚNICO sitio con ese número: los textos de la tienda y las
+//              estadísticas al empezar el turno (getDefaultStats en SurvivorScene.js) lo leen de aquí.
+//   baseCost / stepCost   precio del nivel N = baseCost + N * stepCost.
+// Las mejoras permanentes ayudan, pero no sustituyen a jugar bien (como los power-ups de Vampire
+// Survivors): con todo al máximo el turno debe seguir pidiendo atención.
+
+const pct = (v) => `${Math.round(v * 100)}%`;
+const num = (v) => String(Number(v.toFixed(2))).replace('.', ',');
 
 export const SHOP_UPGRADES = [
   {
@@ -7,8 +15,9 @@ export const SHOP_UPGRADES = [
     icon: '❤️',
     name: 'Paciencia',
     desc: 'Aumenta tus puntos de salud máxima al iniciar cada turno.',
-    effectLabel: '+15 PS máximos por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${lvl * 15} PS máximos`,
+    perLevel: 10, // PS máximos
+    effectLabel: (v) => `+${v} PS máximos por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: +${total} PS máximos`,
     baseCost: 25,
     stepCost: 20,
     maxLevel: 5
@@ -18,8 +27,9 @@ export const SHOP_UPGRADES = [
     icon: '🥾',
     name: 'Zapatos de seguridad',
     desc: 'Incrementa tu velocidad base de desplazamiento por el perímetro.',
-    effectLabel: '+8% velocidad inicial por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${lvl * 8}% velocidad inicial`,
+    perLevel: 0.05, // +5 % de velocidad
+    effectLabel: (v) => `+${pct(v)} velocidad inicial por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} velocidad inicial`,
     baseCost: 30,
     stepCost: 25,
     maxLevel: 5
@@ -29,8 +39,9 @@ export const SHOP_UPGRADES = [
     icon: '💥',
     name: 'SD Abierto',
     desc: 'Potencia el daño base de tu armamento desde el primer segundo.',
-    effectLabel: '+15% daño inicial por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${lvl * 15}% daño inicial`,
+    perLevel: 0.05, // +5 % de daño (como Might en Vampire Survivors: +25 % al máximo)
+    effectLabel: (v) => `+${pct(v)} daño inicial por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} daño inicial`,
     baseCost: 35,
     stepCost: 30,
     maxLevel: 5
@@ -40,8 +51,9 @@ export const SHOP_UPGRADES = [
     icon: '🛡️',
     name: 'Veteranía',
     desc: 'Reduce de forma permanente todo el daño recibido por impactos.',
-    effectLabel: '+5% reducción de daño por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: -${lvl * 5}% daño recibido`,
+    perLevel: 0.03, // -3 % de daño recibido
+    effectLabel: (v) => `+${pct(v)} reducción de daño por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: -${pct(total)} daño recibido`,
     baseCost: 40,
     stepCost: 35,
     maxLevel: 5
@@ -51,8 +63,9 @@ export const SHOP_UPGRADES = [
     icon: '⚡',
     name: 'Deberías de saberlo...',
     desc: 'Incrementa el valor base de cada cristal de experiencia recogido en partida.',
-    effectLabel: '+15% valor XP base por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${lvl * 15}% valor XP base`,
+    perLevel: 0.03, // +3 % de XP (como Growth en Vampire Survivors: +15 % al máximo)
+    effectLabel: (v) => `+${pct(v)} valor XP base por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} valor XP base`,
     baseCost: 35,
     stepCost: 30,
     maxLevel: 5
@@ -62,8 +75,9 @@ export const SHOP_UPGRADES = [
     icon: '🔄',
     name: 'Cambio de papel',
     desc: 'Permite reimprimir el ticket de mejoras para obtener opciones distintas.',
-    effectLabel: '+1 re-tirada de ticket por partida por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: ${lvl} re-tirada${lvl === 1 ? '' : 's'} por partida`,
+    perLevel: 1, // re-tiradas por partida
+    effectLabel: (v) => `+${v} re-tirada de ticket por partida por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: ${total} re-tirada${total === 1 ? '' : 's'} por partida`,
     baseCost: 60,
     stepCost: 60,
     maxLevel: 3
@@ -73,8 +87,9 @@ export const SHOP_UPGRADES = [
     icon: '🕒',
     name: 'Tiempo de Descanso',
     desc: 'Regenera tu salud poco a poco durante el turno.',
-    effectLabel: '+0,3 PS por segundo por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${(lvl * 0.3).toFixed(1).replace('.', ',')} PS/s`,
+    perLevel: 0.15, // PS por segundo
+    effectLabel: (v) => `+${num(v)} PS por segundo por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: +${num(total)} PS/s`,
     baseCost: 40,
     stepCost: 35,
     maxLevel: 5
@@ -84,8 +99,9 @@ export const SHOP_UPGRADES = [
     icon: '🧲',
     name: 'Manos Largas',
     desc: 'Amplía el radio desde el que atraes gemas, chatarra y objetos del suelo.',
-    effectLabel: '+15% radio de recogida por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: +${lvl * 15}% radio de recogida`,
+    perLevel: 0.10, // +10 % de radio de recogida
+    effectLabel: (v) => `+${pct(v)} radio de recogida por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} radio de recogida`,
     baseCost: 30,
     stepCost: 25,
     maxLevel: 5
@@ -96,11 +112,19 @@ export const SHOP_UPGRADES = [
     icon: '<span class="icon-halo-heart">❤️</span>',
     name: 'Protocolo Lázaro',
     desc: 'Al caer en combate te reactivas con el 50% de la vida y una onda expansiva que aparta a los enemigos.',
-    effectLabel: '+1 resurrección por partida por nivel',
-    getCurrentBonusLabel: (lvl) => `Bonificación actual: ${lvl} resurrección${lvl === 1 ? '' : 'es'} por partida`,
+    perLevel: 1, // resurrecciones por partida
+    effectLabel: (v) => `+${v} resurrección por partida por nivel`,
+    getCurrentBonusLabel: (total) => `Bonificación actual: ${total} ${total === 1 ? 'resurrección' : 'resurrecciones'} por partida`,
     // La mejora más cara de la tienda: 600 el primer nivel y 1200 el segundo (1800 en total).
     baseCost: 600,
     stepCost: 600,
     maxLevel: 2
   }
 ];
+
+// Bonificación total de una mejora con los niveles comprados (levels: meta.levels).
+export function getShopBonus(levels, id) {
+  const upg = SHOP_UPGRADES.find(u => u.id === id);
+  if (!upg) return 0;
+  return Number(((levels?.[id] || 0) * upg.perLevel).toFixed(4));
+}

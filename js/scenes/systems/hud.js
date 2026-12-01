@@ -1,11 +1,11 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=34';
-import { PARTES } from '../../data/inspector.js?v=34';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=54';
+import { PARTES } from '../../data/inspector.js?v=54';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=54';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -38,7 +38,11 @@ const HUD_SLOTS = { x: HUD_PANEL.x + HUD_PANEL.w + 6, y: HUD_PANEL.y, size: 20, 
 const SLOT_COLORS = {
   weapon: { border: 0xf97316, fill: 0x2a1608 },
   passive: { border: 0x38bdf8, fill: 0x08182a },
-  maxed: 0xfacc15
+  maxed: 0xfacc15,
+  evolved: { border: 0xc084fc, fill: 0x2a0f3d },
+  // Evolución lista: el marco late entre estos dos colores
+  readyA: 0xfacc15,
+  readyB: 0xe879f9
 };
 
 export const HudMethods = {
@@ -171,6 +175,9 @@ export const HudMethods = {
   // otro con el nivel. Solo se redibujan cuando cambia algo (stats.slotVersion, ver syncSlotOrder).
   createHudSlots(fontStyle) {
     this.hudSlotGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH);
+    // Marco que late en los huecos con la evolución lista (se dibuja cada frame, solo esos huecos).
+    this.hudSlotPulseGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 1);
+    this.hudReadySlots = [];
     this.hudSlotItems = [];
     const { x, y, size, gap, rowGap } = HUD_SLOTS;
     const rows = [['weapon', MAX_WEAPON_SLOTS], ['passive', MAX_PASSIVE_SLOTS]];
@@ -199,12 +206,36 @@ export const HudMethods = {
     const show = this.isInActiveRun();
     const key = show ? `${st.slotVersion || 0}|${(st.weaponOrder || []).join(',')}|${(st.passiveOrder || []).join(',')}` : 'hidden';
     // Partida nueva = objeto stats nuevo: se redibuja aunque coincida la clave.
-    if (key === this._hudSlotsKey && this._hudSlotsStats === st) return;
-    this._hudSlotsKey = key;
-    this._hudSlotsStats = st;
+    if (key !== this._hudSlotsKey || this._hudSlotsStats !== st) {
+      this._hudSlotsKey = key;
+      this._hudSlotsStats = st;
+      this.redrawHudSlots(st, show);
+    }
+    this.drawHudSlotPulse();
+  },
 
+  // Marco dorado/morado que late en los huecos de armas con la evolución lista ("busca un cofre").
+  drawHudSlotPulse() {
+    const g = this.hudSlotPulseGraphics;
+    if (!g) return;
+    g.clear();
+    if (!this.hudReadySlots.length) return;
+    const t = (this.time.now || 0) / 1000;
+    const k = 0.5 + 0.5 * Math.sin(t * 6);
+    const color = k > 0.5 ? SLOT_COLORS.readyA : SLOT_COLORS.readyB;
+    const size = HUD_SLOTS.size;
+    this.hudReadySlots.forEach(it => {
+      g.lineStyle(2, color, 0.55 + 0.45 * k);
+      g.strokeRect(it.sx - 1, it.sy - 1, size + 2, size + 2);
+      g.lineStyle(1, 0xffffff, 0.25 * k);
+      g.strokeRect(it.sx - 2.5, it.sy - 2.5, size + 5, size + 5);
+    });
+  },
+
+  redrawHudSlots(st, show) {
     const g = this.hudSlotGraphics;
     g.clear();
+    this.hudReadySlots = [];
     if (!show) {
       this.hudSlotItems.forEach(it => { it.icon.setVisible(false); it.level.setVisible(false); });
       return;
@@ -224,7 +255,12 @@ export const HudMethods = {
       g.fillStyle(info ? colors.fill : 0x0b0f17, info ? 0.92 : 0.6);
       g.fillRect(it.sx, it.sy, size, size);
       if (info) {
-        const border = info.maxed ? SLOT_COLORS.maxed : colors.border;
+        if (info.evolved) {
+          g.fillStyle(SLOT_COLORS.evolved.fill, 0.95);
+          g.fillRect(it.sx, it.sy, size, size);
+        }
+        const border = info.evolved ? SLOT_COLORS.evolved.border : (info.maxed ? SLOT_COLORS.maxed : colors.border);
+        if (info.ready) this.hudReadySlots.push(it);
         g.lineStyle(1, 0x000000, 1);
         g.strokeRect(it.sx - 0.5, it.sy - 0.5, size + 1, size + 1);
         g.lineStyle(1, border, 1);
@@ -233,8 +269,9 @@ export const HudMethods = {
         g.fillStyle(0xffffff, 0.18);
         g.fillRect(it.sx + 1, it.sy + 1, size - 2, 1);
         it.icon.setText(info.icon).setVisible(true);
-        const label = info.maxed ? 'MAX' : String(info.level);
-        it.level.setText(label).setColor(info.maxed ? '#facc15' : '#ffffff').setVisible(true);
+        const label = info.evolved ? 'EVO' : (info.maxed ? 'MAX' : String(info.level));
+        const labelColor = info.evolved ? '#e9d5ff' : (info.maxed ? '#facc15' : '#ffffff');
+        it.level.setText(label).setColor(labelColor).setVisible(true);
       } else {
         // Hueco vacío: marco gris apagado
         g.lineStyle(1, 0x334155, 0.9);

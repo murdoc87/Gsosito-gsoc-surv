@@ -1,18 +1,26 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { getXpValueByTier } from '../../data/enemies.js?v=34';
-import { ZDRINK } from '../../data/powerups.js?v=34';
-import { getParteMult } from '../../data/inspector.js?v=34';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { getXpValueByTier } from '../../data/enemies.js?v=54';
+import { ZDRINK } from '../../data/powerups.js?v=54';
+import { getParteMult } from '../../data/inspector.js?v=54';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=54';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=54';
+import { track } from '../../achievements.js?v=54';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
 const GEM_MERGE_INTERVAL = 1;
 const GEM_MERGE_MIN = 30;
 const GEM_MERGE_VIEW_PAD = 80;
+
+// Probabilidad de que un enemigo normal suelte chatarra (2 de valor). Va en su propia franja,
+// detrás de la gema de XP (que sigue saliendo el 77 % de las veces): el resto de las veces, nada.
+// Antes era un 22,8 % y se ganaban más de 1.500 por turno; la expendedora entera cuesta 5.335.
+const XP_DROP_UNTIL = 0.772;
+const SCRAP_DROP_CHANCE = 0.09;
 
 export const CombatMethods = {
   // opts.noCrit: daño que nunca es crítico (bomba, onda de Revivir).
@@ -62,6 +70,13 @@ export const CombatMethods = {
       }
 
       this.kills++;
+      track('kill', {
+        type: eData.type,
+        golden: eData.isGolden,
+        boss: eData.isBoss,
+        tolcrapFast: Boolean(eData.isTolcrap) && this.elapsedTime - (eData.spawnedAt || 0) <= 40,
+        corrupt: wasCorruptOperator
+      });
       if (eData.isBoss) this.bossKills++;
       this.score += eData.xp * 20;
       AudioSys.kill();
@@ -113,10 +128,10 @@ export const CombatMethods = {
       } else {
         // Suerte: amplía la probabilidad de botiquín, imán, ZDRINK y bomba (la de chatarra no cambia).
         const luck = this.player.getData('stats')?.luck || 1;
-        const pMed = 0.012 * luck;
-        const pMag = pMed + 0.007 * luck;
+        const pMed = 0.009 * luck;
+        const pMag = pMed + 0.005 * luck;
         const pDrink = pMag + ZDRINK.dropChance * luck;
-        const pBomb = pDrink + 0.003 * luck;
+        const pBomb = pDrink + 0.0022 * luck;
         const r = Math.random();
         if (r < pMed) {
           const med = this.gems.create(enemy.x, enemy.y, 'medkit').setDepth(getWorldEntityDepth(enemy.y, -5));
@@ -130,7 +145,7 @@ export const CombatMethods = {
         } else if (r < pBomb) {
           const bmb = this.gems.create(enemy.x, enemy.y, 'bomb_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
           bmb.setData('gem', { type: 'bomb_drop', value: 0 });
-        } else if (r < 0.772) {
+        } else if (r < XP_DROP_UNTIL) {
           const xpDrop = this.rollXpTierDrop(eData);
           const gem = this.gems.create(enemy.x, enemy.y, 'bolt')
             .setDepth(getWorldEntityDepth(enemy.y, -5))
@@ -141,14 +156,15 @@ export const CombatMethods = {
             tier: xpDrop.tier,
             value: xpDrop.value
           });
-        } else {
+        } else if (r < XP_DROP_UNTIL + SCRAP_DROP_CHANCE) {
           const chapaTex = this.resolveCustomOrFallbackTexture('chapa', 'chapa_fallback');
           const scrap = this.gems.create(enemy.x, enemy.y, chapaTex)
             .setDepth(getWorldEntityDepth(enemy.y, -5))
             .setDisplaySize(16, 16);
           scrap.setData('gem', {
             type: 'scrap_chapa',
-            value: 2
+            value: 2,
+            source: 'enemies'
           });
         }
       }
@@ -157,10 +173,26 @@ export const CombatMethods = {
     }
   },
 
+  // Cofres de jefe que hay en el suelo (también los de evolución).
+  countChestsOnGround() {
+    let n = 0;
+    const gems = this.gems.getChildren();
+    for (let i = 0; i < gems.length; i++) {
+      if (gems[i].active && gems[i].getData('gem')?.type === 'boss_chest') n++;
+    }
+    return n;
+  },
+
   // Botín del enemigo dorado: una gema roja de XP y 3 chapas (6 de chatarra), con un estallido dorado.
+  // Si hay una evolución lista (y no hay ya un cofre esperando para ella), suelta además un cofre de evolución.
   dropGoldenEnemyLoot(enemy, eData) {
     const x = enemy.x;
     const y = enemy.y;
+    const st = this.player.getData('stats');
+    if (getReadyEvolutions(st).length > this.countChestsOnGround()) {
+      this.spawnBossLootChest(x + 20, y - 6, 6);
+      this.addFloatingText(x, y - 46, '🧬 ¡COFRE DE EVOLUCIÓN!', '#e879f9');
+    }
     const gem = this.gems.create(x, y, 'bolt')
       .setDepth(getWorldEntityDepth(y, -5))
       .setTint(0xef4444)
@@ -175,7 +207,7 @@ export const CombatMethods = {
       const scrap = this.gems.create(sx, sy, chapaTex)
         .setDepth(getWorldEntityDepth(sy, -5))
         .setDisplaySize(16, 16);
-      scrap.setData('gem', { type: 'scrap_chapa', value: 2 });
+      scrap.setData('gem', { type: 'scrap_chapa', value: 2, source: 'golden' });
     }
 
     const ring = this.add.circle(x, y, 10, 0xfacc15, 0.35)
@@ -212,6 +244,9 @@ export const CombatMethods = {
     const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult'));
     st.hp -= dmg;
     st.invulnTimer = 0.5;
+    track('hit');
+    // Informe del turno: daño por origen (opts.source; sin él, ataques especiales de los jefes).
+    this.addReportDamage(opts.source || 'Ataques de jefes', dmg);
     this.cameras.main.shake(150, opts.shakeIntensity ?? 0.01);
     AudioSys.hurt();
     this.addFloatingText(this.player.x, this.player.y - 22, `-${dmg}`, opts.color || '#ef4444');
@@ -226,13 +261,14 @@ export const CombatMethods = {
         this.endGame();
       }
     }
-    return true;
+    return dmg; // daño aplicado (>= 1): sirve como true y para el informe del turno
   },
 
   // Protocolo Lázaro: vuelve con el 50 % de la vida, 2 s de invulnerabilidad y una onda expansiva
   // que daña y aparta a los enemigos cercanos y destruye los proyectiles enemigos de la zona.
   revivePlayer(st) {
     st.revives = Math.max(0, (st.revives || 0) - 1);
+    track('revive');
     st.hp = Math.max(1, Math.round(st.maxHp * 0.5));
     st.invulnTimer = 2;
 
@@ -290,7 +326,9 @@ export const CombatMethods = {
   onPlayerHit(player, enemy) {
     const eData = enemy.getData('enemy');
     if (!eData) return;
-    this.damagePlayer(eData.damage);
+    const hit = this.damagePlayer(eData.damage, { source: this.getDamageSourceLabel(eData) });
+    // Logro "Simulacro superado": la estampida de ¡EVACUACIÓN! te ha tocado.
+    if (hit && eData.isStampede) track('stampede_hit');
   },
 
   onEnemyProjectileHit(player, saw) {
@@ -300,7 +338,7 @@ export const CombatMethods = {
     if (!st || !pData) return;
 
     this.releaseProjectile(saw);
-    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012 });
+    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes del Inspector' : 'Proyectiles' });
     // Hojas del Inspector: además del daño, te ponen un parte.
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
   },
@@ -362,15 +400,17 @@ export const CombatMethods = {
       const amount = Math.max(1, Number(gData.value) || 10);
       const healAmount = Math.max(15, Math.round(st.maxHp * 0.25));
       st.hp = Math.min(st.maxHp, st.hp + healAmount);
-      this.runChapasCollected = (this.runChapasCollected || 0) + amount;
+      this.addRunChapas(amount, 'chests');
       this.score += amount * 35;
       AudioSys.chestPickup();
       this.cameras.main.flash(240, 250, 204, 21, false);
       this.cameras.main.shake(140, 0.008);
       this.playChestRewardCelebration(gem.x, gem.y, amount, healAmount);
+      // Momento cofre: si hay una evolución lista, se entrega aquí (una por cofre).
+      this.grantReadyEvolution();
     } else if (gData.type === 'scrap_chapa') {
       const amount = Math.max(1, Number(gData.value) || 1);
-      this.runChapasCollected = (this.runChapasCollected || 0) + amount;
+      this.addRunChapas(amount, gData.source || 'enemies');
       this.score += amount * 25;
       AudioSys.scrapPickup();
       this.addFloatingText(player.x, player.y - 18, `+${amount} CHATARRA`, '#fde047');

@@ -1,12 +1,15 @@
 // @ts-nocheck
-// XP, subidas de nivel, ticket térmico y fusión de armas.
+// XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { canFuseWeapons, getUpgradeTagLabel, isUpgradeAvailable, syncSlotOrder, countOwnedWeapons, countOwnedPassives, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=34';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=34';
-import { checkOrientation } from '../../orientation.js?v=34';
-import { formatTime } from '../../utils.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=54';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=54';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=54';
+import { track } from '../../achievements.js?v=54';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=54';
+import { checkOrientation } from '../../orientation.js?v=54';
+import { formatTime } from '../../utils.js?v=54';
 
 // Sube un nivel y encola su ticket.
 // Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
@@ -65,6 +68,7 @@ export const LevelUpMethods = {
     const availableUpgrades = UPGRADES.filter(u => isUpgradeAvailable(u, st));
 
     const rareFourChoice = availableUpgrades.length >= 4 && Math.random() < 0.035;
+    if (rareFourChoice) track('golden_ticket');
     const optionCount = rareFourChoice ? 4 : 3;
     // Si no hay suficientes mejoras (todo al máximo), se completa con opciones de relleno (cura / chatarra).
     const fillWithFallbacks = (list) => {
@@ -138,6 +142,11 @@ export const LevelUpMethods = {
       allOptionButtons = [];
       pool.forEach((upg, idx) => {
         const tagText = getUpgradeTagLabel(upg, st);
+        // Marca 🧬 si esta mejora es ingrediente de una evolución (así se descubren las recetas).
+        const evoHints = getEvolutionHints(upg, st);
+        const evoHtml = evoHints.length
+          ? `<div class="thermal-evo-hint">🧬 ${evoHints.map(ev => `${ev.icon} ${ev.name}`).join(' · ')}</div>`
+          : '';
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -149,6 +158,7 @@ export const LevelUpMethods = {
           </div>
           <div class="thermal-title">0${idx + 1}. ${upg.title}</div>
           <div class="thermal-desc">${upg.desc}</div>
+          ${evoHtml}
         `;
         btn.onclick = (e) => {
           e.stopPropagation();
@@ -157,28 +167,17 @@ export const LevelUpMethods = {
           if (rerollBtn) rerollBtn.disabled = true;
           removeDomElement('fusion-evolution-modal');
 
-          st.upgradeCounts = st.upgradeCounts || {};
-          st.upgradeCounts[upg.id] = (Number(st.upgradeCounts[upg.id]) || 0) + 1;
-          upg.apply(st, this);
-          const triggeredFusion = this.checkAndTriggerFusion(st);
-          // Huecos del HUD (la fusión junta láser + Domo-Fish en un solo hueco).
-          syncSlotOrder(st);
-          this.syncDrones(st.dronesEnabled ? st.orbitals : 0);
+          track('pick', { newWeapon: Boolean(upg.activator), passive: Boolean(upg.passive) });
+          applyUpgradePick(upg, st, this);
           this._currentTicketHasFireworks = false;
           this.clearFireworks();
           levelupScreen.classList.add('hidden');
 
-          if (triggeredFusion) {
-            this.physics.pause();
-            this.gameState = 'FUSION_MODAL';
-            this.updatePauseButtonVisibility();
-          } else {
-            this._pausedByPortrait = false;
-            this.gameState = 'PLAYING';
-            this.physics.resume();
-            this.updatePauseButtonVisibility();
-            checkOrientation();
-          }
+          this._pausedByPortrait = false;
+          this.gameState = 'PLAYING';
+          this.physics.resume();
+          this.updatePauseButtonVisibility();
+          checkOrientation();
         };
         allOptionButtons.push(btn);
         itemsList.appendChild(btn);
@@ -192,8 +191,30 @@ export const LevelUpMethods = {
     levelupScreen.classList.remove('hidden');
   },
 
-  // --- NOTIFICACIÓN MODAL ESPECTACULAR DE FUSIÓN DE ARMAMENTO ---
-  showFusionUnlockBanner() {
+  // ---------------------------------------------------------------------------
+  // EVOLUCIONES (las reglas están en data/evolutions.js; se entregan en cofres, ver combat.js)
+  // ---------------------------------------------------------------------------
+
+  // Entrega UNA evolución por cofre, al azar entre las que estén listas (las demás esperan al
+  // siguiente cofre). Devuelve el arma evolucionada o null.
+  // opts.silent: sin modal (p. ej. el cofre del Operador, que la enseña en su propio aviso).
+  grantReadyEvolution(opts = {}) {
+    const st = this.player.getData('stats');
+    const ready = getReadyEvolutions(st);
+    if (ready.length === 0) return null;
+    const w = ready[Math.floor(Math.random() * ready.length)];
+    applyEvolution(w, st);
+    track('evolution', { id: w.evolution.id });
+    this.checkAndNotifyAchievements();
+    syncSlotOrder(st);
+    if (!opts.silent) this.showEvolutionModal(w);
+    return w;
+  },
+
+  // --- MODAL ESPECTACULAR DE EVOLUCIÓN DE ARMAMENTO (generado a partir de la ficha del arma) ---
+  showEvolutionModal(w) {
+    const evo = w.evolution;
+    const st = this.player.getData('stats');
     this._pausedByPortrait = false;
     this.gameState = 'FUSION_MODAL';
     this.physics.pause();
@@ -204,24 +225,30 @@ export const LevelUpMethods = {
     this.cameras.main.shake(260, 0.014);
     AudioSys.fusionUnlock();
 
+    // Ingredientes: el arma al máximo + la pasiva o las otras armas de la receta.
+    const ingredient = (icon, name, sub, color) =>
+      `<div class="fusion-ingredient">${icon} ${name}<br><span style="color:${color};font-size:10px;">${sub}</span></div>`;
+    const parts = [ingredient(w.icon, w.name, 'NV. MAX', '#facc15')];
+    if (evo.passive) {
+      const p = getPassiveSlotInfo(evo.passive, st);
+      parts.push(ingredient(p.icon, p.name, 'PASIVA', '#38bdf8'));
+    }
+    Object.entries(evo.requiresWeapons || {}).forEach(([id, lvl]) => {
+      const other = WEAPON_BY_ID.get(id);
+      if (other) parts.push(ingredient(other.icon, other.name, `NV. ${lvl}+`, '#38bdf8'));
+    });
+    const plus = '<div style="font-size:18px;color:#facc15;font-weight:900;">+</div>';
+    const heroRow = `${parts[0]}${plus}<div class="fusion-result-icon">${evo.icon}</div>${parts.slice(1).map(p => plus + p).join('')}`;
+
     removeDomElement('fusion-evolution-modal');
     const modal = document.createElement('div');
     modal.id = 'fusion-evolution-modal';
-
     modal.innerHTML = `
       <div id="fusion-evolution-card">
         <div class="fusion-badge">⚡ EVOLUCIÓN DE ARMAMENTO DESBLOQUEADA ⚡</div>
-        <div class="fusion-hero-row">
-          <div class="fusion-ingredient">🔴 Láser<br><span style="color:#facc15;font-size:10px;">NV. 5+</span></div>
-          <div style="font-size:18px;color:#facc15;font-weight:900;">+</div>
-          <div class="fusion-result-icon">🟡⚡</div>
-          <div style="font-size:18px;color:#facc15;font-weight:900;">+</div>
-          <div class="fusion-ingredient">🔮 Domo-Fish<br><span style="color:#38bdf8;font-size:10px;">NV. 5+</span></div>
-        </div>
-        <div class="fusion-title">RAYO OMEGA SOLAR</div>
-        <div class="fusion-desc">
-          Trás revisión de EULEN, tus dos sistemas láser se han fundido en un único plasma dorado: emite un <strong>anillo giratorio de 360°</strong> con perforación y dispara <strong>ráfagas concentradas</strong> contra el objetivo más cercano.
-        </div>
+        <div class="fusion-hero-row">${heroRow}</div>
+        <div class="fusion-title">${evo.name.toUpperCase()}</div>
+        <div class="fusion-desc">${evo.desc}</div>
         <button id="fusion-accept-btn" type="button">¡Tomo nota, gracias por la información! ▶</button>
       </div>
     `;
@@ -229,7 +256,7 @@ export const LevelUpMethods = {
     document.body.appendChild(modal);
 
     let closed = false;
-    const closeFusionModal = (e) => {
+    const closeModal = (e) => {
       if (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -250,17 +277,8 @@ export const LevelUpMethods = {
       acceptBtn.style.pointerEvents = 'auto';
       acceptBtn.style.position = 'relative';
       acceptBtn.style.zIndex = '2';
-      acceptBtn.onclick = closeFusionModal;
+      acceptBtn.onclick = closeModal;
     }
-  },
-
-  checkAndTriggerFusion(st) {
-    if (!canFuseWeapons(st)) return false;
-    st.fusionActive = true;
-    st.fusionTimer = 0.05;
-    st.domoFish.enabled = false;
-    this.showFusionUnlockBanner();
-    return true;
   },
 
   // Cuenta atrás de espera y apertura de tickets pendientes. Devuelve false si se ha abierto uno.

@@ -9,10 +9,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=34';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=54';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=54';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -36,7 +36,7 @@ export const InspectorMethods = {
       .setDepth(getEnemyDepth({ y: pos.y }, true));
     const maxHp = Math.round(INSPECTOR.baseHp * Math.max(1, diff));
     boss.setData('enemy', {
-      name: 'INSPECTOR DE EULEN',
+      name: 'INSPECTOR DE OWLEN',
       hp: maxHp,
       maxHp,
       speed: INSPECTOR.speed[0],
@@ -68,8 +68,8 @@ export const InspectorMethods = {
 
     AudioSys.hordeAlert();
     this.cameras.main.shake(220, 0.01);
-    this.showHordeBanner('📋 ¡INSPECCIÓN SORPRESA! 📋', '#facc15');
-    this.addFloatingText(this.player.x, this.player.y - 40, '📋 INSPECTOR DE EULEN: «A ver ese uniforme...»', '#fde047');
+    this.showHordeBanner('📋 ¡INSPECCIÓN TECNICA SORPRESA! 📋', '#facc15');
+    this.addFloatingText(this.player.x, this.player.y - 40, '📋 INSPECTOR DE OWLEN: «A ver ese checklist...»', '#fde047');
     this.inspectorPaperBurst(pos.x, pos.y, 18);
   },
 
@@ -338,7 +338,7 @@ export const InspectorMethods = {
     const ai = eData.ai;
     ai.phase = 2;
     ai.index = 0;
-    eData.name = 'INSPECTOR DE EULEN · INSPECCIÓN EXHAUSTIVA';
+    eData.name = 'INSPECTOR DE OWLEN · INSPECCIÓN EXHAUSTIVA';
     eData.baseTint = 0xffcfc4;
     eData.damageTakenMult = 0.3; // mientras se enfada
     if (!(eData.hitFlashTimer > 0)) this.restoreEnemyTint(boss);

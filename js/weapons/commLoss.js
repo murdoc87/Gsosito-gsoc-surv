@@ -1,0 +1,143 @@
+// @ts-nocheck
+// Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
+// Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
+import Phaser from '../phaser.js?v=54';
+import { AudioSys } from '../audio.js?v=54';
+
+const ICON = '📡';
+
+// Apagón General: para que no sea un aturdimiento permanente, va más lento y aturde algo menos.
+const BLACKOUT = { minCooldown: 10, cooldownMult: 2, maxStun: 3.5, screenPad: 40 };
+
+// Aturde a un enemigo. Devuelve false si no se ha podido (Operador Corrupto inmune).
+function stunEnemy(scene, target, baseStun, showText) {
+  const d = target.getData('enemy');
+  if (!d || d.hp <= 0) return false;
+  let duration = d.isBoss ? Math.max(1.0, baseStun * 0.55) : baseStun;
+  // El Operador Corrupto solo se aturde un momento y luego es inmune unos segundos.
+  if (d.isCorruptOperator) {
+    duration = scene.getCorruptStunDuration(d);
+    if (duration <= 0) {
+      scene.addFloatingText(target.x, target.y - 24, '🛡️ ¡SEÑAL BLINDADA!', '#94a3b8');
+      return false;
+    }
+  }
+  d.stunTimer = Math.max(d.stunTimer || 0, duration);
+  target.setVelocity(0, 0);
+  if (showText) scene.addFloatingText(target.x, target.y - 24, '📡 ¡SIN SEÑAL!', '#38bdf8');
+  return true;
+}
+
+function fireCommLossAttack(scene, st, enemies) {
+  const cl = st.commLoss;
+  const candidates = enemies.filter(e => {
+    if (!e.active) return false;
+    const d = e.getData('enemy');
+    return d && d.hp > 0;
+  });
+  if (candidates.length === 0) return;
+
+  const minT = Math.max(1, cl.minTargets || 1);
+  const maxT = Math.max(minT, cl.maxTargets || 2);
+  const count = Math.min(candidates.length, Phaser.Math.Between(minT, maxT));
+  const baseStun = cl.stunDuration || 2.4;
+  Phaser.Utils.Array.Shuffle(candidates).slice(0, count).forEach(t => stunEnemy(scene, t, baseStun, true));
+  AudioSys.commLossStun();
+}
+
+// Apagón General: todos los enemigos visibles (con un pequeño margen) se quedan sin señal.
+function fireBlackout(scene, st, enemies) {
+  const cl = st.commLoss;
+  const view = scene.cameras.main.worldView;
+  const pad = BLACKOUT.screenPad;
+  const baseStun = Math.min(cl.stunDuration || 2.4, BLACKOUT.maxStun);
+  let stunned = 0;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    if (!e.active) continue;
+    if (e.x < view.x - pad || e.x > view.right + pad || e.y < view.y - pad || e.y > view.bottom + pad) continue;
+    if (stunEnemy(scene, e, baseStun, false)) stunned++;
+  }
+  // Fundido a oscuro: como si se fuera la luz.
+  scene.cameras.main.flash(420, 8, 10, 24, false);
+  scene.addFloatingText(scene.player.x, scene.player.y - 30, `🌑 ¡APAGÓN GENERAL! (${stunned})`, '#a5b4fc');
+  AudioSys.commLossStun();
+}
+
+export const COMM_LOSS = {
+  id: 'comm_loss',
+  name: 'Pérdida de comunicación',
+  icon: ICON,
+
+  initStats: () => ({
+    commLoss: { enabled: false, level: 0, cooldown: 8, minTargets: 1, maxTargets: 2, stunDuration: 2.4, timer: 0 }
+  }),
+  isActive: (p) => Boolean(p.commLoss?.enabled),
+
+  upgrades: [
+    {
+      id: 'comm_loss_attack',
+      activator: true,
+      maxLevel: 1,
+      icon: ICON,
+      title: 'Pérdida de comunicación parcial',
+      desc: 'Cada 8s desconecta y aturde en el sitio a 1-2 enemigos aleatorios',
+      requires: (p) => !p.commLoss?.enabled,
+      apply: (p) => {
+        Object.assign(p.commLoss, { enabled: true, level: 1, cooldown: 8, minTargets: 1, maxTargets: 2, stunDuration: 2.4, timer: 0.8 });
+      }
+    },
+    {
+      id: 'comm_loss_cd',
+      maxLevel: 5,
+      icon: ICON,
+      title: 'Interferencia Continua',
+      desc: 'Reduce el tiempo de recarga de Pérdida de comunicación parcial',
+      requires: (p) => Boolean(p.commLoss?.enabled) && (p.commLoss.cooldown || 8) > 3.2,
+      apply: (p) => { p.commLoss.cooldown = Math.max(3.2, Number((p.commLoss.cooldown * 0.82).toFixed(2))); }
+    },
+    {
+      id: 'comm_loss_targets',
+      maxLevel: 5,
+      icon: ICON,
+      title: 'Caída de Red Masiva',
+      desc: 'Aumenta el número aleatorio de enemigos stuneados por pulso (+1/+2)',
+      requires: (p) => Boolean(p.commLoss?.enabled) && (p.commLoss.maxTargets || 2) < 12,
+      apply: (p) => {
+        p.commLoss.minTargets = Math.min(8, (p.commLoss.minTargets || 1) + 1);
+        p.commLoss.maxTargets = Math.min(12, (p.commLoss.maxTargets || 2) + 2);
+      }
+    },
+    {
+      id: 'comm_loss_duration',
+      maxLevel: 5,
+      icon: ICON,
+      title: 'Reconexión Lenta',
+      desc: 'Aumenta la duración del aturdimiento por pérdida de señal (+0.7s)',
+      requires: (p) => Boolean(p.commLoss?.enabled) && (p.commLoss.stunDuration || 2.4) < 6.0,
+      apply: (p) => { p.commLoss.stunDuration = Math.min(6.0, Number(((p.commLoss.stunDuration || 2.4) + 0.7).toFixed(2))); }
+    }
+  ],
+
+  update(scene, st, dt, rate, enemies) {
+    const cl = st.commLoss;
+    cl.timer = (cl.timer ?? 0) - dt * rate;
+    if (cl.timer > 0) return;
+    if (st.evolved?.comm_loss) {
+      cl.timer = Math.max(BLACKOUT.minCooldown, (cl.cooldown || 8) * BLACKOUT.cooldownMult);
+      fireBlackout(scene, st, enemies);
+    } else {
+      cl.timer = cl.cooldown || 8;
+      fireCommLossAttack(scene, st, enemies);
+    }
+  },
+
+  evolution: {
+    id: 'apagon',
+    name: 'Apagón General',
+    icon: '🌑',
+    desc: `Cada ${BLACKOUT.minCooldown} s se va la luz: <strong>aturde a TODOS los enemigos de la pantalla</strong> (los jefes, menos tiempo).`,
+    passive: 'luck', // Suerte
+    apply: (p) => { p.commLoss.timer = Math.min(p.commLoss.timer, 1); }
+  }
+};

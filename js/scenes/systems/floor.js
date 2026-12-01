@@ -10,9 +10,9 @@
 //      sin cortes.
 //   2. Coloca sus detalles (grietas, papeles...) con una semilla sacada de sus coordenadas y de la
 //      semilla de la partida, respetando las zonas de cada tipo (nada de manchas de aceite en las aceras).
-import { FLOOR } from '../../data/floor.js?v=34';
-import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=34';
-import { getCityArt } from '../../cityTextures.js?v=34';
+import { FLOOR } from '../../data/floor.js?v=54';
+import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=54';
+import { getCityArt } from '../../cityTextures.js?v=54';
 
 const CITY_DEPTH = 0;   // dentro de la capa: la ciudad debajo...
 const DECAL_DEPTH = 5;  // ...y los detalles encima
@@ -135,7 +135,8 @@ export const FloorMethods = {
   // CIUDAD
   // ---------------------------------------------------------------------------
 
-  // ¿Qué hay en (x, y)? 'road' calzada · 'sidewalk' acera · 'plaza' zona peatonal · 'lot' descampado.
+  // ¿Qué hay en (x, y)? 'road' calzada · 'sidewalk' acera · y dentro de las manzanas:
+  // 'plaza' zona peatonal · 'parking' aparcamiento · 'lot' solar de tierra.
   getFloorZone(x, y) {
     const C = FLOOR.city;
     if (!C || !C.enabled) return 'lot';
@@ -147,11 +148,16 @@ export const FloorMethods = {
     if (dx <= C.roadHalf + C.sidewalk || dy <= C.roadHalf + C.sidewalk) return 'sidewalk';
     const bx = Math.floor((x - C.originX) / C.block);
     const by = Math.floor((y - C.originY) / C.block);
-    return this.isPlazaBlock(bx, by) ? 'plaza' : 'lot';
+    return this.getBlockKind(bx, by);
   },
 
-  isPlazaBlock(bx, by) {
-    return hashFloat(this._floorSeed ^ 0x9e3779b9, bx, by) < FLOOR.city.plazaChance;
+  // Tipo de manzana (sorteado con la semilla de la partida): 'plaza', 'parking' o 'lot'.
+  getBlockKind(bx, by) {
+    const C = FLOOR.city;
+    const r = hashFloat(this._floorSeed ^ 0x9e3779b9, bx, by);
+    if (r < C.plazaChance) return 'plaza';
+    if (r < C.plazaChance + (C.parkingChance || 0)) return 'parking';
+    return 'lot';
   },
 
   // Qué hay al llegar a un cruce: 'stop', 'yield' o nada. `dir` distingue las 4 llegadas.
@@ -218,11 +224,19 @@ export const FloorMethods = {
       g.restore();
     };
 
-    // 1. Zonas peatonales (interior de las manzanas elegidas)
+    // 1. Interior de las manzanas: plaza (adoquines), solar (tierra) o aparcamiento (asfalto, que es
+    //    la base, con filas de plazas pintadas).
     for (let j = jMin; j < jMax; j++) {
       for (let k = kMin; k < kMax; k++) {
-        if (!this.isPlazaBlock(k, j)) continue;
-        strip(art.plaza, RX(k) + reach, RY(j) + reach, RX(k + 1) - reach, RY(j + 1) - reach, 0, 0);
+        const bx0 = RX(k) + reach;
+        const by0 = RY(j) + reach;
+        const bx1 = RX(k + 1) - reach;
+        const by1 = RY(j + 1) - reach;
+        if (!overlaps(bx0, by0, bx1, by1)) continue;
+        const kind = this.getBlockKind(k, j);
+        if (kind === 'plaza') strip(art.plaza, bx0, by0, bx1, by1, 0, 0);
+        else if (kind === 'lot') strip(art.dirt, bx0, by0, bx1, by1, 0, 0);
+        else this.drawParkingBays(stamp, strip, art, bx0, by0, bx1, by1);
       }
     }
 
@@ -303,6 +317,25 @@ export const FloorMethods = {
     const img = this.add.image(x0, y0, texKey).setOrigin(0, 0);
     img.setData('floorTex', texKey);
     return img;
+  },
+
+  // Aparcamiento: dos filas de plazas junto a los bordes norte y sur, y una doble fila en el centro.
+  // Cada fila: rayas cada parkingBayWidth px y una línea de fondo.
+  drawParkingBays(stamp, strip, art, x0, y0, x1, y1) {
+    const C = FLOOR.city;
+    const W = C.parkingBayWidth || 44;
+    const D = C.parkingBayDepth || 72;
+    const margin = 24;
+    const midY = Math.round((y0 + y1) / 2);
+    // [y del borde de la fila, sentido de las plazas (+1 hacia abajo, -1 hacia arriba)]
+    const rows = [[y0 + 8, 1], [y1 - 8, -1], [midY - 2, -1], [midY + 2, 1]];
+    rows.forEach(([edgeY, dir]) => {
+      const lineY = edgeY + dir * (D / 2);
+      for (let x = x0 + margin; x <= x1 - margin; x += W) stamp(art.bayLine, x, lineY);
+      // Línea de fondo de la fila (en el borde)
+      const ly = dir > 0 ? edgeY : edgeY - 3;
+      strip(art.bayEnd, x0 + margin, ly, x1 - margin + 3, ly + 3, 0, ly);
+    });
   },
 
   // ---------------------------------------------------------------------------

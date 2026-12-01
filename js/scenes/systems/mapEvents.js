@@ -1,194 +1,110 @@
 // @ts-nocheck
-// Eventos del mapa. De momento: ¡EVACUACIÓN! (estampida en línea recta, ver data/mapEvents.js).
+// ORGANIZADOR DE EVENTOS DEL MAPA
+// ===============================
+// Programa al empezar la partida los eventos aleatorios del guion del turno (mapEvents en
+// js/data/shifts/) y los lanza cuando les toca, de uno en uno. Cada evento vive en su propio
+// archivo de systems/.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 //
-// Fases del evento:
-//   1. warning: sirena, banner y carril marcado en el suelo (pasa por donde estaba el jugador).
-//   2. running: la estampida cruza el carril. El movimiento de cada enemigo lo hace updateEnemies()
-//      (eData.isStampede) y él mismo los retira al salir por el otro lado.
-//   El carril se queda marcado, más tenue, hasta que pasa el último.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { EVACUATION } from '../../data/mapEvents.js?v=34';
-import { WORLD_BASE_DEPTH } from '../../utils.js?v=34';
+// CÓMO AÑADIR UN EVENTO
+//  1. Añade una entrada a mapEvents en el guion de los turnos donde salga (js/data/shifts/),
+//     con su id, ventanas y probabilidad.
+//  2. Crea systems/eventMiEvento.js con sus métodos:
+//       start()            lo empieza y devuelve su estado (un objeto cualquiera).
+//       update(estado, dt) opcional: se llama cada frame mientras se juega; devuelve false al terminar.
+//                          Sin update, el evento termina cuando él mismo llame a this.finishMapEvent().
+//       clear()            opcional: quita sus gráficos (al terminar la partida, volver al menú...).
+//       hide()             opcional: oculta sus gráficos mientras el jugador está en la Sala CRA.
+//  3. Registra esos métodos en EVENT_HANDLERS (abajo) y añade el archivo en SurvivorScene.js
+//     (import y Object.assign), como eventEvacuation.js.
+import { MIN_EVENT_GAP, EVENT_HORDE_DELAY } from '../../data/mapEvents.js?v=54';
 
-// 8 direcciones posibles de la estampida (horizontales, verticales y diagonales).
-const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4);
+// Nombre de los métodos de la escena de cada evento.
+const EVENT_HANDLERS = {
+  evacuation: { start: 'startEvacuation', update: 'updateEvacuation', clear: 'clearEvacuation', hide: 'clearEvacuation' },
+  popup: { start: 'openGiliPopup', clear: 'clearGiliPopup' }
+};
+
+// Cola de eventos de una partida: [{ id, at }] ordenada por tiempo, con al menos MIN_EVENT_GAP
+// segundos entre uno y el siguiente.
+// events: los eventos aleatorios del turno (shift.mapEvents).
+export function buildEventSchedule(events, random = Math.random) {
+  const queue = [];
+  events.forEach(ev => {
+    ev.windows.forEach(([a, b]) => {
+      if (random() < ev.chance) queue.push({ id: ev.id, at: a + random() * (b - a) });
+    });
+  });
+  queue.sort((x, y) => x.at - y.at);
+  for (let i = 1; i < queue.length; i++) {
+    if (queue[i].at < queue[i - 1].at + MIN_EVENT_GAP) queue[i].at = queue[i - 1].at + MIN_EVENT_GAP;
+  }
+  return queue;
+}
 
 export const MapEventMethods = {
-  // Al empezar partida: un evento al azar dentro de cada ventana.
+  // Al empezar partida: se programa la cola de eventos.
   resetMapEvents() {
     this.clearMapEventVisuals();
-    this.mapEvents = {
-      queue: EVACUATION.windows.map(([a, b]) => Phaser.Math.FloatBetween(a, b)),
-      active: null
-    };
+    this.mapEvents = { queue: buildEventSchedule(this.shift?.mapEvents || []), active: null };
   },
 
+  // Quita el evento en curso y sus gráficos (fin de partida, volver al menú, reinicio).
   clearMapEventVisuals() {
-    if (this.mapEventGraphics) this.mapEventGraphics.clear();
-    if (this.mapEvents) this.mapEvents.active = null;
+    const active = this.mapEvents?.active;
+    if (active) {
+      const h = EVENT_HANDLERS[active.id];
+      if (h?.clear) this[h.clear](active.state);
+      this.mapEvents.active = null;
+    }
+    // Por si acaso: gráficos que pudieran quedar de un evento anterior.
+    this.clearEvacuation();
+  },
+
+  // Lanza un evento ahora (lo usa el organizador y las teclas de prueba). false si ya hay otro en curso.
+  triggerMapEvent(id) {
+    const me = this.mapEvents;
+    const h = EVENT_HANDLERS[id];
+    if (!me || !h || me.active) return false;
+    me.active = { id, state: null };
+    me.lastStartAt = this.elapsedTime;
+    me.active.state = this[h.start]();
+    return true;
+  },
+
+  // Da por terminado el evento en curso (los eventos sin update, como el pop-up, la llaman al cerrar).
+  finishMapEvent(id) {
+    const me = this.mapEvents;
+    if (me?.active && (!id || me.active.id === id)) me.active = null;
   },
 
   updateMapEvents(dt) {
     const me = this.mapEvents;
     if (!me) return;
-    // Dentro de la Sala CRA el evento se queda en espera (el reloj del turno también está parado).
+    // Dentro de la Sala CRA los eventos se quedan en espera (el reloj del turno también está parado).
     if (this.inCraDimension) {
-      if (this.mapEventGraphics) this.mapEventGraphics.clear();
+      const h = me.active && EVENT_HANDLERS[me.active.id];
+      if (h?.hide) this[h.hide](me.active.state);
       return;
     }
 
-    if (!me.active && !this.levelCleared && me.queue.length > 0 && this.elapsedTime >= me.queue[0]) {
-      if (this.hordeActiveTimer > 0) {
-        me.queue[0] = this.elapsedTime + EVACUATION.hordeDelay;
+    // ¿Toca el siguiente? Nunca dos a la vez ni a menos de MIN_EVENT_GAP del anterior (por si una
+    // horda retrasó alguno); con una horda en curso, se retrasa.
+    if (!me.active && !this.levelCleared && me.queue.length > 0 && this.elapsedTime >= me.queue[0].at) {
+      if (me.lastStartAt != null && this.elapsedTime < me.lastStartAt + MIN_EVENT_GAP) {
+        me.queue[0].at = me.lastStartAt + MIN_EVENT_GAP;
+      } else if (this.hordeActiveTimer > 0) {
+        me.queue[0].at = this.elapsedTime + EVENT_HORDE_DELAY;
       } else {
-        me.queue.shift();
-        this.startEvacuation();
+        this.triggerMapEvent(me.queue.shift().id);
+        // El evento puede haber cambiado el estado de la partida (el pop-up la congela).
+        if (this.gameState !== 'PLAYING') return;
       }
     }
 
-    const ev = me.active;
-    if (!ev) return;
-    ev.t += dt;
-    if (ev.phase === 'warning' && ev.t >= EVACUATION.warningTime) {
-      ev.phase = 'running';
-      ev.t = 0;
-      this.spawnStampede(ev);
-    } else if (ev.phase === 'running' && ev.t >= ev.runTime) {
-      this.clearMapEventVisuals();
-      return;
-    }
-    this.drawEvacuationLane(ev);
-  },
-
-  // Empieza el aviso. El carril se fija en el mundo donde está el jugador AHORA: hay que salir de él.
-  startEvacuation() {
-    const angle = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
-    const dirX = Math.cos(angle);
-    const dirY = Math.sin(angle);
-    // Medio largo del carril: media diagonal de la pantalla + margen (empieza y acaba fuera de ella).
-    const halfLen = Math.hypot(this.scale.width / 2, this.scale.height / 2) + EVACUATION.laneMargin;
-    const progress = Phaser.Math.Clamp(this.elapsedTime / 600, 0, 1);
-    const perRow = Math.round(Phaser.Math.Linear(EVACUATION.perRowStart, EVACUATION.perRowEnd, progress));
-    const columnLen = (perRow - 1) * EVACUATION.spacing;
-    this.mapEvents.active = {
-      phase: 'warning',
-      t: 0,
-      cx: this.player.x,
-      cy: this.player.y,
-      dirX,
-      dirY,
-      halfLen,
-      perRow,
-      // Lo que tarda el último enemigo en cruzar el carril entero.
-      runTime: (halfLen * 2 + columnLen) / EVACUATION.speed + 0.5
-    };
-
-    AudioSys.evacuationSiren();
-    this.cameras.main.shake(180, 0.006);
-    this.showHordeBanner('🚨 ¡EVACUACIÓN! ¡APÁRTATE DEL CARRIL! 🚨', '#f59e0b');
-  },
-
-  // Columna de enemigos detrás del borde del carril, en EVACUATION.rows filas paralelas.
-  spawnStampede(ev) {
-    const { rows, spacing, laneWidth, speed, hpMult, damageMult } = EVACUATION;
-    const px = -ev.dirY;
-    const py = ev.dirX;
-    const rowGap = laneWidth / rows;
-    for (let r = 0; r < rows; r++) {
-      const side = (r - (rows - 1) / 2) * rowGap;
-      // Las filas van un poco desfasadas para que no parezca una cuadrícula.
-      const stagger = (r % 2) * spacing * 0.5;
-      for (let k = 0; k < ev.perRow; k++) {
-        const back = ev.halfLen + k * spacing + stagger + Phaser.Math.Between(-6, 6);
-        const x = ev.cx - ev.dirX * back + px * side;
-        const y = ev.cy - ev.dirY * back + py * side;
-        const enemy = this.spawnEnemy(false, false, x, y, hpMult, { dmgMult: damageMult, noGolden: true });
-        if (!enemy) continue;
-        const eData = enemy.getData('enemy');
-        eData.isStampede = true;
-        eData.speed = speed;
-        eData.stampede = { cx: ev.cx, cy: ev.cy, dirX: ev.dirX, dirY: ev.dirY, end: ev.halfLen + 40 };
-        // La estampida no choca con la multitud ni con los obstáculos (ver crowd.js).
-        enemy._noCrowd = true;
-      }
-    }
-    AudioSys.hordeAlert();
-    this.cameras.main.shake(Math.min(2500, Math.round(ev.runTime * 600)), 0.004);
-  },
-
-  // Movimiento de un enemigo de la estampida (desde updateEnemies). Devuelve false si ya ha salido
-  // del carril por el otro lado y se ha retirado (sin contar como baja ni soltar botín).
-  updateStampedeEnemy(enemy, eData, speed) {
-    const s = eData.stampede;
-    enemy.setVelocity(s.dirX * speed, s.dirY * speed);
-    const along = (enemy.x - s.cx) * s.dirX + (enemy.y - s.cy) * s.dirY;
-    if (along > s.end) {
-      enemy.destroy();
-      return false;
-    }
-    return true;
-  },
-
-  // Carril en el suelo: franja roja que late, bordes a rayas amarillas y negras y flechas que
-  // avanzan en el sentido de la estampida. Durante la estampida se queda más tenue.
-  drawEvacuationLane(ev) {
-    if (!this.mapEventGraphics) {
-      this.mapEventGraphics = this.add.graphics().setDepth(WORLD_BASE_DEPTH - 9);
-    }
-    const g = this.mapEventGraphics;
-    g.clear();
-    const { cx, cy, dirX, dirY, halfLen } = ev;
-    const hw = EVACUATION.laneWidth / 2 + 10;
-    const px = -dirY;
-    const py = dirX;
-    const warning = ev.phase === 'warning';
-    const now = (this.time.now || 0) / 1000;
-    const blink = warning ? 0.5 + 0.5 * Math.sin(now * 14) : 0;
-    const fade = warning ? 1 : Math.max(0, 1 - ev.t / ev.runTime);
-
-    // Franja
-    const ax = cx - dirX * halfLen, ay = cy - dirY * halfLen;
-    const bx = cx + dirX * halfLen, by = cy + dirY * halfLen;
-    g.fillStyle(0xef4444, (warning ? 0.12 + 0.14 * blink : 0.1) * fade);
-    g.fillPoints([
-      { x: ax + px * hw, y: ay + py * hw },
-      { x: bx + px * hw, y: by + py * hw },
-      { x: bx - px * hw, y: by - py * hw },
-      { x: ax - px * hw, y: ay - py * hw }
-    ], true);
-
-    // Bordes a rayas (tramos de 14 px alternando amarillo y negro, que se desplazan)
-    const dash = 14;
-    const offset = (now * 60) % (dash * 2);
-    for (const sideSign of [1, -1]) {
-      const ox = px * hw * sideSign;
-      const oy = py * hw * sideSign;
-      for (let d = -halfLen - offset; d < halfLen; d += dash) {
-        const d0 = Math.max(-halfLen, d);
-        const d1 = Math.min(halfLen, d + dash);
-        if (d1 <= d0) continue;
-        const yellow = Math.round((d + halfLen + offset) / dash) % 2 === 0;
-        g.lineStyle(3, yellow ? 0xfacc15 : 0x111827, 0.9 * fade);
-        g.lineBetween(cx + dirX * d0 + ox, cy + dirY * d0 + oy, cx + dirX * d1 + ox, cy + dirY * d1 + oy);
-      }
-    }
-
-    // Flechas (chevrons) avanzando en el sentido de la estampida
-    if (warning) {
-      const step = 64;
-      const shift = (now * 140) % step;
-      const arm = 16;
-      g.lineStyle(4, 0xfef3c7, 0.55 + 0.4 * blink);
-      for (let d = -halfLen + shift; d < halfLen; d += step) {
-        const tipX = cx + dirX * d;
-        const tipY = cy + dirY * d;
-        const backX = tipX - dirX * arm;
-        const backY = tipY - dirY * arm;
-        g.lineBetween(backX + px * arm, backY + py * arm, tipX, tipY);
-        g.lineBetween(backX - px * arm, backY - py * arm, tipX, tipY);
-      }
-    }
+    const active = me.active;
+    if (!active) return;
+    const h = EVENT_HANDLERS[active.id];
+    if (h?.update && this[h.update](active.state, dt) === false) me.active = null;
   }
 };

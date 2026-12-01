@@ -1,12 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=34';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=34';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=34';
-import { checkOrientation } from '../../orientation.js?v=34';
-import { formatTime } from '../../utils.js?v=34';
-import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=34';
+import { AudioSys } from '../../audio.js?v=54';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=54';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=54';
+import { checkOrientation } from '../../orientation.js?v=54';
+import { formatTime } from '../../utils.js?v=54';
+import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=54';
+import { getShift } from '../../data/shifts/index.js?v=54';
+import { submitScore } from '../../cloud/cloud.js?v=54';
+import { track, startRun, saveProgress } from '../../achievements.js?v=54';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -33,9 +36,9 @@ export const RunMethods = {
 
   // physics.pause() no detiene this.time ni los tweens. Esto los sincroniza con el estado:
   // - PAUSED: se congelan temporizadores y tweens (sierras, cargas del Coloso, textos…).
-  // - LEVELUP / FUSION_MODAL / REWARD_MODAL: solo temporizadores (el ticket térmico se anima con tweens).
+  // - LEVELUP / FUSION_MODAL / REWARD_MODAL / POPUP: solo temporizadores (el ticket térmico se anima con tweens).
   syncWorldClock() {
-    const timersPaused = this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'REWARD_MODAL';
+    const timersPaused = this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'REWARD_MODAL' || this.gameState === 'POPUP';
     if (this.time.paused !== timersPaused) this.time.paused = timersPaused;
     const tweensPaused = this.gameState === 'PAUSED';
     if (tweensPaused && !this.tweens.paused) this.tweens.pauseAll();
@@ -75,6 +78,7 @@ export const RunMethods = {
   // portal, sala CRA, puerta, modales y fuegos artificiales) y deja el mundo exterior visible.
   clearRunEntities() {
     this.clearFloatingLabels();
+    this.clearRunReport();
     this.clearInspectorEffects();
     this.clearMapEventVisuals();
     this.clearPortalVisuals();
@@ -124,10 +128,13 @@ export const RunMethods = {
     this.kills = 0;
     this.bossKills = 0;
     this.runChapasCollected = 0;
+    this.resetRunReport();
     this.bonusChapasEarned = 0;
     this.bossSpawnCount = 0;
-    this.tolcrapSpawned = false;
-    this.supremeColossusSpawned = false;
+    // Guion del turno (oleadas, línea de tiempo, eventos aleatorios, portal): js/data/shifts/.
+    this.shift = getShift(this.currentLevelId);
+    this.timelineIndex = 0;      // siguiente evento fijo de shift.timeline
+    this.finalBossSpawned = false;
     this.spawnTimer = 0;
     this.nextGoldenTime = null;
     this.goldenAliveCount = 0;
@@ -143,10 +150,8 @@ export const RunMethods = {
     this.portalCheckTimer = 8;
     this.resetCorruptBossState();
 
-    this.horde1Triggered = false;
-    this.horde2Triggered = false;
-    this.horde3Triggered = false;
-    this.horde3SecondWaveTimer = 0;
+    this.hordePendingGroups = []; // grupos de horda con retraso (delay)
+    this.postHordeMult = 1;       // presión extra tras las hordas (afterMult en data/hordes.js)
     this.hordeActiveTimer = 0;
     this.hordeTier = 0;
     this.levelCleared = false;
@@ -204,6 +209,7 @@ export const RunMethods = {
 
     this.clearRunEntities();
     this.resetRunState();
+    startRun(loadMeta().levels); // estadísticas de logros de este turno
     this.reseedFloorDecals();
     // Obstáculos nuevos en cada partida, colocados según la ciudad (data/props.js).
     this.generateWastelandProps();
@@ -227,11 +233,23 @@ export const RunMethods = {
     this.player.setPosition(0, 0);
     this.player.setVelocity(0, 0);
 
+    saveProgress();
     refreshMenuChatarraUI();
     this.hideAllMenuOverlays();
     startScreen.classList.remove('hidden');
     this.gameState = 'MENU';
     this.updatePauseButtonVisibility();
+  },
+
+  // Nóminas: envía la puntuación del turno (solo con sesión iniciada; ver js/cloud/cloud.js).
+  submitRunToPayroll(won) {
+    submitScore({
+      levelId: this.currentLevelId,
+      score: this.score,
+      kills: this.kills,
+      timeS: this.elapsedTime,
+      won
+    });
   },
 
   endGame() {
@@ -242,6 +260,10 @@ export const RunMethods = {
     this.victoryFireworksTimer = 0;
 
     const st = this.player.getData('stats');
+    track('run_end', { won: false, hpPct: 0, levelId: this.currentLevelId });
+    this.checkAndNotifyAchievements();
+    saveProgress();
+    this.submitRunToPayroll(false);
     const earnedChapas = this.commitRunChapas();
 
     document.getElementById('final-time').textContent = formatTime(this.elapsedTime);
@@ -251,6 +273,7 @@ export const RunMethods = {
     const finalChatarraEl = document.getElementById('final-chapas');
     if (finalChatarraEl) finalChatarraEl.textContent = `+${earnedChapas}`;
     gameoverScreen.classList.remove('hidden');
+    this.showRunReport(false);
   },
 
   completeLevelVictory() {
@@ -264,6 +287,11 @@ export const RunMethods = {
     const st = this.player.getData('stats');
     const clearBonusChapas = 30;
     this.bonusChapasEarned = (this.bonusChapasEarned || 0) + clearBonusChapas;
+    if (this.runReport) this.runReport.chapas.bonus += clearBonusChapas;
+    track('run_end', { won: true, hpPct: Math.max(0, st.hp) / st.maxHp, levelId: this.currentLevelId });
+    this.checkAndNotifyAchievements();
+    saveProgress();
+    this.submitRunToPayroll(true);
     const earnedChapas = this.commitRunChapas();
     const timeLabel = formatTime(this.elapsedTime);
 
@@ -307,6 +335,7 @@ export const RunMethods = {
     `;
 
     document.body.appendChild(victoryModal);
+    this.showRunReport(true);
 
     const vRestartBtn = document.getElementById('victory-restart-btn');
     if (vRestartBtn) {
@@ -327,6 +356,24 @@ export const RunMethods = {
     }
   },
 
+  // Lanza un evento fijo de la línea de tiempo del turno (ver js/data/shifts/index.js).
+  runTimelineEvent(ev) {
+    if (ev.type === 'horde') {
+      this.triggerHorde(ev.id);
+    } else if (ev.type === 'miniBoss') {
+      // De momento el único mini-jefe es el Tolcrap (variantes en systems/bosses.js).
+      this.spawnEnemy(true, false, null, null, 1, { tolcrapVariant: ev.variant || 'normal' });
+    } else if (ev.type === 'finalBoss') {
+      // La tecla I (?debug=1) puede haberlo sacado ya.
+      if (this.finalBossSpawned) return;
+      this.finalBossSpawned = true;
+      // De momento el único jefe final es el Inspector de EULEN (systems/inspector.js).
+      this.spawnInspectorBoss();
+    } else {
+      console.warn('[turno] tipo de evento desconocido:', ev);
+    }
+  },
+
   // Eventos de la partida por tiempo: fuegos de victoria, portal, hordas y jefes.
   updateRunEvents(dt) {
     if (this.victoryFireworksTimer > 0) {
@@ -344,35 +391,12 @@ export const RunMethods = {
     // Hordas y jefes del mapa exterior: esperan a que el jugador salga de la sala CRA
     // (antes podían aparecer dentro de la sala si se alargaba el combate).
     if (!this.levelCleared && !this.inCraDimension) {
-      if (!this.horde1Triggered && this.elapsedTime >= 240) {
-        this.triggerFirstHordeEvent();
+      // Línea de tiempo del turno (js/data/shifts/): hordas y jefes, en orden.
+      const timeline = this.shift.timeline;
+      while (this.timelineIndex < timeline.length && this.elapsedTime >= timeline[this.timelineIndex].at) {
+        this.runTimelineEvent(timeline[this.timelineIndex++]);
       }
-
-      if (!this.tolcrapSpawned && this.elapsedTime >= 330) {
-        this.tolcrapSpawned = true;
-        this.spawnEnemy(true, false);
-      }
-
-      if (!this.horde2Triggered && this.elapsedTime >= 540) {
-        this.triggerSecondHordeEvent();
-      }
-
-      if (!this.supremeColossusSpawned && this.elapsedTime >= 720) {
-        this.supremeColossusSpawned = true;
-        this.spawnInspectorBoss();
-      }
-
-      if (!this.horde3Triggered && this.elapsedTime >= 1080) {
-        this.triggerThirdDeadlyHordeEvent();
-      }
-
-      if (this.horde3SecondWaveTimer > 0) {
-        this.horde3SecondWaveTimer -= dt;
-        if (this.horde3SecondWaveTimer <= 0) {
-          this.horde3SecondWaveTimer = 0;
-          this.spawnDeadlyWave(20);
-        }
-      }
+      this.updateHordePendingGroups(dt);
     }
 
     if (this.hordeActiveTimer > 0) {

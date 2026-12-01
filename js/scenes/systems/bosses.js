@@ -2,11 +2,80 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=54';
+
+// Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
+//   duration      segundos que dura el giro: se "pliega" en horizontal, cambia de imagen a mitad
+//                 y se despliega
+//   minScale      escala horizontal en mitad del giro (0,15 = casi de canto)
+//   axisMargin    para cambiar de eje (lateral <-> vertical) el otro eje tiene que dominar por este
+//                 factor: evita que parpadee al moverse cerca de 45°
+//   hold          segundos mínimos entre un cambio de orientación y el siguiente
+//   tiltSide      inclinación máxima (radianes, ~8°) del morro hacia arriba/abajo yendo de lado
+//   tiltVertical  ladeo máximo (~5°) en las vistas de frente y espaldas
+//   tiltLerp      rapidez con la que se acerca a la inclinación objetivo
+const TOLCRAP_TURN = { duration: 0.24, minScale: 0.15, axisMargin: 1.3, hold: 0.3, tiltSide: 0.14, tiltVertical: 0.09, tiltLerp: 6 };
+
+// Variantes del Tolcrap (mini-jefe). Para crear otra, añade una entrada y lánzala con
+// spawnTolcrap('id') (o spawnEnemy(true, false, x, y, 1, { tolcrapVariant: 'id' })).
+//   hpMult      vida respecto a la base (2150 × dificultad del momento)
+//   scale       tamaño del sprite · tint: color (null = el normal)
+//   sawInterval segundos entre ráfagas de 3 sierras · giantSaw: [mín, máx] entre sierras gigantes
+export const TOLCRAP_VARIANTS = {
+  normal: {
+    name: 'MINI BOSS · TOLCRAP 1º PESAJE', announce: '⚠️ TOLCRAP HA APARECIDO!',
+    hpMult: 0.85, damage: 32, speed: 45, xp: 140, scale: 1, tint: null, sawInterval: 2.6, giantSaw: [2.4, 4.4]
+  },
+  heavy: {
+    name: 'MINI BOSS · TOLCRAP 2º PESAJE', announce: '⚠️ ¡TOLCRAP HA REGRESADO!',
+    hpMult: 1.3, damage: 38, speed: 45, xp: 200, scale: 1.15, tint: 0xf87171, sawInterval: 1.9, giantSaw: [1.8, 3.2]
+  }
+};
 
 export const BossMethods = {
+  // Crea un Tolcrap de la variante indicada (TOLCRAP_VARIANTS) en (x, y).
+  spawnTolcrap(variantId = 'normal', x, y) {
+    const v = TOLCRAP_VARIANTS[variantId] || TOLCRAP_VARIANTS.normal;
+    const diff = 1 + this.elapsedTime / 270;
+    const boss = this.enemies.create(x, y, this.getTolcrapBaseTexture()).setDepth(getEnemyDepth({ y }, true));
+    boss.setScale(v.scale);
+    if (v.tint != null) boss.setTint(v.tint);
+    this.syncTolcrapHitbox(boss, 'side');
+    const maxHp = Math.round(2150 * Math.max(1, diff) * v.hpMult);
+
+    boss.setData('enemy', {
+      name: v.name,
+      hp: maxHp,
+      maxHp,
+      speed: v.speed,
+      damage: v.damage,
+      xp: v.xp,
+      isBoss: true,
+      isMiniBoss: true,
+      isTolcrap: true,
+      tolcrapVariant: variantId,
+      baseTint: v.tint,   // el parpadeo de golpe vuelve a este color
+      baseScale: v.scale, // el giro animado respeta este tamaño
+      facing: 'right',    // orientación y giro animado: ver applyTolcrapDirectionSprite
+      facingHold: 0,
+      turn: null,
+      facingLeftByDefault: false,
+      sawTimer: 1.4,
+      sawInterval: v.sawInterval,
+      giantSawTimer: 2.3,
+      giantSaw: v.giantSaw,
+      orbCd: 0,
+      spawnedAt: this.elapsedTime // para el logro "Desguace exprés"
+    });
+
+    this.lastHitBossSprite = boss;
+    AudioSys.hordeAlert();
+    this.addFloatingText(this.player.x, this.player.y - 38, v.announce, '#facc15');
+    return boss;
+  },
+
   getTolcrapBaseTexture() {
     if (this.hasValidTexture('tolcrap_side')) return 'tolcrap_side';
     if (this.hasValidTexture('tolcrap_custom')) return 'tolcrap_custom';
@@ -35,30 +104,91 @@ export const BossMethods = {
     }
   },
 
-  applyTolcrapDirectionSprite(boss, vx, vy) {
-    const rightKey = this.hasValidTexture('tolcrap_side')
-      ? 'tolcrap_side'
-      : this.getTolcrapBaseTexture();
-    const leftKey = this.hasValidTexture('tolcrap_custom')
-      ? 'tolcrap_custom'
-      : rightKey;
-    const upKey = this.hasValidTexture('tolcrap_up') ? 'tolcrap_up' : rightKey;
-    const downKey = this.hasValidTexture('tolcrap_down') ? 'tolcrap_down' : rightKey;
-
-    if (Math.abs(vy) > Math.abs(vx)) {
-      const nextKey = vy < 0 ? upKey : downKey;
-      if (boss.texture.key !== nextKey) boss.setTexture(nextKey);
-      boss.setFlipX(false);
-      this.syncTolcrapHitbox(boss, 'vertical');
-    } else if (vx < 0) {
-      if (boss.texture.key !== leftKey) boss.setTexture(leftKey);
-      boss.setFlipX(!this.hasValidTexture('tolcrap_custom'));
-      this.syncTolcrapHitbox(boss, 'side');
-    } else {
-      if (boss.texture.key !== rightKey) boss.setTexture(rightKey);
-      boss.setFlipX(false);
-      this.syncTolcrapHitbox(boss, 'side');
+  // Textura, volteo y caja de colisión de una orientación ('right', 'left', 'up', 'down').
+  setTolcrapFacing(boss, facing) {
+    const rightKey = this.hasValidTexture('tolcrap_side') ? 'tolcrap_side' : this.getTolcrapBaseTexture();
+    const hasLeft = this.hasValidTexture('tolcrap_custom');
+    let key = rightKey;
+    let flip = false;
+    let mode = 'side';
+    if (facing === 'up' || facing === 'down') {
+      const vKey = facing === 'up' ? 'tolcrap_up' : 'tolcrap_down';
+      key = this.hasValidTexture(vKey) ? vKey : rightKey;
+      mode = 'vertical';
+    } else if (facing === 'left') {
+      key = hasLeft ? 'tolcrap_custom' : rightKey;
+      flip = !hasLeft;
     }
+    if (boss.texture.key !== key) boss.setTexture(key);
+    boss.setFlipX(flip);
+    this.syncTolcrapHitbox(boss, mode);
+  },
+
+  // Orientación del Tolcrap según su velocidad, con giro animado e inclinación hacia la diagonal
+  // (ver TOLCRAP_TURN). Se llama cada frame mientras se mueve.
+  applyTolcrapDirectionSprite(boss, eData, vx, vy, dt) {
+    const T = TOLCRAP_TURN;
+    if (!eData.facing) eData.facing = 'right';
+    eData.facingHold = Math.max(0, (eData.facingHold || 0) - dt);
+
+    // Orientación deseada: el eje solo cambia si el otro domina con margen.
+    const ax = Math.abs(vx);
+    const ay = Math.abs(vy);
+    const current = eData.turn ? eData.turn.to : eData.facing;
+    let wanted = current;
+    if (ax > 0.01 || ay > 0.01) {
+      const wasVertical = current === 'up' || current === 'down';
+      const vertical = wasVertical ? !(ax > ay * T.axisMargin) : ay > ax * T.axisMargin;
+      wanted = vertical ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
+    }
+    if (wanted !== current && eData.facingHold <= 0) {
+      // Si ya estaba girando, solo cambia el destino (sin reiniciar la animación).
+      if (eData.turn) eData.turn.to = wanted;
+      else eData.turn = { t: 0, to: wanted, swapped: false };
+      eData.facingHold = T.hold;
+    }
+
+    // Animación del giro: se pliega, cambia de imagen a mitad y se despliega.
+    let scaleX = 1;
+    const tr = eData.turn;
+    if (tr) {
+      tr.t += dt;
+      const p = Math.min(1, tr.t / T.duration);
+      if (p >= 0.5 && !tr.swapped) {
+        tr.swapped = true;
+        eData.facing = tr.to;
+        this.setTolcrapFacing(boss, tr.to);
+      }
+      const k = p < 0.5 ? p / 0.5 : (1 - p) / 0.5; // 0 → 1 (mitad) → 0
+      scaleX = 1 - (1 - T.minScale) * Math.sin(k * Math.PI / 2);
+      if (p >= 1) {
+        // Si el destino cambió después de cambiar de imagen, encadena otro giro.
+        eData.turn = eData.facing !== tr.to ? { t: 0, to: tr.to, swapped: false } : null;
+      }
+    }
+    const base = eData.baseScale || 1;
+    if (boss.scaleX !== scaleX * base || boss.scaleY !== base) boss.setScale(scaleX * base, base);
+
+    // Inclinación: de lado, el morro sube o baja según la velocidad vertical; de frente o de
+    // espaldas, se ladea según la horizontal. Se acerca poco a poco al objetivo.
+    const speed = Math.hypot(vx, vy) || 1;
+    const f = eData.facing;
+    let tilt = 0;
+    if (f === 'right') tilt = (vy / speed) * T.tiltSide;
+    else if (f === 'left') tilt = -(vy / speed) * T.tiltSide;
+    else tilt = (vx / speed) * T.tiltVertical;
+    boss.rotation += (tilt - boss.rotation) * Math.min(1, dt * T.tiltLerp);
+  },
+
+  // Termina al momento un giro a medias (p. ej. si lo aturden), para que no se quede "plegado".
+  finishTolcrapTurn(boss, eData) {
+    if (eData.turn) {
+      eData.facing = eData.turn.to;
+      this.setTolcrapFacing(boss, eData.facing);
+      eData.turn = null;
+    }
+    const base = eData.baseScale || 1;
+    if (boss.scaleX !== base) boss.setScale(base, base);
   },
 
   fireTolcrapSaw(boss) {

@@ -102,6 +102,15 @@ export const AudioSys = {
     this.playTone(150, 'sawtooth', 0.36, 0.11, 32);
     setTimeout(() => this.playTone(95, 'square', 0.28, 0.08, 28), 55);
   },
+  // Logro desbloqueado: arpegio ascendente brillante.
+  achievement() {
+    [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.14, 0.04, f * 1.01), i * 85));
+  },
+  // Aviso del pop-up GILI-VISION: "ding" de error de ordenador (dos notas).
+  popupDing() {
+    this.playTone(880, 'triangle', 0.12, 0.06);
+    setTimeout(() => this.playTone(660, 'triangle', 0.22, 0.06), 110);
+  },
   // Sirena de ¡EVACUACIÓN!: dos tonos que suben y bajan, 4 veces.
   evacuationSiren() {
     [0, 1, 2, 3].forEach(i => setTimeout(() => {

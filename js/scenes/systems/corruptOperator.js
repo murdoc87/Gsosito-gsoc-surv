@@ -15,11 +15,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=34';
-import { removeDomElement } from '../../dom.js?v=34';
-import { checkOrientation } from '../../orientation.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=54';
+import { removeDomElement } from '../../dom.js?v=54';
+import { checkOrientation } from '../../orientation.js?v=54';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -1234,7 +1234,7 @@ export const CorruptOperatorMethods = {
     const rewards = [];
 
     const chapas = Phaser.Math.Between(70, 90);
-    this.runChapasCollected = (this.runChapasCollected || 0) + chapas;
+    this.addRunChapas(chapas, 'corrupt');
     rewards.push({ icon: '<span class="icon-euro">€</span>', title: `+${chapas} de chatarra`, desc: 'Para la máquina expendedora de mejoras.' });
 
     st.maxHp += 25;
@@ -1256,6 +1256,13 @@ export const CorruptOperatorMethods = {
       r.apply();
       rewards.push({ icon: r.icon, title: r.title, desc: r.desc, special: true });
     });
+
+    // Si hay una evolución lista, el cofre del Operador también la entrega (sale en la lista del botín).
+    const evolved = this.grantReadyEvolution({ silent: true });
+    if (evolved) {
+      const evo = evolved.evolution;
+      rewards.push({ icon: evo.icon, title: `🧬 EVOLUCIÓN: ${evo.name}`, desc: evo.desc.replace(/<[^>]+>/g, ''), special: true });
+    }
 
     this.score += 3000;
     return rewards;

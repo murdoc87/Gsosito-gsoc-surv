@@ -8,51 +8,26 @@ export function getXpValueByTier(tier, baseEnemyXp) {
   return base;
 }
 
-// Enemigos normales por tramo de tiempo (segundos). Dentro de cada tramo se tira un número
-// aleatorio y se elige la primera entrada con roll < upTo. key 'cat' = gato naranja o gris al azar.
-// hp es la vida base: se multiplica por la dificultad (1 + t/270) y por hpScale.
-export const ENEMY_SPAWN_TABLE = [
-  {
-    until: 60,
-    entries: [
-      { upTo: 0.55, key: 'cat', radius: 9, speed: 74, hp: 15, damage: 6, xp: 4, facingLeftByDefault: true },
-      { upTo: Infinity, key: 'mutantRat', radius: 10, speed: 68, hp: 20, damage: 7, xp: 5, facingLeftByDefault: true }
-    ]
-  },
-  {
-    until: 160,
-    entries: [
-      { upTo: 0.28, key: 'cat', radius: 9, speed: 78, hp: 17, damage: 7, xp: 5, facingLeftByDefault: true },
-      { upTo: 0.52, key: 'mutantRat', radius: 10, speed: 72, hp: 23, damage: 8, xp: 5, facingLeftByDefault: true },
-      { upTo: 0.78, key: 'crow', radius: 10, speed: 90, hp: 22, damage: 8, xp: 6, facingLeftByDefault: true },
-      { upTo: Infinity, key: 'thief', radius: 11, speed: 64, hp: 32, damage: 10, xp: 7, facingLeftByDefault: false }
-    ]
-  },
-  {
-    until: 270,
-    entries: [
-      { upTo: 0.16, key: 'cat', radius: 9, speed: 82, hp: 19, damage: 7, xp: 5, facingLeftByDefault: true },
-      { upTo: 0.32, key: 'mutantRat', radius: 10, speed: 76, hp: 26, damage: 9, xp: 6, facingLeftByDefault: true },
-      { upTo: 0.52, key: 'crow', radius: 10, speed: 94, hp: 26, damage: 9, xp: 7, facingLeftByDefault: true },
-      { upTo: 0.70, key: 'thief', radius: 11, speed: 66, hp: 36, damage: 11, xp: 8, facingLeftByDefault: false },
-      { upTo: 0.86, key: 'logistics', radius: 12, speed: 50, hp: 52, damage: 13, xp: 10, facingLeftByDefault: false },
-      { upTo: Infinity, key: 'forklift', radius: 14, scale: 2, speed: 92, hp: 96, damage: 18, xp: 15, facingLeftByDefault: true }
-    ]
-  },
-  {
-    until: Infinity,
-    entries: [
-      { upTo: 0.12, key: 'cat', radius: 9, speed: 85, hp: 21, damage: 8, xp: 5, facingLeftByDefault: true },
-      { upTo: 0.24, key: 'mutantRat', radius: 10, speed: 80, hp: 30, damage: 9, xp: 6, facingLeftByDefault: true },
-      { upTo: 0.40, key: 'crow', radius: 10, speed: 98, hp: 30, damage: 10, xp: 7, facingLeftByDefault: true },
-      { upTo: 0.54, key: 'thief', radius: 11, speed: 68, hp: 38, damage: 11, xp: 8, facingLeftByDefault: false },
-      { upTo: 0.68, key: 'logistics', radius: 12, speed: 52, hp: 56, damage: 14, xp: 10, facingLeftByDefault: false },
-      { upTo: 0.81, key: 'foreman', radius: 15, speed: 42, hp: 102, damage: 18, xp: 16, facingLeftByDefault: false },
-      { upTo: 0.92, key: 'execSuit', radius: 14, speed: 48, hp: 155, damage: 22, xp: 22, facingLeftByDefault: false },
-      { upTo: Infinity, key: 'forklift', radius: 14, scale: 2, speed: 96, hp: 136, damage: 21, xp: 18, facingLeftByDefault: true }
-    ]
-  }
-];
+// ENEMIGOS NORMALES: estadísticas de cada tipo (en un solo sitio).
+//   speed  velocidad (el jugador va a 100 de base: ningún enemigo normal debe superarla, o no se
+//          puede escapar corriendo) · hp: vida base · damage: daño por contacto
+//   xp     experiencia base · radius: círculo de colisión (si no tiene imagen propia)
+//   scale  tamaño del gráfico generado · facingLeftByDefault: hacia dónde mira el dibujo
+// La vida se multiplica por la dificultad del momento (1 + t/270) y por el hpScale de cada aparición,
+// así que un gato del minuto 10 es mucho más duro que uno del minuto 1.
+// 'cat' sale como gato naranja o gris al azar.
+export const ENEMY_TYPES = {
+  cat:       { speed: 72, hp: 15, damage: 6, xp: 4, radius: 9, facingLeftByDefault: true },   // lento y blando
+  mutantRat: { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },  // rápida y frágil
+  crow:      { speed: 92, hp: 18, damage: 7, xp: 6, radius: 10, facingLeftByDefault: true },  // la más rápida (y frágil)
+  thief:     { speed: 66, hp: 36, damage: 11, xp: 8, radius: 11, facingLeftByDefault: false }, // aguanta más
+  logistics: { speed: 52, hp: 58, damage: 14, xp: 10, radius: 12, facingLeftByDefault: false },// tanque lento
+  forklift:  { speed: 88, hp: 100, damage: 18, xp: 17, radius: 14, scale: 2, facingLeftByDefault: true }, // rápida y dura
+  foreman:   { speed: 44, hp: 120, damage: 19, xp: 17, radius: 15, facingLeftByDefault: false },// muy duro
+  execSuit:  { speed: 50, hp: 170, damage: 23, xp: 23, radius: 14, facingLeftByDefault: false } // el más duro
+};
+
+// Las OLEADAS (qué enemigos salen en cada momento) están en el guion de cada turno: js/data/shifts/.
 
 // Enemigos que usan una imagen (hoja de sprites) en lugar del gráfico generado por código.
 // Si la imagen no carga, se sigue usando el gráfico de textures.js con los valores de la tabla.
@@ -156,9 +131,18 @@ export const ENEMY_IMAGE_SPRITES = {
   }
 };
 
-export function pickEnemySpawnConfig(elapsedTime, roll) {
-  const bracket = ENEMY_SPAWN_TABLE.find(b => elapsedTime < b.until) || ENEMY_SPAWN_TABLE[ENEMY_SPAWN_TABLE.length - 1];
-  const entry = bracket.entries.find(e => roll < e.upTo) || bracket.entries[bracket.entries.length - 1];
-  const key = entry.key === 'cat' ? (Math.random() > 0.45 ? 'catOrange' : 'catGray') : entry.key;
-  return { ...entry, key, scale: entry.scale || 1 };
+// waves: las oleadas del turno (shift.waves).
+export function pickEnemySpawnConfig(waves, elapsedTime, roll) {
+  const wave = waves.find(w => elapsedTime < w.until) || waves[waves.length - 1];
+  const entries = Object.entries(wave.mix);
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  let r = roll * total;
+  let typeId = entries[entries.length - 1][0];
+  for (const [id, w] of entries) {
+    r -= w;
+    if (r < 0) { typeId = id; break; }
+  }
+  const type = ENEMY_TYPES[typeId];
+  const key = typeId === 'cat' ? (Math.random() > 0.45 ? 'catOrange' : 'catGray') : typeId;
+  return { ...type, key, scale: type.scale || 1 };
 }

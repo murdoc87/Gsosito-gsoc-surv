@@ -2,13 +2,38 @@
 // Panel de diagnóstico de rendimiento. Solo aparece si la URL lleva ?debug=1
 // (por ejemplo: https://tu-sitio/index.html?debug=1). No afecta al juego normal.
 // Teclas de prueba (solo con ?debug=1): G = enemigo dorado · O = abrir el portal a la sala CRA ·
-// I = Inspector de EULEN (jefe final) al momento · E = evento ¡EVACUACIÓN!.
+// I = Inspector de EULEN (jefe final) al momento · E = evento ¡EVACUACIÓN! · K = pop-up GILI-VISION ·
+// V = armas que llevas al nivel máximo + pasivas de sus evoluciones (luego G para el cofre).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
+
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=54';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=54';
+import { isEvolved } from '../../data/evolutions.js?v=54';
 
 // Versión de los archivos que se están ejecutando (el ?v=N con el que se cargó este módulo).
 const LOADED_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 
 export const DebugMethods = {
+  // Prueba de evoluciones: sube cada arma que llevas a su nivel máximo (con mejoras del ticket, como
+  // si se hubieran elegido) y coge la pasiva que pide su evolución si queda hueco.
+  debugMaxWeaponsForEvolution() {
+    const st = this.player.getData('stats');
+    WEAPONS.forEach(w => {
+      if (!isWeaponOwned(w.id, st) || isEvolved(st, w.id)) return;
+      for (let guard = 0; guard < 60 && !isWeaponMaxed(w.id, st); guard++) {
+        const upg = UPGRADES.find(u => u.weapon === w.id && !u.activator && isUpgradeAvailable(u, st));
+        if (!upg) break;
+        applyUpgradePick(upg, st, this);
+      }
+      const passiveId = w.evolution?.passive;
+      if (passiveId && !isPassiveOwned(passiveId, st)) {
+        const pu = UPGRADES.find(u => u.id === passiveId);
+        if (pu && isUpgradeAvailable(pu, st)) applyUpgradePick(pu, st, this);
+      }
+    });
+    this.addFloatingText(this.player.x, this.player.y - 56, 'DEBUG: armas al máximo (G = dorado con cofre)', '#a7f3d0');
+  },
+
   setupDebugOverlay() {
     if (!new URLSearchParams(window.location.search).has('debug')) return;
     if (this._debugOverlay) return;
@@ -70,15 +95,26 @@ export const DebugMethods = {
     this.input.keyboard?.on('keydown-I', () => {
       if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
       if (this._inspector && this._inspector.active) return;
-      this.supremeColossusSpawned = true;
+      this.finalBossSpawned = true;
       this.spawnInspectorBoss(this.player.x + 260, this.player.y - 40);
+    });
+
+    // Prueba: la tecla V sube las armas al máximo para probar las evoluciones.
+    this.input.keyboard?.on('keydown-V', () => {
+      if (this.gameState !== 'PLAYING') return;
+      this.debugMaxWeaponsForEvolution();
     });
 
     // Prueba: la tecla E lanza el evento ¡EVACUACIÓN! al momento.
     this.input.keyboard?.on('keydown-E', () => {
       if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-      if (this.mapEvents && this.mapEvents.active) return;
-      this.startEvacuation();
+      this.triggerMapEvent('evacuation');
+    });
+
+    // Prueba: la tecla K abre el pop-up GILI-VISION al momento.
+    this.input.keyboard?.on('keydown-K', () => {
+      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
+      this.triggerMapEvent('popup');
     });
 
     // Prueba: la tecla O abre el portal a la sala CRA al momento (sin esperar al 5 % ni al segundo 90).

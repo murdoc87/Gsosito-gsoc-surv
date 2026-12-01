@@ -1,7 +1,8 @@
 // @ts-nocheck
 // Progreso permanente (chatarra y mejoras compradas) guardado en localStorage.
 
-import { SHOP_UPGRADES } from './data/shop.js?v=34';
+import { SHOP_UPGRADES } from './data/shop.js?v=54';
+import { notifyLocalSaved } from './cloud/cloud.js?v=54';
 
 export const META_STORAGE_KEY = 'gsosito_survivor_meta_v1';
 
@@ -32,6 +33,7 @@ export function saveMeta(meta) {
   try {
     localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
   } catch (e) {}
+  notifyLocalSaved(); // con la sesión iniciada, se sube también a la nube (js/cloud/cloud.js)
 }
 
 export function resetMeta() {
@@ -41,8 +43,20 @@ export function resetMeta() {
   return empty;
 }
 
-export function getUpgradeCost(upg, currentLevel) {
-  return upg.baseCost + currentLevel * upg.stepCost;
+// Recargo global (como en Vampire Survivors): cada mejora comprada, de cualquier tipo, encarece
+// TODAS las demás un PURCHASE_SURCHARGE (5 %). Así el orden de compra importa y la última
+// mejora sale bastante más cara que la primera.
+export const PURCHASE_SURCHARGE = 0.05;
+
+// Mejoras compradas en total (suma de niveles de la expendedora).
+export function getTotalPurchases(levels) {
+  return Object.values(levels || {}).reduce((sum, lvl) => sum + (Number(lvl) || 0), 0);
+}
+
+// Precio del siguiente nivel: (baseCost + nivel × stepCost) × (1 + PURCHASE_SURCHARGE × compras totales).
+export function getUpgradeCost(upg, currentLevel, levels = null) {
+  const tierCost = upg.baseCost + currentLevel * upg.stepCost;
+  return Math.round(tierCost * (1 + PURCHASE_SURCHARGE * getTotalPurchases(levels)));
 }
 
 export function refreshMenuChatarraUI() {

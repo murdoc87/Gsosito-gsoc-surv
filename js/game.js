@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Punto de entrada: configuración de Phaser y arranque del juego.
-import Phaser from './phaser.js?v=34';
-import { SurvivorScene } from './scenes/SurvivorScene.js?v=34';
-import { getDpr } from './utils.js?v=34';
+import Phaser from './phaser.js?v=54';
+import { SurvivorScene } from './scenes/SurvivorScene.js?v=54';
+import { getDpr } from './utils.js?v=54';
+import { initCloudUi } from './cloud/cloudUi.js?v=54';
 
 const config = {
   type: Phaser.AUTO,
@@ -39,3 +40,7 @@ const config = {
 };
 
 new Phaser.Game(config);
+
+// Inicio de sesión con Google, guardado en la nube y Nóminas (no hace nada si no está configurado:
+// ver js/cloud/config.js).
+initCloudUi();

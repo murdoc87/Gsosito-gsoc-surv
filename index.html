@@ -14,7 +14,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=34">
+		<link rel="stylesheet" href="css/style.css?v=54">
 	</head>
 	<body>
 
@@ -35,6 +35,15 @@
 
 		  <div class="menu-panel">
 
+		    <!-- Sesión (izquierda; la rellena js/cloud/cloudUi.js) e iconos de Logros y Opciones (derecha) -->
+		    <div class="menu-topbar">
+		      <button id="account-btn" type="button" class="account-chip hidden"></button>
+		      <div class="menu-icon-row">
+		        <button id="achievements-btn" type="button" class="menu-icon-btn" title="Logros" aria-label="Logros">🏆</button>
+		        <button id="options-btn" type="button" class="menu-icon-btn" title="Opciones" aria-label="Opciones">⚙️</button>
+		      </div>
+		    </div>
+
 		    <div class="title-badge">Operador CRA · Turno de Supervivencia</div>
 		    <h1 class="game-title">GSOSITO<br>SURVIVOR</h1>
 		    <p class="subtitle">
@@ -51,7 +60,7 @@
 		      <button id="start-btn" class="action-btn">Empezar turno</button>
 		      <button id="upgrades-btn" class="secondary-btn">Mejoras</button>
 		      <button id="characters-btn" class="secondary-btn">Personajes</button>
-		      <button id="options-btn" class="secondary-btn">Opciones</button>
+		      <button id="payroll-btn" class="secondary-btn">💼 Nóminas</button>
 		    </div>
 
 		  </div>
@@ -110,22 +119,66 @@
 					<div>
 						<div class="title-badge">Plantilla CRA</div>
 						<h2 style="font-size: 18px; color: #facc15;">SELECCIÓN DE OPERADOR</h2>
+						<div class="characters-balance">
+							<img src="img/Items/chapa.png" alt="Chatarra" width="14" height="14" style="image-rendering:pixelated;">
+							<span>CHATARRA: <strong id="characters-chapas-val">0</strong></span>
+						</div>
 					</div>
 					<button id="close-characters-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
 				</div>
 
-				<div style="display:flex;align-items:center;gap:14px;background:rgba(15,23,42,0.9);border:2px solid #facc15;border-radius:10px;padding:12px;">
-					<img src="img/Player/gsosito/retrato_1.png" alt="Gsosito" width="48" height="48" style="image-rendering:pixelated;border:1px solid #facc15;border-radius:6px;background:#090d16;">
-					<div style="flex:1;">
-						<div style="font-size:14px;font-weight:700;color:#facc15;">GSOSITO · OPERADOR CRA</div>
-						<div style="font-size:12px;color:#cbd5e1;margin-top:3px;">Arma inicial: Láser Táctico · Equilibrio entre velocidad y daño.</div>
-					</div>
-					<span style="font-size:11px;font-weight:700;color:#4ade80;border:1px solid #4ade80;border-radius:5px;padding:4px 8px;">ACTIVO</span>
-				</div>
+				<!-- Tarjetas generadas desde js/data/characters.js (systems/achievements.js → renderCharactersModal) -->
+				<div id="characters-list" class="characters-list"></div>
 
-				<p style="font-size:12px;color:#94a3b8;margin-top:12px;text-align:center;">
-					Más operadores desbloqueables próximamente.
-				</p>
+				<p id="characters-footer" style="font-size:12px;color:#94a3b8;margin-top:12px;text-align:center;"></p>
+			</div>
+		</div>
+
+		<!-- Modal de Logros (lista editable en js/data/achievements.js) -->
+		<div id="achievements-modal" class="overlay hidden" style="z-index: 66;">
+			<div class="modern-panel achievements-panel">
+				<div class="achievements-topbar">
+					<div>
+						<div class="title-badge">Expediente del operador</div>
+						<h2 style="font-size: 18px; color: #facc15;">LOGROS <span id="achievements-counter" class="achievements-counter"></span></h2>
+					</div>
+					<button id="close-achievements-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
+				</div>
+				<div id="achievements-tabs" class="achv-tabs"></div>
+				<div id="achievements-list" class="achv-list"></div>
+			</div>
+		</div>
+
+		<!-- Modal de Nóminas: puntuaciones de todos los jugadores (js/cloud/cloudUi.js) -->
+		<div id="payroll-modal" class="overlay hidden" style="z-index: 66;">
+			<div class="modern-panel payroll-panel">
+				<div class="achievements-topbar">
+					<div>
+						<div class="title-badge">Departamento de RR. HH.</div>
+						<h2 style="font-size: 18px; color: #facc15;">💼 NÓMINAS</h2>
+					</div>
+					<button id="close-payroll-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
+				</div>
+				<div id="payroll-tabs" class="achv-tabs"></div>
+				<div id="payroll-list" class="payroll-list"></div>
+				<div id="payroll-footer" class="payroll-footer"></div>
+			</div>
+		</div>
+
+		<!-- Modal de Cuenta: elegir apodo, cerrar sesión (js/cloud/cloudUi.js) -->
+		<div id="account-modal" class="overlay hidden" style="z-index: 70;">
+			<div class="modern-panel account-panel">
+				<div class="title-badge">Ficha del operador</div>
+				<h2 id="account-title" style="font-size: 18px; color: #facc15; margin-bottom: 8px;">TU CUENTA</h2>
+				<p id="account-text" class="account-text"></p>
+				<label for="account-nickname" class="account-label">Apodo (se ve en las Nóminas)</label>
+				<input id="account-nickname" class="account-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Operador_77">
+				<div id="account-feedback" class="account-feedback"></div>
+				<div class="account-buttons">
+					<button id="account-save-btn" type="button" class="action-btn">Guardar apodo</button>
+					<button id="account-signout-btn" type="button" class="secondary-btn">Cerrar sesión</button>
+					<button id="account-close-btn" type="button" class="secondary-btn">Cerrar</button>
+				</div>
 			</div>
 		</div>
 
@@ -144,10 +197,16 @@
 					<button id="reset-data-btn" type="button" class="secondary-btn" style="width: 100%; border-color: rgba(239, 68, 68, 0.55); color: #fca5a5;">
 						🗑️ Borrar chatarra y mejoras
 					</button>
+					<button id="reset-progress-btn" type="button" class="secondary-btn" style="width: 100%; margin-top: 6px; border-color: rgba(239, 68, 68, 0.55); color: #fca5a5;">
+						🗑️ Borrar logros y estadísticas
+					</button>
 					<div id="reset-data-feedback" style="font-size: 12px; color: #4ade80; margin-top: 6px; min-height: 16px;"></div>
 				</div>
 
 				<button id="close-options-btn" type="button" class="action-btn" style="width: 100%;">Cerrar</button>
+				<div style="text-align: center; margin-top: 10px;">
+					<a href="privacidad.html" target="_blank" rel="noopener" style="font-size: 12px; color: #94a3b8;">Política de privacidad</a>
+				</div>
 			</div>
 		</div>
 
@@ -155,8 +214,8 @@
 		<div id="confirm-reset-modal" class="overlay hidden" style="z-index: 75;">
 			<div class="modern-panel" style="padding: 20px; width: min(420px, 90vw); text-align: center; border-color: rgba(239, 68, 68, 0.65);">
 				<div class="title-badge" style="background: linear-gradient(90deg, #b91c1c, #dc2626);">Confirmación</div>
-				<h2 style="font-size: 17px; color: #f87171; margin-bottom: 10px;">¿BORRAR TODOS LOS DATOS?</h2>
-				<p style="font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 16px;">
+				<h2 id="confirm-reset-title" style="font-size: 17px; color: #f87171; margin-bottom: 10px;">¿BORRAR TODOS LOS DATOS?</h2>
+				<p id="confirm-reset-text" style="font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 16px;">
 					Se eliminarán toda tu <strong>chatarra acumulada</strong> y todas las <strong>mejoras permanentes</strong> compradas. Esta acción no se puede deshacer.
 				</p>
 				<div class="btn-row">
@@ -220,6 +279,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=34"></script>
+		<script type="module" src="js/game.js?v=54"></script>
 	</body>
 </html>

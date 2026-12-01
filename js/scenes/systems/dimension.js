@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=34';
-import { AudioSys } from '../../audio.js?v=34';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=34';
+import Phaser from '../../phaser.js?v=54';
+import { AudioSys } from '../../audio.js?v=54';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=54';
 
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;
@@ -75,7 +75,8 @@ export const DimensionMethods = {
 
     if (!this.runPortalRollDone) {
       this.runPortalRollDone = true;
-      this.runHasDimensionPortal = Math.random() < 0.05;
+      // Probabilidad y segundo mínimo: portal en el guion del turno (js/data/shifts/).
+      this.runHasDimensionPortal = Math.random() < this.shift.portal.chance;
     }
 
     if (!this.runHasDimensionPortal) {
@@ -83,7 +84,7 @@ export const DimensionMethods = {
       return;
     }
 
-    if (this.elapsedTime < 90) return;
+    if (this.elapsedTime < this.shift.portal.from) return;
 
     this.portalCheckTimer -= dt;
     if (this.portalCheckTimer > 0) return;

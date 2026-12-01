@@ -6,7 +6,8 @@
 //      En las calles horizontales van los coches horizontales y en las verticales, los verticales.
 //   2. Relleno por celdas: en cada celda se mira qué hay debajo (calzada, acera, zona peatonal o
 //      descampado) y se elige el tipo de obstáculo con los pesos de ZONE_WEIGHTS.
-// Zonas: 'road' calzada · 'sidewalk' acera · 'plaza' zona peatonal · 'lot' descampado
+// Zonas: 'road' calzada · 'sidewalk' acera · 'plaza' zona peatonal · 'parking' aparcamiento ·
+// 'lot' solar de tierra
 // (las define la ciudad de data/floor.js).
 
 export const PROPS = {
@@ -38,5 +39,6 @@ export const ZONE_WEIGHTS = {
   road: { car: 5, barrier: 3, small: 1, none: 3 },     // calzada: coches y barreras de obra
   sidewalk: { car: 0, barrier: 2, small: 6, none: 3 }, // acera: barriles, cajas, alguna barrera
   plaza: { car: 0, barrier: 1, small: 5, none: 4 },    // zona peatonal: sin coches
-  lot: { car: 3, barrier: 1, small: 5, none: 2 }       // descampado: coches aparcados y trastos
+  parking: { car: 6, barrier: 1, small: 2, none: 3 },  // aparcamiento: sobre todo coches
+  lot: { car: 1, barrier: 1, small: 6, none: 3 }       // solar de tierra: trastos y algún coche abandonado
 };

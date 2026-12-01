@@ -1,36 +1,43 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=34';
-import { SHOP_UPGRADES } from '../data/shop.js?v=34';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=34';
-import { loadMeta } from '../meta.js?v=34';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=34';
-import { buildAllTextures } from '../textures.js?v=34';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=34';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=34';
-import { getParteMult } from '../data/inspector.js?v=34';
-import { FLOOR } from '../data/floor.js?v=34';
-import { ZDRINK } from '../data/powerups.js?v=34';
-import { installFrameLimiter } from '../frameLimiter.js?v=34';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=34';
-import { RunMethods } from './systems/run.js?v=34';
-import { UiMethods } from './systems/ui.js?v=34';
-import { HudMethods } from './systems/hud.js?v=34';
-import { InputMethods } from './systems/input.js?v=34';
-import { LevelUpMethods } from './systems/levelup.js?v=34';
-import { WeaponMethods } from './systems/weapons.js?v=34';
-import { CombatMethods } from './systems/combat.js?v=34';
-import { EnemyMethods } from './systems/enemies.js?v=34';
-import { BossMethods } from './systems/bosses.js?v=34';
-import { DimensionMethods } from './systems/dimension.js?v=34';
-import { CrowdMethods } from './systems/crowd.js?v=34';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=34';
-import { DebugMethods } from './systems/debug.js?v=34';
-import { FloorMethods } from './systems/floor.js?v=34';
-import { PropMethods } from './systems/props.js?v=34';
-import { PuppetMethods } from './systems/puppet.js?v=34';
-import { InspectorMethods } from './systems/inspector.js?v=34';
-import { MapEventMethods } from './systems/mapEvents.js?v=34';
+import Phaser from '../phaser.js?v=54';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=54';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=54';
+import { loadMeta } from '../meta.js?v=54';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=54';
+import { buildAllTextures } from '../textures.js?v=54';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=54';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=54';
+import { getParteMult } from '../data/inspector.js?v=54';
+import { FLOOR } from '../data/floor.js?v=54';
+import { ZDRINK } from '../data/powerups.js?v=54';
+import { installFrameLimiter } from '../frameLimiter.js?v=54';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=54';
+import { RunMethods } from './systems/run.js?v=54';
+import { UiMethods } from './systems/ui.js?v=54';
+import { HudMethods } from './systems/hud.js?v=54';
+import { InputMethods } from './systems/input.js?v=54';
+import { LevelUpMethods } from './systems/levelup.js?v=54';
+import { WeaponMethods } from './systems/weapons.js?v=54';
+import { CombatMethods } from './systems/combat.js?v=54';
+import { EnemyMethods } from './systems/enemies.js?v=54';
+import { BossMethods } from './systems/bosses.js?v=54';
+import { DimensionMethods } from './systems/dimension.js?v=54';
+import { CrowdMethods } from './systems/crowd.js?v=54';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=54';
+import { DebugMethods } from './systems/debug.js?v=54';
+import { FloorMethods } from './systems/floor.js?v=54';
+import { PropMethods } from './systems/props.js?v=54';
+import { PuppetMethods } from './systems/puppet.js?v=54';
+import { InspectorMethods } from './systems/inspector.js?v=54';
+import { MapEventMethods } from './systems/mapEvents.js?v=54';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=54';
+import { PopupEventMethods } from './systems/eventPopup.js?v=54';
+import { POPUP } from '../data/mapEvents.js?v=54';
+import { AchievementMethods } from './systems/achievements.js?v=54';
+import { RunReportMethods } from './systems/runReport.js?v=54';
+import { createWeaponStats } from '../weapons/index.js?v=54';
+import { getStartingWeaponOrder } from '../data/upgrades.js?v=54';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -63,6 +70,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.load.image('corrupt_operator_img', 'img/Bosses/corrupt_operator.png');
     this.load.image('inspector_img', 'img/Bosses/inspector.png');
     this.load.image('cra_white_floor_img', 'img/World/cra_white_floor.png');
+    // Gráfico del pop-up GILI-VISION (opcional: si no existe, se usa la ventana provisional).
+    this.load.image('pop_up_img', POPUP.image);
 
     this.load.image('gsosito_idle_front', 'img/Player/gsosito/idle_front.png');
     this.load.image('gsosito_idle_back', 'img/Player/gsosito/idle_back.png');
@@ -169,7 +178,12 @@ export class SurvivorScene extends Phaser.Scene {
     this.player.body.setCircle(12, 10, 24);
     this.player.setData('stats', this.getDefaultStats());
 
-    this.cameras.main.startFollow(this.player, true, 1, 1);
+    // Cámara: sigue al jugador con un desplazamiento ENTERO, fijado justo después de la física
+    // (POST_UPDATE, cuando el sprite ya tiene su posición final del frame). Con startFollow el
+    // desplazamiento llevaba decimales y, con el redondeo de píxeles, los elementos del HUD centrados
+    // (reloj, iconos de los huecos) bailaban 1 px al moverse en horizontal.
+    this.events.on('postupdate', this.updateCameraFollow, this);
+    this.updateCameraFollow();
 
     this.physics.add.collider(this.player, this.solidProps);
     // Enemigos ↔ obstáculos y enemigos ↔ enemigos: ver scenes/systems/crowd.js (más rápido que Arcade).
@@ -192,20 +206,22 @@ export class SurvivorScene extends Phaser.Scene {
   }
 
   isInActiveRun() {
-    return this.gameState === 'PLAYING' || this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'REWARD_MODAL' || this.gameState === 'VICTORY';
+    return this.gameState === 'PLAYING' || this.gameState === 'PAUSED' || this.gameState === 'LEVELUP' || this.gameState === 'FUSION_MODAL' || this.gameState === 'REWARD_MODAL' || this.gameState === 'POPUP' || this.gameState === 'VICTORY';
   }
 
   getDefaultStats() {
+    // Mejoras de la expendedora: lo que da cada nivel está en data/shop.js (perLevel).
     const meta = loadMeta();
-    const hpBonus = (meta.levels.perm_hp || 0) * 15;
-    const speedMult = 1 + (meta.levels.perm_speed || 0) * 0.08;
-    const dmgMult = 1 + (meta.levels.perm_dmg || 0) * 0.15;
-    const baseDmgReduction = Math.min(0.5, (meta.levels.perm_dmg_red || 0) * 0.05);
-    const xpValueMult = 1 + (meta.levels.perm_xp || 0) * 0.15;
-    const revives = meta.levels.perm_revive || 0;
-    const rerolls = meta.levels.perm_reroll || 0;
-    const hpRegen = (meta.levels.perm_regen || 0) * 0.3;
-    const pickupMult = 1 + (meta.levels.perm_magnet || 0) * 0.15;
+    const bonus = (id) => getShopBonus(meta.levels, id);
+    const hpBonus = Math.round(bonus('perm_hp'));
+    const speedMult = 1 + bonus('perm_speed');
+    const dmgMult = 1 + bonus('perm_dmg');
+    const baseDmgReduction = Math.min(0.5, bonus('perm_dmg_red'));
+    const xpValueMult = 1 + bonus('perm_xp');
+    const revives = Math.round(bonus('perm_revive'));
+    const rerolls = Math.round(bonus('perm_reroll'));
+    const hpRegen = bonus('perm_regen');
+    const pickupMult = 1 + bonus('perm_magnet');
 
     return {
       hp: 100 + hpBonus,
@@ -227,65 +243,14 @@ export class SurvivorScene extends Phaser.Scene {
       veterancyLevel: 0,
       upgradeCounts: {},
       // Huecos de armas y pasivas en el orden en que se consiguieron (ver data/upgrades.js).
-      weaponOrder: ['laser'],
+      weaponOrder: getStartingWeaponOrder(),
       passiveOrder: [],
-      dronesEnabled: false,
-      orbitals: 0,
-      orbitalAngle: 0,
-      droneOrbitRadius: 68,
-      droneOrbitSpeed: 2.1,
+      evolved: {},   // armas evolucionadas: { idArma: idEvolución } (ver data/evolutions.js)
+      consumed: {},  // armas consumidas por una evolución (liberan su hueco)
       globalDamageMult: dmgMult,
       globalFirerateMult: 1,
-      fusionActive: false,
-      fusionTimer: 0,
-      fusionCooldown: 1.28,
-      fusionRingOffset: 0,
-      weapon: {
-        damage: 18,
-        cooldown: 1,
-        timer: 0,
-        projectileSpeed: 350,
-        projectileCount: 1,
-        pierce: 1
-      },
-      domoFish: {
-        enabled: false,
-        level: 0,
-        pickups: 0,
-        rays: 4,
-        baseDamage: 16,
-        baseCooldown: 3.2,
-        timer: 0,
-        ringOffset: 0,
-        projectileSpeed: 290,
-        pierce: 2
-      },
-      tamper: {
-        enabled: false,
-        level: 0,
-        cooldown: 3.0,
-        targets: 1,
-        damage: 32,
-        timer: 0
-      },
-      voceo: {
-        enabled: false,
-        damage: 8,
-        radius: 70,
-        tick: 0.5,
-        slow: 0.6,
-        timer: 0,
-        pulse: 0
-      },
-      commLoss: {
-        enabled: false,
-        level: 0,
-        cooldown: 8,
-        minTargets: 1,
-        maxTargets: 2,
-        stunDuration: 2.4,
-        timer: 0
-      }
+      // Campos de cada arma (st.weapon, st.domoFish, st.tamper...): los declara su ficha en js/weapons/.
+      ...createWeaponStats()
     };
   }
 
@@ -557,12 +522,22 @@ export class SurvivorScene extends Phaser.Scene {
 
   // generateWastelandProps(): ver scenes/systems/props.js (obstáculos según la ciudad).
 
+  // Centra la cámara en el jugador con valores enteros y mueve el suelo con ella (en el mismo
+  // momento, así el suelo no va un frame por detrás del mundo).
+  updateCameraFollow() {
+    const cam = this.cameras.main;
+    if (!this.player) return;
+    cam.setScroll(Math.round(this.player.x - cam.width * 0.5), Math.round(this.player.y - cam.height * 0.5));
+    if (this.bgTile) {
+      this.bgTile.tilePositionX = cam.scrollX;
+      this.bgTile.tilePositionY = cam.scrollY;
+    }
+  }
+
   // Bucle principal (~60 veces por segundo). Cada paso está en su propio método, en el archivo
   // del sistema al que pertenece; el orden es el mismo que tenía el update() original.
   update(time, delta) {
     const dt = delta / 1000;
-    this.bgTile.tilePositionX = this.cameras.main.scrollX;
-    this.bgTile.tilePositionY = this.cameras.main.scrollY;
     this.updateFloorDecals();
     this.updateFireworks(dt);
     this.syncWorldClock();
@@ -572,6 +547,8 @@ export class SurvivorScene extends Phaser.Scene {
     if (isPortraitViewport()) {
       checkOrientation();
     }
+    // Pop-up GILI-VISION abierto: todo congelado, pero el jugador pierde vida (systems/eventPopup.js).
+    if (this.gameState === 'POPUP') this.updateGiliPopup(dt);
     if (this.gameState !== 'PLAYING') {
       this.updateHUD();
       return;
@@ -588,6 +565,10 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateRunEvents(dt);
     // Eventos del mapa (¡EVACUACIÓN!).
     this.updateMapEvents(dt);
+    // Logros: tiempo sin daño, nivel y comprobación cada segundo (systems/achievements.js).
+    this.updateAchievements(dt);
+    // Informe del turno (?debug=1): daño recibido y curado.
+    this.updateRunReport();
     if (!this.updatePlayer(st, dt)) return this.updateHUD();
     this.updateEnemySpawning(dt);
 
@@ -601,7 +582,6 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateInspector(dt);
     // Vida de los proyectiles del pool (jugador y enemigos).
     this.updateProjectileLifetimes(dt);
-    this.updateDrones(st, dt, enemies);
     this.updateGems(st, dt);
 
     this.updateHUD();
@@ -760,5 +740,9 @@ Object.assign(
   PropMethods,
   PuppetMethods,
   InspectorMethods,
-  MapEventMethods
+  MapEventMethods,
+  EvacuationMethods,
+  PopupEventMethods,
+  AchievementMethods,
+  RunReportMethods
 );

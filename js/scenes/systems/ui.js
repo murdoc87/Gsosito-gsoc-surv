@@ -1,11 +1,27 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=34';
-import { SHOP_UPGRADES } from '../../data/shop.js?v=34';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=34';
-import { LEVELS } from '../../data/levels.js?v=34';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, refreshMenuChatarraUI } from '../../meta.js?v=34';
+import { AudioSys } from '../../audio.js?v=54';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=54';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=54';
+import { LEVELS } from '../../data/levels.js?v=54';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=54';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement } from '../../achievements.js?v=54';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=54';
+
+// Textos del modal de confirmación según lo que se va a borrar.
+const RESET_TEXTS = {
+  meta: {
+    title: '¿BORRAR CHATARRA Y MEJORAS?',
+    text: 'Se eliminarán toda tu <strong>chatarra acumulada</strong> y todas las <strong>mejoras permanentes</strong> compradas. Los logros se conservan. Esta acción no se puede deshacer.',
+    done: '✓ Datos borrados. Chatarra y mejoras reiniciadas a 0.'
+  },
+  progress: {
+    title: '¿BORRAR LOGROS Y ESTADÍSTICAS?',
+    text: 'Se eliminarán todos tus <strong>logros</strong>, las <strong>estadísticas</strong>, los <strong>turnos completados</strong> y los <strong>personajes desbloqueados y contratados</strong> (la chatarra gastada en ellos no se devuelve). La chatarra y las mejoras se conservan. Esta acción no se puede deshacer.',
+    done: '✓ Logros y estadísticas borrados.'
+  }
+};
 
 export const UiMethods = {
   updatePauseButtonVisibility() {
@@ -26,8 +42,11 @@ export const UiMethods = {
     if (confirmResetModal) confirmResetModal.classList.add('hidden');
     if (optionsModal) optionsModal.classList.add('hidden');
     if (charactersModal) charactersModal.classList.add('hidden');
+    const achievementsModal = document.getElementById('achievements-modal');
+    if (achievementsModal) achievementsModal.classList.add('hidden');
     if (levelSelectModal) levelSelectModal.classList.add('hidden');
     if (upgradesModal) upgradesModal.classList.add('hidden');
+    hideCloudModals(); // Nóminas y cuenta
     document.body.classList.remove('shop-modal-open');
     levelupScreen.classList.add('hidden');
   },
@@ -203,7 +222,28 @@ export const UiMethods = {
     if (charactersBtn) {
       charactersBtn.onclick = (e) => {
         e.stopPropagation();
+        this._hireConfirmId = null;
+        this.renderCharactersModal();
         if (charactersModal) charactersModal.classList.remove('hidden');
+      };
+    }
+
+    const achievementsBtn = document.getElementById('achievements-btn');
+    if (achievementsBtn) {
+      // Interruptor ACHIEVEMENTS_ENABLED (data/achievements.js): sin logros, no hay botón.
+      if (!isAchievementsEnabled()) achievementsBtn.style.display = 'none';
+      achievementsBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.openAchievementsModal();
+      };
+    }
+
+    const closeAchievementsBtn = document.getElementById('close-achievements-btn');
+    if (closeAchievementsBtn) {
+      closeAchievementsBtn.onclick = (e) => {
+        e.stopPropagation();
+        const modal = document.getElementById('achievements-modal');
+        if (modal) modal.classList.add('hidden');
       };
     }
 
@@ -240,18 +280,33 @@ export const UiMethods = {
     }
 
     const resetDataBtn = document.getElementById('reset-data-btn');
+    const resetProgressBtn = document.getElementById('reset-progress-btn');
     const confirmResetYesBtn = document.getElementById('confirm-reset-yes-btn');
     const confirmResetNoBtn = document.getElementById('confirm-reset-no-btn');
+
+    // El mismo modal de confirmación sirve para los dos botones de borrar: cambia el texto.
+    const askReset = (kind) => {
+      if (this.isInActiveRun() || !confirmResetModal) return;
+      this._pendingReset = kind;
+      const t = RESET_TEXTS[kind];
+      const titleEl = document.getElementById('confirm-reset-title');
+      const textEl = document.getElementById('confirm-reset-text');
+      if (titleEl) titleEl.textContent = t.title;
+      if (textEl) textEl.innerHTML = t.text;
+      confirmResetModal.classList.remove('hidden');
+    };
 
     if (resetDataBtn) {
       resetDataBtn.onclick = (e) => {
         e.stopPropagation();
-        if (this.isInActiveRun()) return;
-        if (confirmResetModal) {
-          confirmResetModal.classList.remove('hidden');
-        } else {
-          resetMeta();
-        }
+        askReset('meta');
+      };
+    }
+
+    if (resetProgressBtn) {
+      resetProgressBtn.onclick = (e) => {
+        e.stopPropagation();
+        askReset('progress');
       };
     }
 
@@ -267,14 +322,20 @@ export const UiMethods = {
         e.stopPropagation();
         if (confirmResetModal) confirmResetModal.classList.add('hidden');
         if (this.isInActiveRun()) return;
-        resetMeta();
-        if (shopUpgradesList && upgradesModal && !upgradesModal.classList.contains('hidden')) {
-          this.renderShopUpgrades();
+        const kind = this._pendingReset || 'meta';
+        if (kind === 'progress') {
+          resetProgress();
+        } else {
+          resetMeta();
+          invalidateShopSnapshot();
+          if (shopUpgradesList && upgradesModal && !upgradesModal.classList.contains('hidden')) {
+            this.renderShopUpgrades();
+          }
         }
         const feedbackEl = document.getElementById('reset-data-feedback');
         if (feedbackEl) {
           feedbackEl.style.color = '#4ade80';
-          feedbackEl.textContent = '✓ Datos borrados. Chatarra y mejoras reiniciadas a 0.';
+          feedbackEl.textContent = RESET_TEXTS[kind].done;
         }
       };
     }
@@ -362,10 +423,14 @@ export const UiMethods = {
     if (hint) hint.textContent = 'Elige un turno para empezar.';
 
     LEVELS.forEach(level => {
+      // Jugable = existe en el juego (available) y cumple su requisito (data/levels.js → unlockedBy).
+      const unlocked = isLevelUnlocked(level);
+      const playable = level.available && unlocked;
+      const requirement = unlocked ? '' : describeLevelRequirement(level);
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `level-card${level.unlocked ? '' : ' is-locked'}`;
-      card.setAttribute('aria-label', level.unlocked ? level.name : `${level.name} (bloqueado)`);
+      card.className = `level-card${playable ? '' : ' is-locked'}`;
+      card.setAttribute('aria-label', playable ? level.name : `${level.name} (bloqueado)`);
 
       // Ilustración: degradado + icono de fondo, y encima la imagen si existe.
       const art = document.createElement('div');
@@ -383,10 +448,11 @@ export const UiMethods = {
         img.src = level.img;
         art.appendChild(img);
       }
-      if (!level.unlocked) {
+      if (!playable) {
         const lock = document.createElement('div');
         lock.className = 'level-card-lock';
-        lock.innerHTML = '<span>🔒</span><small>BLOQUEADO</small>';
+        const label = !level.available ? 'PRÓXIMAMENTE' : 'BLOQUEADO';
+        lock.innerHTML = `<span>🔒</span><small>${label}</small>${requirement ? `<small class="level-card-req">${requirement}</small>` : ''}`;
         art.appendChild(lock);
       }
       card.appendChild(art);
@@ -396,21 +462,26 @@ export const UiMethods = {
       info.innerHTML = `<strong>${level.name}</strong><small>${level.hours}</small>`;
       card.appendChild(info);
 
+      const lockedHint = () => {
+        if (requirement) return `🔒 ${level.name}: ${requirement}.${level.available ? '' : ' (Próximamente)'}`;
+        return `🔒 ${level.name}: ¡próximamente!`;
+      };
+
       card.onclick = (e) => {
         e.stopPropagation();
         AudioSys.init();
-        if (!level.unlocked) {
+        if (!playable) {
           card.classList.remove('shake');
           void card.offsetWidth; // reinicia la animación
           card.classList.add('shake');
-          if (hint) hint.textContent = `🔒 ${level.name}: bloqueado. ¡Próximamente!`;
+          if (hint) hint.textContent = lockedHint();
           return;
         }
         if (levelSelectModal) levelSelectModal.classList.add('hidden');
         this.startGame(level.id);
       };
       card.onmouseenter = () => {
-        if (hint) hint.textContent = level.unlocked ? `${level.name} · ${level.desc}` : `🔒 ${level.name}: próximamente.`;
+        if (hint) hint.textContent = playable ? `${level.name} · ${level.desc}` : lockedHint();
       };
       container.appendChild(card);
     });
@@ -438,12 +509,15 @@ export const UiMethods = {
     const buySelectedUpgrade = (upg) => {
       const latest = loadMeta();
       const lvl = latest.levels[upg.id] || 0;
-      const price = getUpgradeCost(upg, lvl);
+      const price = getUpgradeCost(upg, lvl, latest.levels);
       if (lvl < upg.maxLevel && latest.chapas >= price) {
         latest.chapas -= price;
         latest.levels[upg.id] = lvl + 1;
         saveMeta(latest);
         AudioSys.pickup();
+        // Logro "Cliente VIP" (todas las mejoras al máximo).
+        invalidateShopSnapshot();
+        this.checkAndNotifyAchievements();
         this.renderShopUpgrades();
       }
     };
@@ -452,7 +526,7 @@ export const UiMethods = {
     SHOP_UPGRADES.forEach(upg => {
       const currentLvl = meta.levels[upg.id] || 0;
       const isMax = currentLvl >= upg.maxLevel;
-      const cost = getUpgradeCost(upg, currentLvl);
+      const cost = getUpgradeCost(upg, currentLvl, meta.levels);
       const isSelected = selectedUpg && upg.id === selectedUpg.id;
 
       const slotBtn = document.createElement('button');
@@ -483,7 +557,9 @@ export const UiMethods = {
 
     const selLvl = meta.levels[selectedUpg.id] || 0;
     const selIsMax = selLvl >= selectedUpg.maxLevel;
-    const selCost = getUpgradeCost(selectedUpg, selLvl);
+    const selCost = getUpgradeCost(selectedUpg, selLvl, meta.levels);
+    // Recargo global por las compras ya hechas (meta.js → PURCHASE_SURCHARGE).
+    const surchargePct = Math.round(PURCHASE_SURCHARGE * getTotalPurchases(meta.levels) * 100);
     const canAfford = !selIsMax && meta.chapas >= selCost;
 
     inspectorEl.innerHTML = `
@@ -497,14 +573,14 @@ export const UiMethods = {
         </div>
         <p class="vending-inspector-desc" style="margin-top: 10px;">${selectedUpg.desc}</p>
         <div class="vending-inspector-stat" style="margin-top: 8px;">
-          <div>${selectedUpg.effectLabel}</div>
-          <div style="color: #facc15; margin-top: 3px; font-size: 11.5px;">${selectedUpg.getCurrentBonusLabel ? selectedUpg.getCurrentBonusLabel(selLvl) : ''}</div>
+          <div>${selectedUpg.effectLabel(selectedUpg.perLevel)}</div>
+          <div style="color: #facc15; margin-top: 3px; font-size: 11.5px;">${selectedUpg.getCurrentBonusLabel(getShopBonus(meta.levels, selectedUpg.id))}</div>
         </div>
         <div class="vending-cost-banner">
           ${
             selIsMax
               ? '<span>MEJORA COMPLETADA</span>'
-              : `<img src="img/Items/chapa.png" alt="" width="15" height="15" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>`
+              : `<img src="img/Items/chapa.png" alt="" width="15" height="15" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>${surchargePct > 0 ? `<small class="vending-surcharge">+${surchargePct} % por compras realizadas</small>` : ''}`
           }
         </div>
       </div>

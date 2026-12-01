@@ -2,8 +2,8 @@
 // Gráficos de la ciudad (aceras, adoquines, líneas, pasos de cebra, STOP...), generados en pixel
 // art como canvas sueltos. No son texturas de Phaser: scenes/systems/floor.js los usa para pintar
 // cada trozo de mapa en un único lienzo (patrones para lo que se repite, imágenes para el resto).
-import { FLOOR } from './data/floor.js?v=34';
-import { makeRng } from './floorTextures.js?v=34';
+import { FLOOR } from './data/floor.js?v=54';
+import { makeRng } from './floorTextures.js?v=54';
 
 let ART = null;
 
@@ -21,13 +21,14 @@ function px(g, x, y, col) {
   g.fillRect(x, y, 1, 1);
 }
 
-const CONCRETE = ['#4c4e54', '#4f5157', '#4a4c51', '#4e5055'];
-const JOINT = '#3b3d42';
-const JOINT_LIGHT = '#56585e';
-const CURB_TOP = '#666970';
-const CURB_EDGE = '#72757b';
+// Aceras de hormigón claro: se distinguen de un vistazo de la calzada (asfalto oscuro, data/floor.js).
+const CONCRETE = ['#5c5e63', '#5f6166', '#5a5c61', '#5e6065'];
+const JOINT = '#47494e';
+const JOINT_LIGHT = '#686a70';
+const CURB_TOP = '#76797f';
+const CURB_EDGE = '#85888e';
 const CURB_FACE = '#3c3e43';
-const CURB_SHADOW = '#2c2e32';
+const CURB_SHADOW = '#26282b';
 const PAINT_WHITE = '#b4b7bc';
 const PAINT_WHITE_SHADE = '#8f9297';
 const PAINT_YELLOW = '#b8952f';
@@ -69,7 +70,7 @@ function concreteTile(w, h, curbs, jointsX, jointsY, seed) {
 function plazaTile(seed) {
   const rng = makeRng(seed);
   const { c, g } = canvas(32, 16);
-  const cols = ['#544840', '#4f443d', '#584b42', '#4a403a', '#52463e'];
+  const cols = ['#6a5848', '#655446', '#705c4a', '#5f4f42', '#6b5a49'];
   for (let row = 0; row < 2; row++) {
     const off = row ? 8 : 0;
     for (let b = -1; b < 3; b++) {
@@ -77,12 +78,70 @@ function plazaTile(seed) {
       const col = cols[Math.floor(rng() * cols.length)];
       g.fillStyle = col;
       g.fillRect(bx, row * 8, 16, 8);
-      g.fillStyle = '#5e5148';
+      g.fillStyle = '#7a6551';
       g.fillRect(bx + 1, row * 8 + 1, 14, 1); // brillo arriba
     }
-    g.fillStyle = '#3a332f';
+    g.fillStyle = '#45392f';
     g.fillRect(0, row * 8 + 7, 32, 1);
     for (let b = -1; b < 3; b++) g.fillRect(b * 16 + off + 15, row * 8, 1, 8);
+  }
+  return c;
+}
+
+// Tierra y grava de los solares (128x128, se repite): marrones con piedrecitas y algún matojo seco.
+// Todo se dibuja "dando la vuelta" por los bordes, así el mosaico no tiene cortes.
+function dirtTile(seed) {
+  const rng = makeRng(seed);
+  const S = 128;
+  const { c, g } = canvas(S, S);
+  const base = ['#5a4a3a', '#564736', '#5e4d3c', '#524333', '#594938'];
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) px(g, x, y, base[Math.floor(rng() * base.length)]);
+  }
+  const wrap = (x, y, col) => px(g, ((x % S) + S) % S, ((y % S) + S) % S, col);
+  // Manchas de tierra más clara y más oscura
+  for (let i = 0; i < 14; i++) {
+    const cx = Math.floor(rng() * S);
+    const cy = Math.floor(rng() * S);
+    const r = 4 + Math.floor(rng() * 7);
+    const col = rng() < 0.5 ? '#63523f' : '#4c3e30';
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        if (x * x + y * y * 1.6 > r * r || rng() < 0.35) continue;
+        wrap(cx + x, cy + y, col);
+      }
+    }
+  }
+  // Piedrecitas (1-2 px) con sombra
+  for (let i = 0; i < 140; i++) {
+    const x = Math.floor(rng() * S);
+    const y = Math.floor(rng() * S);
+    const col = ['#7a6a58', '#6e6a64', '#83766a', '#6b5d4c'][Math.floor(rng() * 4)];
+    wrap(x, y, col);
+    if (rng() < 0.4) wrap(x + 1, y, col);
+    wrap(x, y + 1, '#3e3226');
+  }
+  // Matojos secos
+  for (let i = 0; i < 6; i++) {
+    const x = Math.floor(rng() * S);
+    const y = Math.floor(rng() * S);
+    const col = rng() < 0.5 ? '#6b7240' : '#7a7a45';
+    [[0, 0], [-1, -1], [1, -1], [0, -2], [-2, -2], [2, -3]].forEach(([dx, dy]) => {
+      if (rng() < 0.8) wrap(x + dx, y + dy, col);
+    });
+  }
+  return c;
+}
+
+// Raya de plaza de aparcamiento (vertical, se gira para las filas laterales).
+function bayLineTile(len, seed) {
+  const rng = makeRng(seed);
+  const { c, g } = canvas(3, len);
+  for (let y = 0; y < len; y++) {
+    for (let x = 0; x < 3; x++) {
+      if (rng() < 0.12) continue;
+      px(g, x, y, x === 2 ? PAINT_WHITE_SHADE : PAINT_WHITE);
+    }
   }
   return c;
 }
@@ -143,6 +202,9 @@ function buildArt() {
   art.cornerSE = concreteTile(SW, SW, { l: 1, t: 1 }, [], [], 23);
   art.cornerSW = concreteTile(SW, SW, { r: 1, t: 1 }, [], [], 24);
   art.plaza = plazaTile(31);
+  art.dirt = dirtTile(32);
+  art.bayLine = bayLineTile(C.parkingBayDepth || 72, 33);
+  art.bayEnd = lineTile(64, [PAINT_WHITE, PAINT_WHITE, PAINT_WHITE_SHADE], true, 34);
 
   // Líneas: blanca de borde (3 px) y doble amarilla central (2 + hueco 2 + 2).
   art.whiteH = lineTile(64, [PAINT_WHITE, PAINT_WHITE, PAINT_WHITE_SHADE], true, 41);
