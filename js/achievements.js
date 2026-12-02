@@ -6,12 +6,12 @@
 // Guardado propio en localStorage (PROGRESS_STORAGE_KEY), separado del de la tienda (meta.js):
 //   { version, unlocked: { idLogro: fecha }, life: { ...estadísticas de por vida }, selectedCharacter,
 //     hiredCharacters: { idPersonaje: true } }
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED } from './data/achievements.js?v=61';
-import { LEVELS } from './data/levels.js?v=61';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=61';
-import { SHOP_UPGRADES } from './data/shop.js?v=61';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=61';
-import { notifyLocalSaved } from './cloud/cloud.js?v=61';
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED } from './data/achievements.js?v=62';
+import { LEVELS } from './data/levels.js?v=62';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=62';
+import { SHOP_UPGRADES } from './data/shop.js?v=62';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=62';
+import { notifyLocalSaved } from './cloud/cloud.js?v=62';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;

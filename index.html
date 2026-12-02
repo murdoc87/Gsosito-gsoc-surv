@@ -14,7 +14,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=61">
+		<link rel="stylesheet" href="css/style.css?v=62">
 	</head>
 	<body>
 
@@ -166,7 +166,10 @@
 					</div>
 					<button id="close-payroll-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
 				</div>
+				<!-- Periodo (Día / Semana / Total) y turno (solo si hay varios disponibles) -->
+				<div id="payroll-periods" class="achv-tabs payroll-periods"></div>
 				<div id="payroll-tabs" class="achv-tabs"></div>
+				<div id="payroll-level-label" class="payroll-level-label"></div>
 				<div id="payroll-list" class="payroll-list"></div>
 				<div id="payroll-footer" class="payroll-footer"></div>
 			</div>
@@ -313,6 +316,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=61"></script>
+		<script type="module" src="js/game.js?v=62"></script>
 	</body>
 </html>

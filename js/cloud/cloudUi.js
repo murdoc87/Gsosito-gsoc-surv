@@ -4,15 +4,24 @@
 import {
   initCloud, onCloudChange, getCloudState, signInWithGoogle, signOut,
   saveNickname, fetchPayroll, NICKNAME_RE
-} from './cloud.js?v=61';
-import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=61';
-import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=61';
-import { refreshMenuChatarraUI } from '../meta.js?v=61';
-import { formatTime } from '../utils.js?v=61';
+} from './cloud.js?v=62';
+import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=62';
+import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=62';
+import { refreshMenuChatarraUI } from '../meta.js?v=62';
+import { formatTime } from '../utils.js?v=62';
+import { CHARACTERS } from '../data/characters.js?v=62';
 
 const $ = (id) => document.getElementById(id);
 
 let payrollLevelId = DEFAULT_LEVEL_ID;
+let payrollPeriod = 'week';   // pestaña abierta: 'day', 'week' o 'total'
+
+// Pestañas de periodo de las Nóminas (días y semanas en hora de España; ver 003_nominas.sql).
+const PAYROLL_PERIODS = [
+  { id: 'day', label: '📅 Día', empty: 'Hoy nadie ha cobrado todavía este turno. ¡Sé el primero!' },
+  { id: 'week', label: '🗓️ Semana', empty: 'Esta semana nadie ha cobrado todavía este turno. ¡Sé el primero!' },
+  { id: 'total', label: '🏦 Total', empty: 'Nadie ha cobrado todavía este turno. ¡Sé el primero!' }
+];
 let payrollRequest = 0;       // para ignorar respuestas de una pestaña que ya no está abierta
 let nicknamePromptShown = false;
 
@@ -107,10 +116,31 @@ function getPayrollLevels() {
 }
 
 function renderPayrollTabs() {
+  // Periodo
+  const periods = $('payroll-periods');
+  periods.innerHTML = '';
+  PAYROLL_PERIODS.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'achv-tab' + (p.id === payrollPeriod ? ' is-active' : '');
+    b.textContent = p.label;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      payrollPeriod = p.id;
+      renderPayrollTabs();
+      loadPayroll();
+    };
+    periods.appendChild(b);
+  });
+
+  // Turno: siempre se ve cuál es; con varios disponibles, se elige con pestañas.
+  const level = LEVELS.find(l => l.id === payrollLevelId);
+  $('payroll-level-label').textContent = level ? `${level.icon} ${level.name}` : '';
   const tabs = $('payroll-tabs');
   const levels = getPayrollLevels();
   tabs.innerHTML = '';
-  // Con un solo turno disponible no hacen falta pestañas.
+  tabs.classList.toggle('hidden', levels.length <= 1);
+  $('payroll-level-label').classList.toggle('hidden', levels.length > 1);
   if (levels.length <= 1) return;
   levels.forEach(level => {
     const b = document.createElement('button');
@@ -127,13 +157,23 @@ function renderPayrollTabs() {
   });
 }
 
-function payrollRowHtml(r, rank) {
+// Fila: puesto, apodo, puntos (con su € dorado) y debajo personaje, tiempo, bajas y mejoras.
+function payrollRowHtml(r) {
+  const rank = r.rank;
   const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+  const character = CHARACTERS.find(c => c.id === r.characterId);
+  const meta = [];
+  if (character) meta.push(`👤 ${escapeHtml(character.name)}`);
+  meta.push(`⏱ ${formatTime(r.timeS)}`, `💀 ${r.kills}`);
+  // Con mejoras / sin mejoras de la expendedora (null = partida antigua, no se sabe).
+  let shopTag = '';
+  if (r.shopOn === false) shopTag = ' <span class="payroll-tag is-noshop" title="Sin mejoras de la expendedora">🔌 Sin mejoras</span>';
+  else if (r.shopOn === true) shopTag = ' <span class="payroll-tag" title="Con mejoras de la expendedora">🛒 Con mejoras</span>';
   return `<div class="payroll-row${r.isMe ? ' is-me' : ''}">
     <span class="payroll-rank">${medal}</span>
     <span class="payroll-name">${escapeHtml(r.nickname)}${r.won ? ' <span class="payroll-won" title="Turno completado">✔</span>' : ''}</span>
-    <span class="payroll-score">${r.score.toLocaleString('es-ES')}</span>
-    <span class="payroll-meta">⏱ ${formatTime(r.timeS)} · 💀 ${r.kills}</span>
+    <span class="payroll-score">${r.score.toLocaleString('es-ES')}<span class="icon-euro payroll-euro">€</span></span>
+    <span class="payroll-meta">${meta.join(' · ')}${shopTag}</span>
   </div>`;
 }
 
@@ -151,15 +191,18 @@ async function loadPayroll() {
   const req = ++payrollRequest;
   list.innerHTML = '<div class="payroll-empty">Cargando nóminas…</div>';
   footer.textContent = '';
-  const { rows, mine, error } = await fetchPayroll(payrollLevelId);
+  const { rows, mine, error, unavailable } = await fetchPayroll(payrollLevelId, payrollPeriod);
   if (req !== payrollRequest) return;
 
+  const periodInfo = PAYROLL_PERIODS.find(p => p.id === payrollPeriod);
   if (error) {
     list.innerHTML = `<div class="payroll-empty">${escapeHtml(error)}</div>`;
+  } else if (unavailable) {
+    list.innerHTML = '<div class="payroll-empty">Las nóminas por día y por semana llegarán muy pronto. De momento, mira el Total.</div>';
   } else if (rows.length === 0) {
-    list.innerHTML = '<div class="payroll-empty">Nadie ha cobrado todavía este turno. ¡Sé el primero!</div>';
+    list.innerHTML = `<div class="payroll-empty">${periodInfo?.empty || ''}</div>`;
   } else {
-    list.innerHTML = rows.map((r, i) => payrollRowHtml(r, i + 1)).join('');
+    list.innerHTML = rows.map(payrollRowHtml).join('');
   }
 
   if (!s.user) {
@@ -167,7 +210,7 @@ async function loadPayroll() {
   } else if (!s.nickname) {
     footer.textContent = 'Elige un apodo (pulsa tu cuenta, arriba a la izquierda) para aparecer en las Nóminas.';
   } else if (mine) {
-    footer.innerHTML = `Tu puesto: <strong>#${mine.rank}</strong> · ${mine.score.toLocaleString('es-ES')} puntos`;
+    footer.innerHTML = `Tu puesto: <strong>#${mine.rank}</strong> · ${mine.score.toLocaleString('es-ES')}<span class="icon-euro payroll-euro">€</span>`;
   } else if (!rows.some(r => r.isMe)) {
     footer.textContent = 'Juega este turno para aparecer en las Nóminas.';
   }

@@ -13,7 +13,7 @@
 //     · Si la cuenta es nueva, se sube lo que haya en el navegador (no se pierde lo jugado
 //       antes de iniciar sesión), salvo que ese progreso sea de OTRA cuenta: entonces empieza de cero.
 //   Al descargar, se avisa con el evento 'gsosito:progress-replaced' para refrescar el menú.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=61';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=62';
 
 // Versión fijada de la librería de Supabase (como Phaser en js/phaser.js).
 const SUPABASE_JS_URL = 'https://esm.sh/@supabase/supabase-js@2.120.0';
@@ -325,63 +325,88 @@ export function startRun(levelId) {
   }).catch(() => null);
 }
 
-// Al terminar un turno (ganado o perdido). Necesita el ticket de startRun(); la base de datos se
-// queda con la mejor de cada jugador en cada turno.
-export async function submitScore({ runTicket, levelId, score, kills, timeS, won }) {
+// Al terminar un turno (ganado o perdido). Se guarda cada partida con su turno, personaje y si
+// llevaba mejoras de la expendedora (supabase/003_nominas.sql → submit_payroll).
+//   characterId  personaje con el que se jugó · shopOn: jugó con mejoras de la expendedora
+// Si la base de datos aún no tiene 003_nominas.sql, se envía como antes (submit_score).
+export async function submitScore({ runTicket, levelId, score, kills, timeS, won, characterId, shopOn }) {
   if (!state.user || !state.nickname || !runTicket) return;
   const ticket = await runTicket;
   if (!ticket || (!ticket.id && !ticket.legacy)) return;
   const sb = await getClient();
   if (!sb) return;
-  const { error } = await sb.rpc('submit_score', {
-    ...(ticket.legacy ? {} : { p_run: ticket.id }),
+  const base = {
     p_level: String(levelId || 'day'),
     p_score: Math.max(0, Math.floor(Number(score) || 0)),
     p_kills: Math.max(0, Math.floor(Number(kills) || 0)),
     p_time: Math.max(0, Math.floor(Number(timeS) || 0)),
     p_won: Boolean(won)
+  };
+  let { error } = await sb.rpc('submit_payroll', {
+    ...base,
+    p_run: ticket.id || null,
+    p_character: characterId || null,
+    p_shop_on: shopOn == null ? null : Boolean(shopOn)
   });
+  if (error && error.code === FUNCTION_NOT_FOUND) {
+    ({ error } = await sb.rpc('submit_score', base));
+  }
   if (error) console.warn('[nube] no se pudo enviar la puntuación:', error);
 }
 
-// Las mejores puntuaciones de un turno: { rows: [{ nickname, score, kills, timeS, won, isMe }],
-// mine: { rank, score, ... } | null (la tuya si no sale en la lista), error }.
-export async function fetchPayroll(levelId, limit = 50) {
+// Clasificación de un turno en un periodo ('day' = hoy, 'week' = esta semana, 'total').
+// Devuelve { rows: [{ nickname, score, kills, timeS, won, characterId, shopOn, rank, isMe }],
+//            mine: la tuya si no sale en la lista (con su rank) | null, error, unavailable }.
+// unavailable: la base de datos aún no tiene 003_nominas.sql (solo funciona 'total').
+export async function fetchPayroll(levelId, period = 'total', limit = 50) {
   const sb = await getClient();
   if (!sb) return { rows: [], mine: null, error: 'Las Nóminas no están disponibles.' };
-  const { data, error } = await sb
+  const uid = state.user?.id || null;
+
+  const { data, error } = await sb.rpc('get_payroll', { p_level: levelId, p_period: period, p_limit: limit });
+  if (!error) {
+    const all = (data || []).map(r => ({
+      nickname: r.nickname || '???',
+      score: r.score,
+      kills: r.kills,
+      timeS: r.time_s,
+      won: r.won,
+      characterId: r.character_id,
+      shopOn: r.shop_on,
+      rank: Number(r.rank),
+      position: Number(r.pos),
+      isMe: Boolean(uid && r.user_id === uid)
+    }));
+    const rows = all.filter(r => r.position <= limit);
+    const mine = all.find(r => r.isMe && r.position > limit) || null;
+    return { rows, mine, error: null };
+  }
+  if (error.code !== FUNCTION_NOT_FOUND) {
+    console.warn('[nube] error al leer las Nóminas:', error);
+    return { rows: [], mine: null, error: 'No se pudieron cargar las Nóminas.' };
+  }
+
+  // Base de datos sin 003_nominas.sql: solo la clasificación total, como antes.
+  if (period !== 'total') return { rows: [], mine: null, error: null, unavailable: true };
+  const old = await sb
     .from('best_scores')
     .select('user_id, score, kills, time_s, won, profiles(nickname)')
     .eq('level_id', levelId)
     .order('score', { ascending: false })
     .order('updated_at', { ascending: true })
     .limit(limit);
-  if (error) {
-    console.warn('[nube] error al leer las Nóminas:', error);
+  if (old.error) {
+    console.warn('[nube] error al leer las Nóminas:', old.error);
     return { rows: [], mine: null, error: 'No se pudieron cargar las Nóminas.' };
   }
-  const uid = state.user?.id || null;
-  const toRow = r => ({
-    nickname: r.profiles?.nickname || '???',
-    score: r.score,
-    kills: r.kills,
-    timeS: r.time_s,
-    won: r.won,
-    isMe: Boolean(uid && r.user_id === uid)
+  let lastScore = null;
+  let lastRank = 0;
+  const rows = (old.data || []).map((r, i) => {
+    if (r.score !== lastScore) { lastRank = i + 1; lastScore = r.score; }
+    return {
+      nickname: r.profiles?.nickname || '???', score: r.score, kills: r.kills, timeS: r.time_s, won: r.won,
+      characterId: null, shopOn: null, rank: lastRank, isMe: Boolean(uid && r.user_id === uid)
+    };
   });
-  const rows = (data || []).map(toRow);
-
-  let mine = null;
-  if (uid && !rows.some(r => r.isMe)) {
-    const own = await sb.from('best_scores')
-      .select('user_id, score, kills, time_s, won, profiles(nickname)')
-      .eq('level_id', levelId).eq('user_id', uid).maybeSingle();
-    if (own.data) {
-      const better = await sb.from('best_scores')
-        .select('user_id', { count: 'exact', head: true })
-        .eq('level_id', levelId).gt('score', own.data.score);
-      mine = { ...toRow(own.data), rank: (better.count || 0) + 1 };
-    }
-  }
-  return { rows, mine, error: null };
+  return { rows, mine: null, error: null };
 }

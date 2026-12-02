@@ -2883,3 +2883,64 @@ body.shop-modal-open #top-right-controls {
     line-height: 11px;
   }
 }
+
+/* =====================================================================================
+   NÓMINAS: periodos, turno, € dorado y etiquetas de mejoras (js/cloud/cloudUi.js)
+   ===================================================================================== */
+
+.payroll-periods {
+  margin-bottom: 6px;
+}
+
+.payroll-level-label {
+  margin: -2px 0 8px;
+  font: 700 12px 'Chakra Petch', sans-serif;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Símbolo del euro dorado y pequeñito junto a cada puntuación (usa el estilo de .icon-euro) */
+.payroll-euro {
+  margin-left: 3px;
+  font-size: 0.78em;
+  min-width: 0;
+  vertical-align: 0.06em;
+}
+
+.payroll-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
+  color: #94a3b8;
+  font-size: 10px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+/* "Sin mejoras": más mérito, más visible */
+.payroll-tag.is-noshop {
+  border-color: rgba(250, 204, 21, 0.6);
+  background: rgba(250, 204, 21, 0.12);
+  color: #fde047;
+}
+
+.payroll-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 950px) and (max-height: 500px) {
+  .payroll-level-label {
+    margin-bottom: 5px;
+    font-size: 11px;
+  }
+
+  .payroll-tag {
+    font-size: 9px;
+    line-height: 13px;
+  }
+}

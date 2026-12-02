@@ -6,9 +6,9 @@
 // V = armas que llevas al nivel máximo + pasivas de sus evoluciones (luego G para el cofre).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=61';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=61';
-import { isEvolved } from '../../data/evolutions.js?v=61';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=62';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=62';
+import { isEvolved } from '../../data/evolutions.js?v=62';
 
 // Versión de los archivos que se están ejecutando (el ?v=N con el que se cargó este módulo).
 const LOADED_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';

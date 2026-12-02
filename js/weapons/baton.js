@@ -3,8 +3,8 @@
 // jugador. Arma inicial del Vigilante (data/characters.js → startingWeapon: 'baton').
 // Con "Molinete" golpea en varias direcciones a la vez (2 arcos: delante y detrás; 4: todo alrededor).
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
-import { AudioSys } from '../audio.js?v=61';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=61';
+import { AudioSys } from '../audio.js?v=62';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=62';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.

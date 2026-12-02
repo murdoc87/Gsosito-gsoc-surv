@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=61';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=61';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from '../../meta.js?v=61';
-import { checkOrientation } from '../../orientation.js?v=61';
-import { formatTime } from '../../utils.js?v=61';
-import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=61';
-import { getShift } from '../../data/shifts/index.js?v=61';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=61';
-import { track, startRun, saveProgress } from '../../achievements.js?v=61';
+import { AudioSys } from '../../audio.js?v=62';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=62';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=62';
+import { checkOrientation } from '../../orientation.js?v=62';
+import { formatTime } from '../../utils.js?v=62';
+import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=62';
+import { getShift } from '../../data/shifts/index.js?v=62';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=62';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=62';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -213,8 +213,13 @@ export const RunMethods = {
     this.resetRunState();
     const runMeta = loadMeta();
     startRun(runMeta.levels, runMeta.disabled); // estadísticas de logros de este turno
-    // Nóminas: ticket de partida del servidor (null sin sesión: la partida no cuenta).
+    // Nóminas: ticket de partida del servidor (null sin sesión: la partida no cuenta) y con qué se
+    // juega: personaje y si lleva mejoras de la expendedora (encendida y con alguna comprada).
     this.cloudRunTicket = startCloudRun(this.currentLevelId);
+    this.payrollRunInfo = {
+      characterId: getSelectedCharacter(),
+      shopOn: !runMeta.disabled && getTotalPurchases(runMeta.levels) > 0
+    };
     this.reseedFloorDecals();
     // Obstáculos nuevos en cada partida, colocados según la ciudad (data/props.js).
     this.generateWastelandProps();
@@ -257,7 +262,9 @@ export const RunMethods = {
       score: this.score,
       kills: this.kills,
       timeS: this.elapsedTime,
-      won
+      won,
+      characterId: this.payrollRunInfo?.characterId,
+      shopOn: this.payrollRunInfo?.shopOn
     });
   },
 

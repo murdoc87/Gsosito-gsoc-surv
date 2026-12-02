@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Punto de entrada: configuración de Phaser y arranque del juego.
-import Phaser from './phaser.js?v=61';
-import { SurvivorScene } from './scenes/SurvivorScene.js?v=61';
-import { getDpr } from './utils.js?v=61';
-import { initCloudUi } from './cloud/cloudUi.js?v=61';
+import Phaser from './phaser.js?v=62';
+import { SurvivorScene } from './scenes/SurvivorScene.js?v=62';
+import { getDpr } from './utils.js?v=62';
+import { initCloudUi } from './cloud/cloudUi.js?v=62';
 
 const config = {
   type: Phaser.AUTO,

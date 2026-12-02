@@ -9,11 +9,11 @@
 //   2. running: la estampida cruza el carril. El movimiento de cada enemigo lo hace updateEnemies()
 //      (eData.isStampede) y él mismo los retira al salir por el otro lado.
 //   El carril se queda marcado, más tenue, hasta que pasa el último.
-import Phaser from '../../phaser.js?v=61';
-import { AudioSys } from '../../audio.js?v=61';
-import { EVACUATION } from '../../data/mapEvents.js?v=61';
-import { WORLD_BASE_DEPTH } from '../../utils.js?v=61';
-import { track } from '../../achievements.js?v=61';
+import Phaser from '../../phaser.js?v=62';
+import { AudioSys } from '../../audio.js?v=62';
+import { EVACUATION } from '../../data/mapEvents.js?v=62';
+import { WORLD_BASE_DEPTH } from '../../utils.js?v=62';
+import { track } from '../../achievements.js?v=62';
 
 // 8 direcciones posibles de la estampida (horizontales, verticales y diagonales).
 const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4);

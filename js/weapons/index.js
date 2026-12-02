@@ -28,13 +28,13 @@
 //  3. Si usa texturas nuevas, créalas en js/textures.js.
 //  4. Ejecuta `npm run bump` para que los navegadores carguen la versión nueva.
 
-import { LASER } from './laser.js?v=61';
-import { DOMOFISH } from './domofish.js?v=61';
-import { TAMPER } from './tamper.js?v=61';
-import { COMM_LOSS } from './commLoss.js?v=61';
-import { DRONES } from './drones.js?v=61';
-import { VOCEO } from './voceo.js?v=61';
-import { BATON_WEAPON } from './baton.js?v=61';
+import { LASER } from './laser.js?v=62';
+import { DOMOFISH } from './domofish.js?v=62';
+import { TAMPER } from './tamper.js?v=62';
+import { COMM_LOSS } from './commLoss.js?v=62';
+import { DRONES } from './drones.js?v=62';
+import { VOCEO } from './voceo.js?v=62';
+import { BATON_WEAPON } from './baton.js?v=62';
 
 export const WEAPONS = [LASER, DOMOFISH, TAMPER, COMM_LOSS, DRONES, VOCEO, BATON_WEAPON];
 
