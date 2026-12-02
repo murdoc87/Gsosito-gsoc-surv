@@ -2,10 +2,10 @@
 // Obstáculos del mapa exterior (coches, barriles, cajas, barreras), colocados según la ciudad.
 // Qué va en cada sitio y con qué frecuencia: data/props.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=62';
-import { FLOOR } from '../../data/floor.js?v=62';
-import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=62';
-import { getWorldEntityDepth } from '../../utils.js?v=62';
+import Phaser from '../../phaser.js?v=79';
+import { FLOOR } from '../../data/floor.js?v=79';
+import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=79';
+import { getWorldEntityDepth } from '../../utils.js?v=79';
 
 function pickWeighted(list, weightOf) {
   const total = list.reduce((a, it) => a + weightOf(it), 0);
@@ -22,6 +22,8 @@ export const PropMethods = {
   // Se llama al crear la escena y al empezar cada partida (las zonas peatonales cambian por partida).
   generateWastelandProps() {
     this.solidProps.clear(true, true);
+    // Turno en la nave logística: otra distribución (scenes/systems/factoryProps.js).
+    if (this.mapTheme === 'factory') { this.generateFactoryProps(); return; }
     const types = PROP_TYPES.filter(t => this.hasValidTexture(t.key));
     if (!types.length) return;
     const placed = [];
@@ -39,8 +41,10 @@ export const PropMethods = {
       if (!canPlace(x, y, t.w, t.h)) return false;
       const obj = this.solidProps.create(x, y, t.key);
       obj.setDepth(getWorldEntityDepth(y));
-      obj.body.setSize(t.w, t.h);
+      // refreshBody() devuelve la caja al tamaño de la imagen entera: primero ese y luego la caja
+      // de data/props.js, centrada (antes iba al revés y los obstáculos chocaban con toda la imagen).
       obj.refreshBody();
+      obj.body.setSize(t.w, t.h, true);
       placed.push({ x, y, w: t.w, h: t.h, key: t.key });
       return true;
     };

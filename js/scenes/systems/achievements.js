@@ -3,15 +3,15 @@
 // La lógica (estadísticas, comprobación, recompensas y guardado) está en js/achievements.js
 // y la lista editable, en data/achievements.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=62';
-import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=62';
-import { CHARACTERS } from '../../data/characters.js?v=62';
+import { AudioSys } from '../../audio.js?v=79';
+import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=79';
+import { CHARACTERS, LOCKED_PORTRAIT } from '../../data/characters.js?v=79';
 import {
   tickRun, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
   isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter,
   isAchievementUnlocked, claimAchievement, claimAllAchievements, getClaimableAchievements, refreshAchievementBadge
-} from '../../achievements.js?v=62';
-import { loadMeta } from '../../meta.js?v=62';
+} from '../../achievements.js?v=79';
+import { loadMeta } from '../../meta.js?v=79';
 
 const TOAST_SECONDS = 3.5;
 const CHECK_INTERVAL = 1;   // comprobación de logros durante la partida (s)
@@ -261,7 +261,7 @@ export const AchievementMethods = {
       }
 
       card.innerHTML = `
-        <img class="char-portrait" src="${c.portrait}" alt="" width="48" height="48">
+        <img class="char-portrait" src="${available ? c.portrait : LOCKED_PORTRAIT}" alt="" width="48" height="48">
         <div class="char-info">
           <div class="char-name">${unlocked ? `${c.name.toUpperCase()} · ${c.title.toUpperCase()}` : '??? · PERSONAJE BLOQUEADO'}</div>
           <div class="char-desc">${unlocked ? c.desc : 'Consigue su logro para desbloquearlo.'}</div>

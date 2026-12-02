@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=62';
-import { AudioSys } from '../audio.js?v=62';
+import Phaser from '../phaser.js?v=79';
+import { AudioSys } from '../audio.js?v=79';
 
 const ICON = '📡';
 
@@ -65,6 +65,7 @@ function fireBlackout(scene, st, enemies) {
 }
 
 export const COMM_LOSS = {
+  kind: 'aura',
   id: 'comm_loss',
   name: 'Pérdida de comunicación',
   icon: ICON,

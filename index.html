@@ -14,7 +14,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=62">
+		<link rel="stylesheet" href="css/style.css?v=79">
 	</head>
 	<body>
 
@@ -30,16 +30,31 @@
 			</div>
 		</div>
 
+		<!-- Fichador: primera pantalla al cargar. El toque para "fichar" es el gesto que los navegadores
+		     exigen para poder reproducir sonido (js/clockIn.js). -->
+		<div id="clock-in-screen" class="clock-in-screen">
+			<div class="clock-in-title">GSOSITO SURVIVOR</div>
+			<div class="clock-in-device">
+				<div class="clock-in-brand">CRA · CONTROL DE PRESENCIA</div>
+				<div class="clock-in-lcd">
+					<span id="clock-in-time" class="clock-in-time">--:--</span>
+					<span id="clock-in-date" class="clock-in-date"></span>
+				</div>
+				<button id="clock-in-btn" type="button" class="action-btn clock-in-btn">🕐 FICHAR ENTRADA</button>
+				<div class="clock-in-hint">Toca para empezar tu jornada</div>
+			</div>
+		</div>
+
 		<!-- Menú Principal -->
 		<div id="start-screen" class="overlay">
 
 		  <div class="menu-panel">
 
-		    <!-- Sesión (izquierda; la rellena js/cloud/cloudUi.js) e iconos de Logros y Opciones (derecha) -->
+		    <!-- Sesión (izquierda; la rellena js/cloud/cloudUi.js) y botones de Nóminas y Opciones (derecha) -->
 		    <div class="menu-topbar">
 		      <button id="account-btn" type="button" class="account-chip hidden"></button>
 		      <div class="menu-icon-row">
-		        <button id="achievements-btn" type="button" class="menu-icon-btn" title="Bitácora del Operador (logros)" aria-label="Bitácora del Operador (logros)">🏆</button>
+		        <button id="payroll-btn" type="button" class="menu-icon-btn menu-icon-btn-wide" title="Nóminas (puntuaciones)" aria-label="Nóminas">💼 Nóminas</button>
 		        <button id="options-btn" type="button" class="menu-icon-btn" title="Opciones" aria-label="Opciones">⚙️</button>
 		      </div>
 		    </div>
@@ -61,7 +76,7 @@
 		      <button id="start-btn" class="action-btn">Empezar turno</button>
 		      <button id="upgrades-btn" class="secondary-btn">Mejoras</button>
 		      <button id="characters-btn" class="secondary-btn">Personajes</button>
-		      <button id="payroll-btn" class="secondary-btn">💼 Nóminas</button>
+		      <button id="achievements-btn" type="button" class="secondary-btn" title="Bitácora del Operador (logros)" aria-label="Bitácora del Operador (logros)">Bitácora del operador</button>
 		    </div>
 
 		  </div>
@@ -208,10 +223,17 @@
 					<div class="options-col">
 						<section class="options-section">
 							<h3>🔊 Sonido</h3>
-							<div class="volume-row">
+							<div class="volume-label">Efectos</div>
+							<div class="volume-row" id="volume-row-sfx">
 								<button id="mute-btn" type="button" class="menu-icon-btn" title="Silenciar" aria-label="Silenciar">🔊</button>
 								<input id="volume-slider" class="volume-slider" type="range" min="0" max="100" step="5" value="100" aria-label="Volumen de los efectos">
 								<span id="volume-value" class="volume-value">100 %</span>
+							</div>
+							<div class="volume-label">Música</div>
+							<div class="volume-row" id="volume-row-music">
+								<button id="music-mute-btn" type="button" class="menu-icon-btn" title="Silenciar la música" aria-label="Silenciar la música">🎵</button>
+								<input id="music-slider" class="volume-slider" type="range" min="0" max="100" step="5" value="50" aria-label="Volumen de la música">
+								<span id="music-value" class="volume-value">50 %</span>
 							</div>
 						</section>
 
@@ -316,6 +338,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=62"></script>
+		<script type="module" src="js/game.js?v=79"></script>
 	</body>
 </html>

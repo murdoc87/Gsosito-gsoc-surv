@@ -3,6 +3,9 @@
 // Qué pasa y cuándo en este turno. Las explicaciones de cada campo están en js/data/shifts/index.js.
 
 export const DAY_SHIFT = {
+  // Mapa del turno: la ciudad (data/floor.js).
+  map: 'city',
+
   // Oleadas (como en Vampire Survivors): en cada tramo de tiempo sale una mezcla de enemigos. Los
   // nuevos van entrando y los antiguos se retiran poco a poco.
   waves: [

@@ -3,6 +3,7 @@
 //   img: ilustración de la tarjeta (recomendado 320x240 px, 4:3). Si no existe, la tarjeta muestra
 //        un degradado con el icono, así que se puede añadir la imagen más adelante.
 //   available: false = el turno aún no existe en el juego: la tarjeta sale como "Próximamente".
+//   badge: opcional, cartelito verde en la esquina de la ilustración (p. ej. 'BETA').
 //   unlockedBy: requisito para poder jugarlo (gratis, se desbloquean de forma escalonada):
 //        { level: 'day' }         completar ese turno al menos una vez
 //        { achievement: 'id' }    tener ese logro (data/achievements.js)
@@ -22,6 +23,7 @@ export const LEVELS = [
     img: 'img/Menu/turno_dia.jpg',
     gradient: 'linear-gradient(160deg, #fde68a 0%, #f59e0b 55%, #b45309 100%)',
     desc: 'El perímetro de siempre. Sobrevive 12 minutos y derrota al Jefe Supremo.',
+    victoryText: '¡Has sobrevivido al perímetro y has superado la inspección!',
     available: true,
     unlockedBy: null
   },
@@ -32,8 +34,10 @@ export const LEVELS = [
     icon: '🌇',
     img: 'img/Menu/turno_tarde.jpg',
     gradient: 'linear-gradient(160deg, #fdba74 0%, #ea580c 50%, #7c2d12 100%)',
-    desc: 'Próximamente.',
-    available: false,
+    desc: 'La nave logística por dentro. Sobrevive 15 minutos y derrota al Jefe Supremo.',
+    badge: 'BETA',
+    victoryText: '¡Has sobrevivido a la nave logística y has superado la inspección!',
+    available: true,
     unlockedBy: { level: 'day' }
   },
   {

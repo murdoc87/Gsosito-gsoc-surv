@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "bump": "node tools/bump-version.mjs"
+    "bump": "node tools/bump-version.mjs",
+    "sim": "node tools/sim/sim.mjs"
   },
   "dependencies": {
     "phaser": "4.2.1"
   },
   "devDependencies": {
-    "vite": "^5.0.0"
+    "vite": "^5.0.0",
+    "puppeteer-core": "^22.15.0"
   }
 }

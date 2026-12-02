@@ -1,11 +1,11 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=62';
-import { AudioSys } from '../../audio.js?v=62';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=62';
-import { PARTES } from '../../data/inspector.js?v=62';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=62';
+import Phaser from '../../phaser.js?v=79';
+import { AudioSys } from '../../audio.js?v=79';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=79';
+import { PARTES } from '../../data/inspector.js?v=79';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=79';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -30,6 +30,10 @@ const HUD_PANEL = { x: 7, y: 7, w: 192, h: 52 };
 const HUD_BAR = { x: 64, w: 126, h: 11, hpY: 23, xpY: 37 };
 const HUD_BAR_SEGMENT = 10; // separación de las muescas de las barras
 // Franjas de color de arriba abajo (9 px de relleno): brillo, tono, sombra.
+// Barra de Frenesí: x, y, ancho y alto, y cuánto bajan las filas de debajo cuando se ve.
+const FRENZY_BAR = { x: 62, y: 60, w: 128, h: 7 };
+const FRENZY_ROW = 12;
+const FRENZY_ROWS = [0xfecaca, 0xf87171, 0xdc2626, 0xb91c1c, 0x991b1b, 0x7f1d1d, 0x450a0a];
 const HP_ROWS = [0xfecaca, 0xf87171, 0xef4444, 0xef4444, 0xdc2626, 0xdc2626, 0xb91c1c, 0x991b1b, 0x7f1d1d];
 const XP_ROWS = [0xe0f2fe, 0x7dd3fc, 0x38bdf8, 0x38bdf8, 0x0ea5e9, 0x0284c7, 0x2563eb, 0x1d4ed8, 0x1e3a8a];
 
@@ -52,7 +56,7 @@ export const HudMethods = {
     this.hudGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH);
     this.hudHpTrail = 1;
     this.hudLastTime = 0;
-    this.hudPortrait = this.add.image(31, 31, 'retrato_1').setScale(1).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 1);
+    this.hudPortrait = this.add.image(31, 31, 'portrait_gsosito').setScale(1).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 1);
     this.createHudPortraitFrame();
 
     const fontStyle = {
@@ -473,6 +477,42 @@ export const HudMethods = {
     });
   },
 
+  // Barra de Frenesí: se llena en rojo oscuro; activa, se vacía con el tiempo y late en rojo vivo.
+  drawFrenzyBar(g, fz, now) {
+    if (!this.hudFrenzyText) {
+      this.hudFrenzyText = this.add.text(10, FRENZY_BAR.y - 3, 'FRENESÍ', {
+        fontFamily: '"Chakra Petch", "Press Start 2P", monospace',
+        fontStyle: 'bold',
+        fontSize: '10px',
+        color: '#fca5a5',
+        stroke: '#000000',
+        strokeThickness: 3,
+        resolution: getDpr()
+      }).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2);
+    }
+    this.hudFrenzyText.setVisible(Boolean(fz));
+    if (!fz) return;
+    const { x, y, w, h } = FRENZY_BAR;
+    g.fillStyle(0x000000, 0.75);
+    g.fillRect(x - 2, y - 2, w + 4, h + 4);
+    g.fillStyle(0x1c0a0a, 1);
+    g.fillRect(x, y, w, h);
+    const fillW = Math.round(w * Math.max(0, Math.min(1, fz.ratio)));
+    const pulse = fz.active ? 0.75 + 0.25 * Math.sin(now * 0.02) : (fz.ratio >= 0.85 ? 0.8 + 0.2 * Math.sin(now * 0.012) : 1);
+    for (let r = 0; r < h; r++) {
+      g.fillStyle(FRENZY_ROWS[Math.min(FRENZY_ROWS.length - 1, r)], fz.active ? pulse : 0.85 * pulse);
+      g.fillRect(x, y + r, fillW, 1);
+    }
+    // Muescas cada 16 px
+    g.fillStyle(0x000000, 0.35);
+    for (let nx = x + 16; nx < x + fillW; nx += 16) g.fillRect(nx, y, 1, h);
+    if (fz.active) {
+      g.lineStyle(1, 0xff4d4d, 0.5 + 0.5 * Math.sin(now * 0.02));
+      g.strokeRect(x - 2, y - 2, w + 4, h + 4);
+    }
+    this.hudFrenzyText.setColor(fz.active ? '#ff4d4d' : '#fca5a5');
+  },
+
   updateHUD() {
     const st = this.player.getData('stats');
     const g = this.hudGraphics;
@@ -524,14 +564,24 @@ export const HudMethods = {
       }
     }
 
+    // --- Frenesí (solo personajes con frenzy en data/characters.js; systems/frenzy.js) ---
+    // Barra fina bajo el panel; lo que va debajo (bajas, chatarra...) baja FRENZY_ROW px.
+    const fz = this.isInActiveRun() ? this.getFrenzyHudState(st) : null;
+    const yo = fz ? FRENZY_ROW : 0;
+    this.drawFrenzyBar(g, fz, now);
+
     this.hudLevelText.setText(`NV.${st.level}`);
     this.hudHpText.setText(`${Math.ceil(st.hp)}/${st.maxHp}`);
     this.hudXpText.setText(`XP ${st.xp}/${st.xpToNext}`);
 
-    this.hudTimeText.setPosition(this.scale.width / 2, 10).setText(`${formatTime(this.elapsedTime)} / 12:00`);
-    this.hudKillsText.setPosition(10, 62).setText(`BAJAS: ${this.kills}`);
-    if (this.hudChapaIcon) this.hudChapaIcon.setPosition(18, 87);
-    if (this.hudChapaText) this.hudChapaText.setPosition(30, 80).setText(`${this.runChapasCollected || 0}`);
+    this.hudTimeText.setPosition(this.scale.width / 2, 10).setText(`${formatTime(this.elapsedTime)} / ${formatTime(this.shift ? this.shift.bossAt : 720)}`);
+    this.hudKillsText.setPosition(10, 62 + yo).setText(`BAJAS: ${this.kills}`);
+    if (this.hudChapaIcon) this.hudChapaIcon.setPosition(18, 87 + yo);
+    if (this.hudChapaText) this.hudChapaText.setPosition(30, 80 + yo).setText(`${this.runChapasCollected || 0}`);
+    if (this.hudReviveText && this.hudReviveText.y !== 101 + yo) {
+      this.hudReviveText.setY(101 + yo);
+      if (this.hudReviveIcon) this.hudReviveIcon.setY(108 + yo);
+    }
     if (this.hudReviveText) {
       const revives = st.revives || 0;
       const showRevives = revives > 0 && this.isInActiveRun();
@@ -546,7 +596,7 @@ export const HudMethods = {
       if (this.hudZdrinkText.visible !== show) this.hudZdrinkText.setVisible(show);
       if (this.hudZdrinkIcon.visible !== show) this.hudZdrinkIcon.setVisible(show);
       if (show) {
-        const rowY = this.hudReviveText && this.hudReviveText.visible ? 122 : 101;
+        const rowY = (this.hudReviveText && this.hudReviveText.visible ? 122 : 101) + yo;
         const label = `ZDRINK ${Math.ceil(left)}s`;
         if (this.hudZdrinkText.text !== label) this.hudZdrinkText.setText(label);
         if (this.hudZdrinkText.y !== rowY) {
@@ -568,7 +618,7 @@ export const HudMethods = {
       if (show) {
         const text = ids.map(id => `${PARTES[id].icon} PARTE · ${PARTES[id].short} ${Math.ceil(partes[id])}s`).join('\n');
         if (this.hudPartesText.text !== text) this.hudPartesText.setText(text);
-        let rowY = 101;
+        let rowY = 101 + yo;
         if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
         if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
         if (this.hudPartesText.y !== rowY) this.hudPartesText.setY(rowY);

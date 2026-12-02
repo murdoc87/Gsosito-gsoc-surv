@@ -10,6 +10,9 @@
 //  1. Copia una ficha parecida (p. ej. tamper.js) a js/weapons/miArma.js y rellena:
 //       id          identificador único ('mi_arma')
 //       name, icon  nombre e icono (HUD, ticket, modal de evolución)
+//       kind        'melee' (cuerpo a cuerpo), 'ranged' (a distancia) o 'aura' (alrededor del jugador).
+//                   El daño se multiplica con getWeaponDamageMult(st, kind) de js/weapons/damage.js
+//                   (daño global, ajustes del personaje y Frenesí).
 //       initStats() campos de stats que usa el arma, con sus valores al empezar la partida
 //                   (p. ej. () => ({ miArma: { enabled: false, damage: 10, timer: 0 } }))
 //       isActive(p) true cuando el jugador la ha activado (p. ej. p.miArma.enabled)
@@ -28,13 +31,13 @@
 //  3. Si usa texturas nuevas, créalas en js/textures.js.
 //  4. Ejecuta `npm run bump` para que los navegadores carguen la versión nueva.
 
-import { LASER } from './laser.js?v=62';
-import { DOMOFISH } from './domofish.js?v=62';
-import { TAMPER } from './tamper.js?v=62';
-import { COMM_LOSS } from './commLoss.js?v=62';
-import { DRONES } from './drones.js?v=62';
-import { VOCEO } from './voceo.js?v=62';
-import { BATON_WEAPON } from './baton.js?v=62';
+import { LASER } from './laser.js?v=79';
+import { DOMOFISH } from './domofish.js?v=79';
+import { TAMPER } from './tamper.js?v=79';
+import { COMM_LOSS } from './commLoss.js?v=79';
+import { DRONES } from './drones.js?v=79';
+import { VOCEO } from './voceo.js?v=79';
+import { BATON_WEAPON } from './baton.js?v=79';
 
 export const WEAPONS = [LASER, DOMOFISH, TAMPER, COMM_LOSS, DRONES, VOCEO, BATON_WEAPON];
 

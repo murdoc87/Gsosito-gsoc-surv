@@ -30,8 +30,9 @@ export const HORDES = {
     afterMult: 1.3,
     banner: '⚠️ ¡PRIMERA HORDA DE ENEMIGOS! ⚠️',
     color: '#f97316',
+    // Formación de 8 (antes 12): con 12, algún jugador nuevo moría a los 20 s (simulaciones 2/12/2026).
     groups: [
-      { count: 12, ring: true, hpScale: 1 },
+      { count: 8, ring: true, hpScale: 1 },
       { count: 8, ring: false, hpScale: 1 }
     ]
   },

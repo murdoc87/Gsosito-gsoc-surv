@@ -36,6 +36,13 @@
 //   Con ?debug=1 en la URL siempre están activos.
 export const ACHIEVEMENTS_ENABLED = false;
 
+// Temporada de logros: al activar los logros (ACHIEVEMENTS_ENABLED = true), cada jugador empieza
+// DESDE CERO la primera vez que abre esa versión: se borran sus estadísticas de logros y los logros
+// que tuviera (no la chatarra, la expendedora, los turnos desbloqueados ni los personajes contratados).
+// Así nadie se encuentra logros ya completados por lo que jugó antes. Subir este número vuelve a
+// ponerlos a cero (p. ej. para una "temporada 2").
+export const ACHIEVEMENTS_SEASON = 1;
+
 export const ACHIEVEMENT_CATEGORIES = [
   { id: 'all', name: 'Todos', icon: '🏆' },
   { id: 'combate', name: 'Combate', icon: '⚔️' },
@@ -57,6 +64,12 @@ export const ACHIEVEMENTS = [
     reward: { chapas: 40 }
   },
   {
+    id: 'prohibido_robar', category: 'combate', icon: '🦹',
+    name: 'Prohibido robar', desc: 'Elimina 500 ladrones.',
+    target: 500, progress: (s) => s.life.killsByType.thief || 0,
+    reward: { chapas: 60 }
+  },
+  {
     id: 'turno_movido', category: 'combate', icon: '💀',
     name: 'Turno movido', desc: 'Consigue 1.000 bajas en un solo turno.',
     target: 1000, progress: (s) => s.life.best.runKills,
@@ -70,13 +83,13 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'fiebre_oro', category: 'combate', icon: '✨',
-    name: 'Fiebre del oro', desc: 'Elimina 10 enemigos dorados.',
+    name: 'Fiebre del oro', desc: 'Elimina 50 enemigos dorados.',
     target: 10, progress: (s) => s.life.goldenKills,
-    reward: { chapas: 60 }
+    reward: { chapas: 80 }
   },
   {
     id: 'desguace', category: 'combate', icon: '🚛',
-    name: 'Desguace exprés', desc: 'Derrota al Tolcrap en menos de 40 segundos desde que aparece.',
+    name: 'AudiTol', desc: 'Derrota a Tolcrap en menos de 40 segundos desde que aparece.',
     target: 1, progress: (s) => s.life.tolcrapFast,
     reward: { chapas: 80 }
   },
@@ -84,13 +97,13 @@ export const ACHIEVEMENTS = [
     id: 'senal', category: 'combate', icon: '🟣',
     name: 'Señal restablecida', desc: 'Derrota al Operador Corrupto en la Sala CRA.',
     target: 1, progress: (s) => s.life.corruptDefeated,
-    reward: { chapas: 60 }
+    reward: { chapas: 120 }
   },
 
   // ---------------- SUPERVIVENCIA ----------------
   {
     id: 'inspeccion', category: 'supervivencia', icon: '📋',
-    name: 'Inspección superada', desc: 'Completa el Turno de día.',
+    name: 'Operador diurno', desc: 'Completa el Turno de día.',
     target: 1, progress: (s) => s.life.levelsWon.day || 0,
     reward: { character: 'vigilante' }
   },
@@ -102,25 +115,25 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'por_los_pelos', category: 'supervivencia', icon: '🩸',
-    name: 'Por los pelos', desc: 'Completa un turno con menos del 10 % de vida.',
+    name: 'Pillándose los dedos', desc: 'Completa un turno con menos del 10 % de vida.',
     target: 1, progress: (s) => s.life.winsLowHp,
     reward: { chapas: 100 }
   },
   {
     id: 'lazaro', category: 'supervivencia', icon: '💖',
-    name: 'Protocolo Lázaro', desc: 'Vuelve a la vida con el Protocolo Lázaro.',
+    name: 'Levántate y gestiona', desc: 'Vuelve a la vida con el Protocolo Lázaro.',
     target: 1, progress: (s) => s.life.revives,
     reward: { chapas: 25 }
   },
   {
     id: 'ascenso', category: 'supervivencia', icon: '📈',
-    name: 'Ascenso', desc: 'Llega a nivel 40 en un turno.',
+    name: 'Quinquenio', desc: 'Llega a nivel 50 en un turno.',
     target: 40, progress: (s) => s.life.best.level,
     reward: { chapas: 80 }
   },
   {
     id: 'veterano', category: 'supervivencia', icon: '🧟',
-    name: 'Veterano del perímetro', desc: 'Juega 25 turnos.',
+    name: 'Operador Veterano', desc: 'Juega 25 turnos.',
     target: 25, progress: (s) => s.life.runs,
     reward: { chapas: 60 }
   },
@@ -140,13 +153,13 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'evo_tormenta', category: 'armamento', icon: '⛈️',
-    name: 'Ojo de la tormenta', desc: 'Consigue la Tormenta Eléctrica (Tamper + Cafeína).',
+    name: 'Chispazo', desc: 'Consigue la Tormenta Eléctrica (Tamper + Cafeína).',
     target: 1, progress: (s) => (s.life.evolutions.tormenta ? 1 : 0),
     reward: { chapas: 20 }
   },
   {
     id: 'evo_apagon', category: 'armamento', icon: '🌑',
-    name: 'Se fue la luz', desc: 'Consigue el Apagón General (Pérdida de comunicación + Suerte).',
+    name: 'Grupo electrógeno', desc: 'Consigue el Apagón General (Pérdida de comunicación + Suerte).',
     target: 1, progress: (s) => (s.life.evolutions.apagon ? 1 : 0),
     reward: { chapas: 20 }
   },
@@ -158,19 +171,19 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'evo_megafonia', category: 'armamento', icon: '📯',
-    name: 'Por megafonía', desc: 'Consigue la Megafonía de Intrusión (Voceo + Veteranía).',
+    name: 'La instalación está siendo vigilada', desc: 'Consigue la Megafonía de Intrusión (Voceo + Veteranía).',
     target: 1, progress: (s) => (s.life.evolutions.megafonia ? 1 : 0),
     reward: { chapas: 20 }
   },
   {
     id: 'laboratorio', category: 'armamento', icon: '🧪',
-    name: 'Laboratorio CRA', desc: 'Consigue las 5 evoluciones de arma (en cualquier turno).',
+    name: 'Laboratorio CRA', desc: 'Consigue 5 evoluciones de arma (en cualquier turno).',
     target: 5, progress: evoCount,
-    reward: { character: 'tecnica' }
+    reward: { character: 'tecnico' }
   },
   {
     id: 'ticket_dorado', category: 'armamento', icon: '🎟️',
-    name: 'Ticket dorado', desc: 'Consigue un ticket de mejora con 4 opciones.',
+    name: 'Ticket dorado', desc: 'Consigue un ticket dorado de mejora.',
     target: 1, progress: (s) => s.life.goldenTickets,
     reward: { chapas: 25 }
   },
@@ -184,7 +197,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'reflejos', category: 'eventos', icon: '⚡',
-    name: 'Reflejos de operador', desc: 'Cierra un pop-up de GILI-VISION en menos de 1,3 segundos.',
+    name: 'Billy El niño', desc: 'Cierra un pop-up de GILI-VISION en menos de 1,3 segundos.',
     target: 1, progress: (s) => (s.life.popupFastest != null && s.life.popupFastest < 1.3 ? 1 : 0),
     reward: { chapas: 60 }
   },
@@ -198,7 +211,7 @@ export const ACHIEVEMENTS = [
   // ---------------- DESAFÍO ----------------
   {
     id: 'especialista', category: 'desafio', icon: '🎯', hidden: true,
-    name: 'Especialista', desc: 'Completa el turno sin coger ningún arma aparte del Láser Táctico.',
+    name: 'Técnico táctico', desc: 'Completa el turno sin coger ningún arma aparte del Láser Táctico.',
     target: 1, progress: (s) => s.life.winsLaserOnly,
     reward: { character: 'francotirador' }
   },
@@ -217,9 +230,13 @@ export const ACHIEVEMENTS = [
 
   // ---------------- COLECCIÓN ----------------
   {
-    id: 'cliente_vip', category: 'coleccion', icon: '🛒',
-    name: 'Cliente VIP', desc: 'Sube todas las mejoras de la expendedora al máximo.',
-    target: 1, progress: (s) => (s.shop.total > 0 && s.shop.maxed >= s.shop.total ? 1 : 0),
+    // Personaje secreto: la Reponedora. Pide dos cosas (cada una cuenta 1 en la barra): toda la
+    // expendedora al máximo y haber completado los 4 turnos.
+    id: 'cliente_vip', category: 'coleccion', icon: '🛒', hidden: true,
+    name: 'Cliente VIP', desc: 'Sube toda la expendedora al máximo y completa los 4 turnos.',
+    target: 2,
+    progress: (s) => (s.shop.total > 0 && s.shop.maxed >= s.shop.total ? 1 : 0) +
+      (['day', 'afternoon', 'night', 'twelve'].every(id => (s.life.levelsWon[id] || 0) > 0) ? 1 : 0),
     reward: { character: 'reponedora' }
   }
 ];

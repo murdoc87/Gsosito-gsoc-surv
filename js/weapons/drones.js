@@ -1,9 +1,10 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=62';
-import { AudioSys } from '../audio.js?v=62';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=62';
+import Phaser from '../phaser.js?v=79';
+import { AudioSys } from '../audio.js?v=79';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=79';
+import { getWeaponDamageMult } from './damage.js?v=79';
 
 const ICON = '🤖';
 
@@ -22,7 +23,7 @@ function updateDrones(scene, st, dt, rate, enemies) {
   st.orbitalAngle += (st.droneOrbitSpeed || 2.1) * dt;
   // Sentidos amplía la órbita, con tope: muy lejos dejarían sin cubrir la zona del jugador.
   const orbitR = Math.min(MAX_ORBIT_WITH_SENSES, (st.droneOrbitRadius || 68) * (st.areaMult || 1));
-  const droneDmg = Math.max(1, Math.round(14 * (st.globalDamageMult || 1)));
+  const droneDmg = Math.max(1, Math.round(14 * getWeaponDamageMult(st, 'aura')));
   const hitRSq = HIT_RADIUS * HIT_RADIUS;
   scene._droneClock = (scene._droneClock || 0) + dt;
   const clock = scene._droneClock;
@@ -79,6 +80,7 @@ function updateSwarmShots(scene, st, dt, rate, enemies, droneDmg) {
 }
 
 export const DRONES = {
+  kind: 'aura',
   id: 'drones',
   name: 'Drones de Vigilancia',
   icon: ICON,

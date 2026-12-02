@@ -6,9 +6,9 @@
 // V = armas que llevas al nivel máximo + pasivas de sus evoluciones (luego G para el cofre).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=62';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=62';
-import { isEvolved } from '../../data/evolutions.js?v=62';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=79';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=79';
+import { isEvolved } from '../../data/evolutions.js?v=79';
 
 // Versión de los archivos que se están ejecutando (el ?v=N con el que se cargó este módulo).
 const LOADED_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
@@ -91,12 +91,25 @@ export const DebugMethods = {
       this.spawnEnemy(false, false, null, null, 1);
     });
 
-    // Prueba: la tecla I hace aparecer al Inspector de EULEN (y ya no saldrá a los 12:00).
+    // Prueba: la tecla I hace aparecer al jefe final del turno (y ya no saldrá a su hora).
     this.input.keyboard?.on('keydown-I', () => {
       if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-      if (this._inspector && this._inspector.active) return;
+      if (this.finalBossSpawned) return;
       this.finalBossSpawned = true;
-      this.spawnInspectorBoss(this.player.x + 260, this.player.y - 40);
+      const ev = this.shift.timeline.find(e => e.type === 'finalBoss');
+      if (ev && ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss, this.player.x + 260, this.player.y - 40);
+      else this.spawnInspectorBoss(this.player.x + 260, this.player.y - 40);
+    });
+
+    // Prueba: las teclas U y Y hacen aparecer el 1er y el 2º mini-jefe del turno.
+    [['U', 0], ['Y', 1]].forEach(([key, n]) => {
+      this.input.keyboard?.on(`keydown-${key}`, () => {
+        if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
+        const ev = this.shift.timeline.filter(e => e.type === 'miniBoss')[n];
+        if (!ev) return;
+        if (ev.boss && ev.boss !== 'tolcrap') this.spawnShiftBoss(ev.boss, this.player.x + 240, this.player.y - 30);
+        else this.spawnTolcrap(ev.variant || 'normal', this.player.x + 240, this.player.y - 30);
+      });
     });
 
     // Prueba: la tecla V sube las armas al máximo para probar las evoluciones.

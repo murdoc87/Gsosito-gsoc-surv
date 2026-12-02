@@ -10,21 +10,23 @@
 //      sin cortes.
 //   2. Coloca sus detalles (grietas, papeles...) con una semilla sacada de sus coordenadas y de la
 //      semilla de la partida, respetando las zonas de cada tipo (nada de manchas de aceite en las aceras).
-import { FLOOR } from '../../data/floor.js?v=62';
-import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=62';
-import { getCityArt } from '../../cityTextures.js?v=62';
+import { FLOOR } from '../../data/floor.js?v=79';
+import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=79';
+import { getCityArt } from '../../cityTextures.js?v=79';
+import { FACTORY } from '../../data/factory.js?v=79';
+import { buildFactoryDecalTexture } from '../../factoryTextures.js?v=79';
 
 const CITY_DEPTH = 0;   // dentro de la capa: la ciudad debajo...
 const DECAL_DEPTH = 5;  // ...y los detalles encima
 const LAYER_DEPTH = -900; // la capa entera: sobre el suelo base (-1000) y bajo todo lo demás
 
-function hash2(seed, a, b) {
+export function hash2(seed, a, b) {
   let h = (seed ^ Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return (h ^ (h >>> 16)) >>> 0;
 }
-const hashFloat = (seed, a, b) => hash2(seed, a, b) / 4294967296;
+export const hashFloat = (seed, a, b) => hash2(seed, a, b) / 4294967296;
 const mod = (n, m) => ((n % m) + m) % m;
 
 export const FloorMethods = {
@@ -38,8 +40,35 @@ export const FloorMethods = {
     this._cityTexPool = []; // texturas de trozo libres, para reutilizar
     this._floorQueue = [];
     this._floorSyncFill = true; // la primera vez se rellena la vista entera de golpe
-    this._floorWeights = FLOOR.decals.map(d => ({ ...d, frames: this.floorDecalFrames[d.type] || [] }))
+    // Detalles de cada mapa: la ciudad (data/floor.js) y la nave logística (data/factory.js).
+    const factoryFrames = buildFactoryDecalTexture(this);
+    const defs = (list, framesOf) => list.map(d => ({ ...d, tex: d.tex || 'floor_decals', frames: framesOf(d) || [] }))
       .filter(d => d.frames.length);
+    this._floorSets = {
+      city: {
+        weights: defs(FLOOR.decals, d => this.floorDecalFrames[d.type]),
+        grid: FLOOR.grid, fillChance: FLOOR.fillChance, clusterChance: FLOOR.clusterChance,
+        centers: FLOOR.clusterCenters, satellites: FLOOR.clusterSatellites
+      },
+      factory: {
+        weights: defs(FACTORY.decals, d => (d.tex === 'factory_decals' ? factoryFrames : this.floorDecalFrames)[d.type]),
+        grid: FACTORY.chunkGrid, fillChance: FACTORY.fillChance, clusterChance: FACTORY.clusterChance,
+        centers: FACTORY.clusterCenters, satellites: FACTORY.clusterSatellites
+      }
+    };
+    this.setMapTheme('city');
+  },
+
+  // Mapa del turno: 'city' (ciudad) o 'factory' (nave logística). Cambia el suelo base y los
+  // detalles; los trozos ya pintados se rehacen en reseedFloorDecals().
+  setMapTheme(theme) {
+    this.mapTheme = theme === 'factory' ? 'factory' : 'city';
+    this._floorSet = this._floorSets[this.mapTheme];
+    this._floorWeights = this._floorSet.weights;
+    if (this.bgTile) {
+      const tex = this.mapTheme === 'factory' ? 'floor_base_factory' : this._cityGroundTex;
+      if (tex && this.bgTile.texture.key !== tex) this.bgTile.setTexture(tex);
+    }
   },
 
   // Destruye un objeto del suelo. Si es la imagen de ciudad de un trozo, su textura vuelve al
@@ -79,6 +108,7 @@ export const FloorMethods = {
     this._floorSyncFill = true;
     this._floorRangeKey = null;
     this._floorSeed = (Math.random() * 0xffffffff) >>> 0;
+    this._factoryModules = new Map(); // distribución de la nave (depende de la semilla)
   },
 
   setFloorDecalsVisible(visible) {
@@ -138,6 +168,7 @@ export const FloorMethods = {
   // ¿Qué hay en (x, y)? 'road' calzada · 'sidewalk' acera · y dentro de las manzanas:
   // 'plaza' zona peatonal · 'parking' aparcamiento · 'lot' solar de tierra.
   getFloorZone(x, y) {
+    if (this.mapTheme === 'factory') return this.getFactoryZone(x, y);
     const C = FLOOR.city;
     if (!C || !C.enabled) return 'lot';
     const lx = mod(x - C.originX, C.block);
@@ -364,7 +395,7 @@ export const FloorMethods = {
   addFloorDecal(rng, def, x, y, out) {
     if (!def) return;
     const frame = def.frames[Math.floor(rng() * def.frames.length)];
-    const img = this.add.image(Math.round(x), Math.round(y), 'floor_decals', frame);
+    const img = this.add.image(Math.round(x), Math.round(y), def.tex, frame);
     if (rng() < 0.5) img.setFlipX(true);
     if (def.rotate) img.setAngle(Math.floor(rng() * 4) * 90);
     this.floorDecalLayer.add(img);
@@ -376,7 +407,9 @@ export const FloorMethods = {
   // sin montones ni huecos grandes, y de vez en cuando un grupito con cosas alrededor).
   buildFloorChunk(cx, cy) {
     const out = [];
-    const cityImg = this.buildCityChunkImage(cx, cy);
+    const cityImg = this.mapTheme === 'factory'
+      ? this.buildFactoryChunkImage(cx, cy, FLOOR.chunkSize)
+      : this.buildCityChunkImage(cx, cy);
     if (cityImg) {
       this.floorDecalLayer.add(cityImg);
       cityImg.setDepth(CITY_DEPTH);
@@ -385,23 +418,24 @@ export const FloorMethods = {
 
     const rng = makeRng(hash2(this._floorSeed, cx, cy));
     const S = FLOOR.chunkSize;
-    const cell = S / FLOOR.grid;
+    const set = this._floorSet;
+    const cell = S / set.grid;
     if (!this._floorWeights.length) return out;
-    for (let gy = 0; gy < FLOOR.grid; gy++) {
-      for (let gx = 0; gx < FLOOR.grid; gx++) {
-        if (rng() > FLOOR.fillChance) continue;
+    for (let gy = 0; gy < set.grid; gy++) {
+      for (let gx = 0; gx < set.grid; gx++) {
+        if (rng() > set.fillChance) continue;
         const x = cx * S + gx * cell + cell * (0.15 + rng() * 0.7);
         const y = cy * S + gy * cell + cell * (0.15 + rng() * 0.7);
         const zone = this.getFloorZone(x, y);
-        if (rng() < FLOOR.clusterChance) {
-          this.addFloorDecal(rng, this.pickFloorDecalType(rng, zone, FLOOR.clusterCenters), x, y, out);
+        if (rng() < set.clusterChance) {
+          this.addFloorDecal(rng, this.pickFloorDecalType(rng, zone, set.centers), x, y, out);
           const n = 2 + Math.floor(rng() * 2);
           for (let i = 0; i < n; i++) {
             const a = rng() * Math.PI * 2;
             const d = 16 + rng() * 14;
             const sx = x + Math.cos(a) * d;
             const sy = y + Math.sin(a) * d * 0.7;
-            this.addFloorDecal(rng, this.pickFloorDecalType(rng, this.getFloorZone(sx, sy), FLOOR.clusterSatellites), sx, sy, out);
+            this.addFloorDecal(rng, this.pickFloorDecalType(rng, this.getFloorZone(sx, sy), set.satellites), sx, sy, out);
           }
         } else {
           this.addFloorDecal(rng, this.pickFloorDecalType(rng, zone), x, y, out);

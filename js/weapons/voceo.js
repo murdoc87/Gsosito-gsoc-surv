@@ -1,15 +1,17 @@
 // @ts-nocheck
 // Voceo: ondas de sonido alrededor del jugador que dañan y ralentizan.
 // Evolución: Megafonía de Intrusión (Voceo MAX + Veteranía): las ondas además empujan y curan.
-import { AudioSys } from '../audio.js?v=62';
-import { WORLD_BASE_DEPTH } from '../utils.js?v=62';
+import { AudioSys } from '../audio.js?v=79';
+import { WORLD_BASE_DEPTH } from '../utils.js?v=79';
+import { getWeaponDamageMult } from './damage.js?v=79';
 
 const ICON = '📢';
 
 // Megafonía de Intrusión: empujón por pulso (px, los jefes no se mueven) y curación por enemigo alcanzado.
 // (Antes empujaba 12 px y curaba hasta 3 PS por pulso: los enemigos no llegaban nunca y el jugador
-// se curaba todo el daño. Ahora empuja poco, siguen acercándose despacio, y cura como mucho 1 PS/s.)
-const MEGAPHONE = { push: 4, healPerHit: 0.25, maxHealPerPulse: 0.5, radiusMult: 1.2 };
+// se curaba todo el daño. Ahora empuja poco y siguen acercándose despacio.)
+// Curación máxima: 0,25 PS por pulso (un pulso cada 0,5 s) = 0,5 PS/s (antes 1 PS/s).
+const MEGAPHONE = { push: 4, healPerHit: 0.25, maxHealPerPulse: 0.25, radiusMult: 1.2 };
 
 // Daña a todos los enemigos dentro del radio y los ralentiza un momento.
 function fireVoceo(scene, st, enemies) {
@@ -19,7 +21,7 @@ function fireVoceo(scene, st, enemies) {
   const rSq = r * r;
   const px = scene.player.x;
   const py = scene.player.y;
-  const dmg = Math.max(1, Math.round((vc.damage || 8) * (st.globalDamageMult || 1)));
+  const dmg = Math.max(1, Math.round((vc.damage || 8) * getWeaponDamageMult(st, 'aura')));
   let hits = 0;
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -35,8 +37,8 @@ function fireVoceo(scene, st, enemies) {
     hits++;
     scene.damageEnemy(enemy, dmg);
     if (!enemy.active) continue;
-    // Ralentización: 60 % (los jefes, 33 %) durante un poco más que el intervalo entre pulsos.
-    eData.slowMult = eData.isBoss ? 1 - (vc.slow || 0.6) * 0.55 : 1 - (vc.slow || 0.6);
+    // Ralentización: 45 % (los jefes, ~25 %) durante un poco más que el intervalo entre pulsos.
+    eData.slowMult = eData.isBoss ? 1 - (vc.slow || 0.45) * 0.55 : 1 - (vc.slow || 0.45);
     eData.slowTimer = eData.isBoss ? 0.6 : 0.8;
     if (evolved && !eData.isBoss) {
       const dist = Math.sqrt(dsq) || 1;
@@ -82,12 +84,13 @@ function drawVoceoAura(scene, st) {
 }
 
 export const VOCEO = {
+  kind: 'aura',
   id: 'voceo',
   name: 'Voceo',
   icon: ICON,
 
   initStats: () => ({
-    voceo: { enabled: false, damage: 8, radius: 70, tick: 0.5, slow: 0.6, timer: 0, pulse: 0 }
+    voceo: { enabled: false, damage: 8, radius: 70, tick: 0.5, slow: 0.45, timer: 0, pulse: 0 } // slow: antes 0.6
   }),
   isActive: (p) => Boolean(p.voceo?.enabled),
 

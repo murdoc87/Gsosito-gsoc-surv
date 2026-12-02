@@ -20,25 +20,41 @@
 //              ventana [desde, hasta] se tira la probabilidad `chance`; si sale, el evento ocurre
 //              en un momento al azar de esa ventana.
 //   portal     portal a la Sala CRA: { chance, from } = probabilidad por partida y segundo mínimo.
+//   toughness  opcional: { from, to, hpMult, damageMult } enemigos más duros desde `from` (segundos),
+//              subiendo hasta su valor entero en `to`. Ver getShiftToughness().
+//   map        mapa del turno: 'city' (ciudad, data/floor.js) o 'factory' (nave logística,
+//              data/factory.js). Sin map, la ciudad.
+// getShift() añade bossAt: el segundo en que sale el jefe final (lo que marca el reloj del HUD).
 //
 // CÓMO AÑADIR UN TURNO
 //  1. Copia day.js a miTurno.js y cámbialo.
 //  2. Impórtalo aquí y añádelo a SHIFTS con el mismo id que tiene en data/levels.js.
 //  3. Ejecuta `npm run bump`.
-import { DAY_SHIFT } from './day.js?v=62';
-import { AFTERNOON_SHIFT } from './afternoon.js?v=62';
-import { DEFAULT_LEVEL_ID } from '../levels.js?v=62';
+import { DAY_SHIFT } from './day.js?v=79';
+import { AFTERNOON_SHIFT } from './afternoon.js?v=79';
+import { DEFAULT_LEVEL_ID } from '../levels.js?v=79';
 
 export const SHIFTS = {
   day: DAY_SHIFT,
   afternoon: AFTERNOON_SHIFT
 };
 
+// Multiplicadores de dureza del turno en el segundo t: { hp, damage } (1 y 1 si no tiene).
+export function getShiftToughness(shift, t) {
+  const T = shift && shift.toughness;
+  if (!T || t <= T.from) return { hp: 1, damage: 1 };
+  const k = Math.min(1, (t - T.from) / Math.max(1, T.to - T.from));
+  return { hp: 1 + (T.hpMult - 1) * k, damage: 1 + (T.damageMult - 1) * k };
+}
+
 // Guion del turno, con la línea de tiempo ordenada. Un turno sin guion usa el de día.
 export function getShift(levelId) {
   const shift = SHIFTS[levelId] || SHIFTS[DEFAULT_LEVEL_ID];
+  const boss = shift.timeline.find(ev => ev.type === 'finalBoss');
   return {
     ...shift,
+    map: shift.map || 'city',
+    bossAt: boss ? boss.at : 720,
     timeline: [...shift.timeline].sort((a, b) => a.at - b.at),
     mapEvents: shift.mapEvents || [],
     portal: shift.portal || { chance: 0, from: 0 }

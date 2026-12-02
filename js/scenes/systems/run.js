@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=62';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=62';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=62';
-import { checkOrientation } from '../../orientation.js?v=62';
-import { formatTime } from '../../utils.js?v=62';
-import { DEFAULT_LEVEL_ID } from '../../data/levels.js?v=62';
-import { getShift } from '../../data/shifts/index.js?v=62';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=62';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=62';
+import { AudioSys } from '../../audio.js?v=79';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=79';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=79';
+import { checkOrientation } from '../../orientation.js?v=79';
+import { formatTime } from '../../utils.js?v=79';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=79';
+import { getShift } from '../../data/shifts/index.js?v=79';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=79';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=79';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -120,6 +120,8 @@ export const RunMethods = {
     this._pausedByPortrait = false;
 
     this.hideHordeBanner();
+    this.clearFrenzyVisuals();
+    this.clearShiftBossEffects();
   },
 
   // Valores iniciales de todos los contadores y banderas de una partida.
@@ -160,6 +162,8 @@ export const RunMethods = {
     this.victoryFireworksActive = false;
     this.victoryFireworksTimer = 0;
     this.resetMapEvents();
+    this.resetFrenzy(); // barra de Frenesí del personaje elegido (systems/frenzy.js)
+    this.resetWaterTrails(); // charcos del personal de limpieza (systems/waterTrail.js)
   },
 
   // Muestra/oculta los props del mapa exterior y activa/desactiva sus colisiones.
@@ -205,6 +209,7 @@ export const RunMethods = {
   startGame(levelId = null) {
     this.currentLevelId = levelId || this.currentLevelId || DEFAULT_LEVEL_ID;
     AudioSys.init();
+    AudioSys.stopMenuMusic(); // la música del menú se desvanece al empezar el turno
     if (screen.orientation && screen.orientation.lock) {
       screen.orientation.lock('landscape').catch(() => {});
     }
@@ -220,14 +225,17 @@ export const RunMethods = {
       characterId: getSelectedCharacter(),
       shopOn: !runMeta.disabled && getTotalPurchases(runMeta.levels) > 0
     };
+    // Mapa del turno (ciudad o nave logística: js/data/shifts/) y reparto nuevo del suelo.
+    this.setMapTheme(this.shift.map);
     this.reseedFloorDecals();
-    // Obstáculos nuevos en cada partida, colocados según la ciudad (data/props.js).
+    // Obstáculos nuevos en cada partida, colocados según el mapa (data/props.js o data/factory.js).
     this.generateWastelandProps();
     this.buildPropGrid();
 
     this.player.setPosition(0, 0);
     this.player.setVelocity(0, 0);
     this.player.setData('stats', this.getDefaultStats());
+    this.applySelectedCharacterLook();
 
     startScreen.classList.add('hidden');
     this.hideAllMenuOverlays();
@@ -248,6 +256,7 @@ export const RunMethods = {
     this.hideAllMenuOverlays();
     startScreen.classList.remove('hidden');
     this.gameState = 'MENU';
+    AudioSys.playMenuMusic();
     this.updatePauseButtonVisibility();
   },
 
@@ -328,7 +337,7 @@ export const RunMethods = {
           </div>
         ` : `
           <div class="victory-fallback">
-            🎆 ¡Has sobrevivido al perímetro y has superado la inspección! 🎆
+            🎆 ${getLevelById(this.currentLevelId).victoryText || '¡Turno superado!'} 🎆
           </div>
         `}
 
@@ -377,14 +386,16 @@ export const RunMethods = {
     if (ev.type === 'horde') {
       this.triggerHorde(ev.id);
     } else if (ev.type === 'miniBoss') {
-      // De momento el único mini-jefe es el Tolcrap (variantes en systems/bosses.js).
-      this.spawnEnemy(true, false, null, null, 1, { tolcrapVariant: ev.variant || 'normal' });
+      // Tolcrap (variantes en systems/bosses.js) o un jefe de data/shiftBosses.js.
+      if (ev.boss && ev.boss !== 'tolcrap') this.spawnShiftBoss(ev.boss);
+      else this.spawnEnemy(true, false, null, null, 1, { tolcrapVariant: ev.variant || 'normal' });
     } else if (ev.type === 'finalBoss') {
       // La tecla I (?debug=1) puede haberlo sacado ya.
       if (this.finalBossSpawned) return;
       this.finalBossSpawned = true;
-      // De momento el único jefe final es el Inspector de EULEN (systems/inspector.js).
-      this.spawnInspectorBoss();
+      // Inspector de EULEN (systems/inspector.js) o un jefe de data/shiftBosses.js.
+      if (ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss);
+      else this.spawnInspectorBoss();
     } else {
       console.warn('[turno] tipo de evento desconocido:', ev);
     }

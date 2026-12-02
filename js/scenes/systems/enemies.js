@@ -1,11 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=62';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=62';
-import { HORDES } from '../../data/hordes.js?v=62';
-import Phaser from '../../phaser.js?v=62';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=62';
+import { AudioSys } from '../../audio.js?v=79';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=79';
+import { HORDES } from '../../data/hordes.js?v=79';
+import Phaser from '../../phaser.js?v=79';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=79';
+import { getShiftToughness } from '../../data/shifts/index.js?v=79';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 const GOLDEN_FIRST_MIN = 110;          // segundos de partida antes del primero
@@ -100,7 +101,9 @@ export const EnemyMethods = {
     }
 
     const baseCfg = pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
-    const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale };
+    // Dureza extra del turno (p. ej. la tarde a partir del minuto 1: data/shifts/afternoon.js).
+    const tough = getShiftToughness(this.shift, this.elapsedTime);
+    const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
     // orientación y círculo de colisión en lugar de los del gráfico generado por código.
     const img = ENEMY_IMAGE_SPRITES[cfg.key];
@@ -158,7 +161,8 @@ export const EnemyMethods = {
       isGolden,
       goldenShotTimer: isGolden ? Phaser.Math.FloatBetween(1.8, 2.6) : 0,
       goldenShineTimer: isGolden ? Phaser.Math.FloatBetween(0.4, 1.2) : 0,
-      orbCd: 0
+      orbCd: 0,
+      waterTrail: Boolean(cfg.waterTrail) // personal de limpieza: va dejando charcos (waterTrail.js)
     });
 
     if (isGolden) {
@@ -422,6 +426,8 @@ export const EnemyMethods = {
         if (eData.isCorruptOperator) this.onCorruptOperatorStunned(enemy, eData);
         // El Tolcrap no se queda "plegado" a mitad de giro mientras está aturdido.
         if (eData.isTolcrap) this.finishTolcrapTurn(enemy, eData);
+        // Los jefes de la tarde pierden el ataque que estaban preparando.
+        if (eData.shiftBoss) this.cancelShiftBossAction(enemy, eData);
         this.drawStunIcon(enemy, eData, time);
       } else if (eData.isInspector) {
         // Se mueve y ataca él solo: ver systems/inspector.js.
@@ -436,6 +442,10 @@ export const EnemyMethods = {
           enemy.x = Phaser.Math.Clamp(enemy.x, b.minX + 12, b.maxX - 12);
           enemy.y = Phaser.Math.Clamp(enemy.y, b.minY + 12, b.maxY - 12);
         }
+      } else if (eData.shiftBoss) {
+        // Jefes del turno de tarde: ver systems/shiftBosses.js.
+        this.updateShiftBossAI(enemy, eData, dt);
+        if (!enemy.active) continue;
       } else if (eData.isStampede) {
         // ¡EVACUACIÓN!: en línea recta por su carril (ver systems/mapEvents.js).
         if (!this.updateStampedeEnemy(enemy, eData, moveSpeed)) continue;
@@ -458,6 +468,7 @@ export const EnemyMethods = {
           }
         } else {
           applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);
+          if (eData.waterTrail) this.dropWaterTrail(enemy, eData);
         }
       }
 
@@ -503,7 +514,7 @@ export const EnemyMethods = {
         this.enemyHpBarsGraphics.fillRect(bx, by, Math.round(bw * pct), bh);
       }
 
-      if (eData.isBoss && !eData.isTolcrap && !eData.isSupremeBoss && !eData.isCorruptOperator) {
+      if (eData.isBoss && !eData.isTolcrap && !eData.isSupremeBoss && !eData.isCorruptOperator && !eData.shiftBoss) {
         eData.orbCd -= dt;
         if (eData.orbCd <= 0) {
           eData.orbCd = 2.4;

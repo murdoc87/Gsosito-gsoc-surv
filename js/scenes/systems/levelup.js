@@ -1,21 +1,36 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=62';
-import { AudioSys } from '../../audio.js?v=62';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=62';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=62';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=62';
-import { track } from '../../achievements.js?v=62';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=62';
-import { checkOrientation } from '../../orientation.js?v=62';
-import { formatTime } from '../../utils.js?v=62';
+import Phaser from '../../phaser.js?v=79';
+import { AudioSys } from '../../audio.js?v=79';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=79';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=79';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=79';
+import { track } from '../../achievements.js?v=79';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=79';
+import { checkOrientation } from '../../orientation.js?v=79';
+import { formatTime } from '../../utils.js?v=79';
+
+// CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
+// Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
+// sin dispararse: la build completa (4 armas al máximo + pasivas, ~nivel 50) llega hacia el minuto
+// 12-13. Ajustada con el simulador (npm run sim) el 2/12/2026.
+// Antes era exponencial (x1,13 + 14 por nivel): el nivel se estancaba hacia el 28-30 a partir del
+// minuto 8, casi ningún arma llegaba al máximo y apenas había evoluciones.
+//   Nivel:      5     10     20     30     40     50
+//   Ahora:    105    244    758  1.966  3.894  6.543
+//   Antes:     92    259  1.138  4.122 14.249 50.000+
+export const XP_CURVE = { base: 15, linear: 20, quadratic: 0.6, lateFrom: 13, late: 1.5 };
+export function getXpToNext(level) {
+  const n = Math.max(0, level - 1);
+  const k = Math.max(0, level - XP_CURVE.lateFrom);
+  return Math.round(XP_CURVE.base + XP_CURVE.linear * n + XP_CURVE.quadratic * n * n + XP_CURVE.late * k * k);
+}
 
 // Sube un nivel y encola su ticket.
-// Curva de nivel: cada nivel pide un 13 % más que el anterior + 14 (antes x1.21 + 8, se frenaba mucho a mitad de partida).
 function levelUpOnce(scene, st) {
   st.level++;
-  st.xpToNext = Math.round(st.xpToNext * 1.13 + 14);
+  st.xpToNext = getXpToNext(st.level);
   scene.pendingLevelUps = (scene.pendingLevelUps || 0) + 1;
 }
 

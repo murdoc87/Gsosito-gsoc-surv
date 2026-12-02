@@ -24,8 +24,19 @@ export const ENEMY_TYPES = {
   logistics: { speed: 52, hp: 58, damage: 14, xp: 10, radius: 12, facingLeftByDefault: false },// tanque lento
   forklift:  { speed: 88, hp: 100, damage: 18, xp: 17, radius: 14, scale: 2, facingLeftByDefault: true }, // rápida y dura
   foreman:   { speed: 44, hp: 120, damage: 19, xp: 17, radius: 15, facingLeftByDefault: false },// muy duro
-  execSuit:  { speed: 50, hp: 170, damage: 23, xp: 23, radius: 14, facingLeftByDefault: false } // el más duro
+  execSuit:  { speed: 50, hp: 170, damage: 23, xp: 23, radius: 14, facingLeftByDefault: false }, // el más duro
+  // Personal de limpieza (turno de tarde): lento, aguanta algo y va fregando: deja un rastro de agua
+  // que ralentiza al jugador (waterTrail, ver abajo y scenes/systems/waterTrail.js).
+  cleaner:   { speed: 58, hp: 40, damage: 10, xp: 9, radius: 12, facingLeftByDefault: false, waterTrail: true }
 };
+
+// RASTRO DE AGUA del personal de limpieza (scenes/systems/waterTrail.js):
+//   every      cada cuántos px recorridos deja un charco
+//   length     largo máximo del rastro (px): los charcos más antiguos se van secando
+//   life       segundos que dura un charco como mucho (aunque el limpiador muera, se secan solos)
+//   radius     radio del charco que ralentiza (px)
+//   slowMult   velocidad del jugador mientras pisa agua (0,55 = va al 55 %)
+export const WATER_TRAIL = { every: 14, length: 220, life: 6, radius: 13, slowMult: 0.55 };
 
 // Las OLEADAS (qué enemigos salen en cada momento) están en el guion de cada turno: js/data/shifts/.
 
@@ -115,6 +126,19 @@ export const ENEMY_IMAGE_SPRITES = {
     facingLeftByDefault: false,
     radius: 9,
     bodyOffset: [9, 1]
+  },
+  // Personal de limpieza. img/Enemies/limpieza.png mide 87x46: dibujos en x 3-40 y x 48-84; el
+  // cuerpo está 44 px más a la derecha en el segundo, así que los frames de 43x46 empiezan en x 0 y x 44.
+  cleaner: {
+    sheetKey: 'cleaner_sheet',
+    path: 'img/Enemies/limpieza.png',
+    frameRects: [[0, 0, 43, 46], [44, 0, 43, 46]],
+    frames: 2,
+    frameRate: 5,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 12,
+    bodyOffset: [8, 20]
   },
   // Hombre trajeado. img/Enemies/trajeado.png mide 91x52: dibujos en x 0-42 y x 50-88; la cabeza está en
   // x 26 y x 76, así que el segundo recorte empieza en x 49 para que no "salte" al andar.

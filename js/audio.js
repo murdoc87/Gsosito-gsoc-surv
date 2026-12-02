@@ -11,13 +11,22 @@ const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, v
 // Volumen de los efectos (Opciones). Se guarda en este dispositivo, no en la nube.
 const VOLUME_STORAGE_KEY = 'gsosito_survivor_audio_v1';
 
+// Música del menú principal (Opciones → Música).
+const MENU_MUSIC = { src: 'audio/main.mp3', defaultVolume: 0.5, fadeIn: 1.5, fadeOut: 1.2 };
+
+const clamp01 = (v, def) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : def);
+
 function loadAudioSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(VOLUME_STORAGE_KEY) || 'null');
-    const volume = Number(s?.volume);
-    return { volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1, muted: Boolean(s?.muted) };
+    return {
+      volume: clamp01(s?.volume, 1),
+      muted: Boolean(s?.muted),
+      musicVolume: clamp01(s?.musicVolume, MENU_MUSIC.defaultVolume),
+      musicMuted: Boolean(s?.musicMuted)
+    };
   } catch (e) {
-    return { volume: 1, muted: false };
+    return { volume: 1, muted: false, musicVolume: MENU_MUSIC.defaultVolume, musicMuted: false };
   }
 }
 
@@ -42,6 +51,87 @@ export const AudioSys = {
   applyVolume() {
     try { localStorage.setItem(VOLUME_STORAGE_KEY, JSON.stringify(this.settings)); } catch (e) {}
     if (this.master) this.master.gain.value = this.settings.muted ? 0 : this.settings.volume;
+    if (this.musicWanted) this.fadeMusicTo(this.getMusicTarget(), 0.15);
+  },
+
+  // ---------------------------------------------------------------------------
+  // MÚSICA DEL MENÚ: suena en bucle en el menú principal y se desvanece al empezar el turno.
+  // Pasa por Web Audio (no por el volumen del <audio>): en iPhone/iPad Safari no deja cambiar el
+  // volumen de un <audio>, pero sí el de un nodo de ganancia. Los navegadores no dejan que suene nada
+  // hasta que el jugador toca la pantalla o una tecla: hasta entonces queda pendiente.
+  // ---------------------------------------------------------------------------
+  musicWanted: false, // el juego quiere música (está en el menú)
+  music: null,        // { el: <audio>, gain: nodo de ganancia }
+  _musicStopTimer: null,
+
+  getMusicVolume() { return this.settings.musicVolume; },
+  isMusicMuted() { return this.settings.musicMuted; },
+  setMusicVolume(v) {
+    this.settings.musicVolume = clamp01(v, MENU_MUSIC.defaultVolume);
+    this.applyVolume();
+  },
+  setMusicMuted(m) {
+    this.settings.musicMuted = Boolean(m);
+    this.applyVolume();
+  },
+  getMusicTarget() {
+    return this.settings.musicMuted ? 0 : this.settings.musicVolume;
+  },
+
+  // Crea el <audio> y lo conecta (solo cuando ya hay contexto de audio, tras tocar la pantalla).
+  ensureMusic() {
+    if (this.music || !this.ctx) return this.music;
+    try {
+      const el = new Audio(MENU_MUSIC.src);
+      el.loop = true;
+      el.preload = 'auto';
+      const source = this.ctx.createMediaElementSource(el);
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain);
+      // Directa a la salida (no por "master"): silenciar los efectos no silencia la música.
+      gain.connect(this.ctx.destination);
+      this.music = { el, gain };
+    } catch (e) {
+      this.music = null;
+    }
+    return this.music;
+  },
+
+  // Lleva el volumen de la música a `target` en `seconds` segundos.
+  fadeMusicTo(target, seconds) {
+    const m = this.music;
+    if (!m || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const g = m.gain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(target, now + Math.max(0.01, seconds));
+  },
+
+  // Menú principal: que suene (con entrada suave). Si aún no se puede, sonará al primer toque.
+  playMenuMusic() {
+    this.musicWanted = true;
+    if (this._musicStopTimer) { clearTimeout(this._musicStopTimer); this._musicStopTimer = null; }
+    if (!this.ctx || document.hidden) return;
+    const m = this.ensureMusic();
+    if (!m) return;
+    const p = m.el.play();
+    if (p && p.catch) p.catch(() => {});
+    this.fadeMusicTo(this.getMusicTarget(), MENU_MUSIC.fadeIn);
+  },
+
+  // Al empezar el turno: se desvanece y se para.
+  stopMenuMusic() {
+    this.musicWanted = false;
+    const m = this.music;
+    if (!m) return;
+    this.fadeMusicTo(0, MENU_MUSIC.fadeOut);
+    if (this._musicStopTimer) clearTimeout(this._musicStopTimer);
+    this._musicStopTimer = setTimeout(() => {
+      this._musicStopTimer = null;
+      if (!this.musicWanted) m.el.pause();
+    }, MENU_MUSIC.fadeOut * 1000 + 100);
   },
   // Sonido corto para probar el volumen al moverlo.
   previewVolume() {
@@ -103,6 +193,12 @@ export const AudioSys = {
     this.playTone(760, 'sawtooth', 0.13, 0.06, 280);
     setTimeout(() => this.playTone(1140, 'triangle', 0.11, 0.05, 420), 25);
   },
+  // Frenesí: acorde rasgado que sube.
+  frenzy() {
+    [196, 261.63, 329.63, 392].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 'sawtooth', 0.22, 0.07, f * 1.5), i * 45);
+    });
+  },
   fusionUnlock() {
     [330, 440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
       setTimeout(() => this.playTone(f, 'sawtooth', 0.18, 0.075, f * 1.12), i * 55);
@@ -115,6 +211,11 @@ export const AudioSys = {
   tamperZap() {
     this.playTone(1480, 'sawtooth', 0.09, 0.065, 320);
     setTimeout(() => this.playTone(860, 'square', 0.08, 0.045, 190), 35);
+  },
+  // Fichador de la pantalla inicial: doble "pip".
+  clockIn() {
+    this.playTone(1320, 'square', 0.07, 0.05);
+    setTimeout(() => this.playTone(1760, 'square', 0.1, 0.05), 95);
   },
   // Defensa (porra): silbido del barrido y golpe seco si alcanza a alguien.
   batonSwing() { if (!this.canPlay('batonSwing')) return; this.playTone(520, 'triangle', 0.07, 0.03, 180); },
@@ -244,12 +345,35 @@ export const AudioSys = {
   approved() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.07, f * 1.02), i * 90)); }
 };
 
-function unlockAudioOnFirstInteraction() {
-  AudioSys.init();
-  window.removeEventListener('pointerdown', unlockAudioOnFirstInteraction);
-  window.removeEventListener('touchstart', unlockAudioOnFirstInteraction);
+// DESBLOQUEO DEL AUDIO: los navegadores solo dejan sonar audio tras un gesto REAL del jugador (los
+// clics simulados por código no cuentan). Y no vale cualquier evento: en pantallas táctiles cuenta al
+// LEVANTAR el dedo (pointerup/touchend/click), no al apoyarlo; con ratón, al pulsar; y las teclas.
+// Por eso se escuchan todos y solo se deja de escuchar cuando el audio ya está en marcha de verdad
+// (y la música sonando, si toca): si un evento no valía, el siguiente lo intenta otra vez.
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+
+function isAudioUnlocked() {
+  if (!AudioSys.ctx || AudioSys.ctx.state !== 'running') return false;
+  if (AudioSys.musicWanted && !document.hidden) return Boolean(AudioSys.music && !AudioSys.music.el.paused);
+  return true;
 }
 
-window.addEventListener('pointerdown', unlockAudioOnFirstInteraction, { passive: true });
+function unlockAudioOnInteraction() {
+  AudioSys.init();
+  // La música del menú estaba esperando a un toque válido.
+  if (AudioSys.musicWanted && (!AudioSys.music || AudioSys.music.el.paused)) AudioSys.playMenuMusic();
+  // play() y resume() terminan un instante después: se comprueba entonces si ya está todo en marcha.
+  setTimeout(() => {
+    if (isAudioUnlocked()) UNLOCK_EVENTS.forEach(t => window.removeEventListener(t, unlockAudioOnInteraction, true));
+  }, 250);
+}
 
-window.addEventListener('touchstart', unlockAudioOnFirstInteraction, { passive: true });
+UNLOCK_EVENTS.forEach(t => window.addEventListener(t, unlockAudioOnInteraction, { capture: true, passive: true }));
+
+// Pestaña oculta o móvil bloqueado: la música se pausa y sigue al volver.
+document.addEventListener('visibilitychange', () => {
+  const m = AudioSys.music;
+  if (!m) return;
+  if (document.hidden) m.el.pause();
+  else if (AudioSys.musicWanted) AudioSys.playMenuMusic();
+});

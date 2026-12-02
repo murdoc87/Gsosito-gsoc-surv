@@ -1,9 +1,10 @@
 // @ts-nocheck
 // Punto de entrada: configuración de Phaser y arranque del juego.
-import Phaser from './phaser.js?v=62';
-import { SurvivorScene } from './scenes/SurvivorScene.js?v=62';
-import { getDpr } from './utils.js?v=62';
-import { initCloudUi } from './cloud/cloudUi.js?v=62';
+import Phaser from './phaser.js?v=79';
+import { SurvivorScene } from './scenes/SurvivorScene.js?v=79';
+import { getDpr } from './utils.js?v=79';
+import { initCloudUi } from './cloud/cloudUi.js?v=79';
+import { initClockIn } from './clockIn.js?v=79';
 
 const config = {
   type: Phaser.AUTO,
@@ -44,3 +45,6 @@ new Phaser.Game(config);
 // Inicio de sesión con Google, guardado en la nube y Nóminas (no hace nada si no está configurado:
 // ver js/cloud/config.js).
 initCloudUi();
+
+// Pantalla inicial "Fichar entrada": su toque arranca la música del menú (js/clockIn.js).
+initClockIn();

@@ -1,12 +1,13 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=62';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=62';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=79';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=79';
 
 export function applyVeterancyUpgrade(p) {
   p.veterancyLevel = (p.veterancyLevel || 0) + 1;
-  const stepGain = 0.06 + (p.veterancyLevel - 1) * 0.025;
+  // NV.1-5: +5 %, +7 %, +9 %, +11 %, +13 % = 45 % al máximo (antes 6 % + 2,5 % por nivel = 55 %).
+  const stepGain = 0.05 + (p.veterancyLevel - 1) * 0.02;
   p.damageReduction = Math.min(0.75, Number(((p.damageReduction || 0) + stepGain).toFixed(4)));
 }
 
@@ -117,8 +118,10 @@ export function getUpgradeTagLabel(upg, stats) {
 // partida obliga a elegir build.
 // Las evoluciones que consumen un arma (Rayo Omega Solar ← Domo-Fish) liberan su hueco.
 // ---------------------------------------------------------------------------
-export const MAX_WEAPON_SLOTS = 4;
-export const MAX_PASSIVE_SLOTS = 4;
+// 5 y 5 (antes 4 y 4): con más huecos se tarda más en tenerlo todo al máximo y el ticket deja
+// de ofrecer solo Serranitos y Horas Extra a mitad de turno. El HUD se adapta solo.
+export const MAX_WEAPON_SLOTS = 5;
+export const MAX_PASSIVE_SLOTS = 5;
 
 export { isWeaponOwned };
 

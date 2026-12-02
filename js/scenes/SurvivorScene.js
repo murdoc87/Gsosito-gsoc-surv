@@ -1,45 +1,53 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=62';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=62';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=62';
-import { loadMeta } from '../meta.js?v=62';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=62';
-import { buildAllTextures } from '../textures.js?v=62';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=62';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=62';
-import { getParteMult } from '../data/inspector.js?v=62';
-import { FLOOR } from '../data/floor.js?v=62';
-import { ZDRINK } from '../data/powerups.js?v=62';
-import { installFrameLimiter } from '../frameLimiter.js?v=62';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=62';
-import { RunMethods } from './systems/run.js?v=62';
-import { UiMethods } from './systems/ui.js?v=62';
-import { HudMethods } from './systems/hud.js?v=62';
-import { InputMethods } from './systems/input.js?v=62';
-import { LevelUpMethods } from './systems/levelup.js?v=62';
-import { WeaponMethods } from './systems/weapons.js?v=62';
-import { CombatMethods } from './systems/combat.js?v=62';
-import { EnemyMethods } from './systems/enemies.js?v=62';
-import { BossMethods } from './systems/bosses.js?v=62';
-import { DimensionMethods } from './systems/dimension.js?v=62';
-import { CrowdMethods } from './systems/crowd.js?v=62';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=62';
-import { DebugMethods } from './systems/debug.js?v=62';
-import { FloorMethods } from './systems/floor.js?v=62';
-import { PropMethods } from './systems/props.js?v=62';
-import { PuppetMethods } from './systems/puppet.js?v=62';
-import { InspectorMethods } from './systems/inspector.js?v=62';
-import { MapEventMethods } from './systems/mapEvents.js?v=62';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=62';
-import { PopupEventMethods } from './systems/eventPopup.js?v=62';
-import { POPUP } from '../data/mapEvents.js?v=62';
-import { AchievementMethods } from './systems/achievements.js?v=62';
-import { RunReportMethods } from './systems/runReport.js?v=62';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=62';
-import { applyStartingWeapon } from '../data/upgrades.js?v=62';
-import { CHARACTERS } from '../data/characters.js?v=62';
-import { getSelectedCharacter } from '../achievements.js?v=62';
+import Phaser from '../phaser.js?v=79';
+import { AudioSys } from '../audio.js?v=79';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=79';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=79';
+import { loadMeta } from '../meta.js?v=79';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=79';
+import { buildAllTextures } from '../textures.js?v=79';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=79';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=79';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=79';
+import { getParteMult } from '../data/inspector.js?v=79';
+import { FLOOR } from '../data/floor.js?v=79';
+import { ZDRINK } from '../data/powerups.js?v=79';
+import { installFrameLimiter } from '../frameLimiter.js?v=79';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=79';
+import { RunMethods } from './systems/run.js?v=79';
+import { UiMethods } from './systems/ui.js?v=79';
+import { HudMethods } from './systems/hud.js?v=79';
+import { InputMethods } from './systems/input.js?v=79';
+import { LevelUpMethods } from './systems/levelup.js?v=79';
+import { WeaponMethods } from './systems/weapons.js?v=79';
+import { CombatMethods } from './systems/combat.js?v=79';
+import { EnemyMethods } from './systems/enemies.js?v=79';
+import { BossMethods } from './systems/bosses.js?v=79';
+import { DimensionMethods } from './systems/dimension.js?v=79';
+import { CrowdMethods } from './systems/crowd.js?v=79';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=79';
+import { DebugMethods } from './systems/debug.js?v=79';
+import { FloorMethods } from './systems/floor.js?v=79';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=79';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=79';
+import { FrenzyMethods } from './systems/frenzy.js?v=79';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=79';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=79';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=79';
+import { PropMethods } from './systems/props.js?v=79';
+import { PuppetMethods } from './systems/puppet.js?v=79';
+import { InspectorMethods } from './systems/inspector.js?v=79';
+import { MapEventMethods } from './systems/mapEvents.js?v=79';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=79';
+import { PopupEventMethods } from './systems/eventPopup.js?v=79';
+import { POPUP } from '../data/mapEvents.js?v=79';
+import { AchievementMethods } from './systems/achievements.js?v=79';
+import { RunReportMethods } from './systems/runReport.js?v=79';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=79';
+import { applyStartingWeapon } from '../data/upgrades.js?v=79';
+import { CHARACTERS, getCharacterSpriteSets } from '../data/characters.js?v=79';
+import { getSelectedCharacter } from '../achievements.js?v=79';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -54,7 +62,6 @@ export class SurvivorScene extends Phaser.Scene {
 
     // Suelo: imagen propia solo si se indica en data/floor.js (si no, se genera en pixel art).
     if (FLOOR.baseImage) this.load.image('floor_base_img', FLOOR.baseImage);
-    this.load.image('retrato_1', 'img/Player/gsosito/retrato_1.png');
     this.load.image('chapa', 'img/Items/chapa.png');
     this.load.image('prop_barrel', 'img/Props/prop_barrel.png');
     this.load.image('prop_barrel_2', 'img/Props/prop_barrel_2.png');
@@ -75,18 +82,16 @@ export class SurvivorScene extends Phaser.Scene {
     // Gráfico del pop-up GILI-VISION (opcional: si no existe, se usa la ventana provisional).
     this.load.image('pop_up_img', POPUP.image);
 
-    this.load.image('gsosito_idle_front', 'img/Player/gsosito/idle_front.png');
-    this.load.image('gsosito_idle_back', 'img/Player/gsosito/idle_back.png');
-    this.load.image('gsosito_idle_side', 'img/Player/gsosito/idle_side.png');
-
-    this.load.spritesheet('gsosito_walk_down', 'img/Player/gsosito/walk_down_sheet.png', {
-      frameWidth: 32, frameHeight: 48
-    });
-    this.load.spritesheet('gsosito_walk_up', 'img/Player/gsosito/walk_up_sheet.png', {
-      frameWidth: 33, frameHeight: 48
-    });
-    this.load.spritesheet('gsosito_walk_side', 'img/Player/gsosito/walk_side_sheet.png', {
-      frameWidth: 31, frameHeight: 48
+    // Personajes (data/characters.js): retrato para el HUD y gráficos de cada uno
+    // (<key>_idle_front/back/side y las hojas <key>_walk_down/up/side).
+    CHARACTERS.forEach(c => { if (c.portrait) this.load.image(`portrait_${c.id}`, c.portrait); });
+    getCharacterSpriteSets().forEach(sp => {
+      ['front', 'back', 'side'].forEach(v => this.load.image(`${sp.key}_idle_${v}`, `${sp.folder}/idle_${v}.png`));
+      ['down', 'up', 'side'].forEach(dir => {
+        this.load.spritesheet(`${sp.key}_walk_${dir}`, `${sp.folder}/walk_${dir}_sheet.png`, {
+          frameWidth: sp[dir].frameWidth, frameHeight: 48
+        });
+      });
     });
     this.load.image('end_bg', 'img/Menu/end.jpg');
     // Iconos de imagen de las armas que no tienen emoji (para los huecos del HUD).
@@ -115,6 +120,7 @@ export class SurvivorScene extends Phaser.Scene {
     this.selectedShopUpgradeId = SHOP_UPGRADES[0].id;
     buildAllTextures(this);
     buildInspectorTextures(this);
+    buildShiftBossTextures(this); // jefes del turno de tarde (provisionales)
     this.createAnimations();
     this.initFloatingLabels();
     this.setupDebugOverlay();
@@ -124,6 +130,8 @@ export class SurvivorScene extends Phaser.Scene {
 
     this.gameState = 'MENU';
     this.resetRunState();
+    // Música del menú principal (empieza al primer toque o tecla: los navegadores no dejan antes).
+    AudioSys.playMenuMusic();
 
     this.fireworksParticles = [];
     this.fireworkSpawnTimer = 0;
@@ -151,6 +159,10 @@ export class SurvivorScene extends Phaser.Scene {
     // Suelo: base tranquila que se repite (data/floor.js) + detalles sueltos (systems/floor.js).
     buildFloorBaseTexture(this);
     const groundTex = this.hasValidTexture('floor_base_img') ? 'floor_base_img' : 'floor_base';
+    this._cityGroundTex = groundTex;
+    // Nave logística (turno de tarde): suelo y obstáculos generados (js/factoryTextures.js).
+    buildFactoryBaseTexture(this);
+    buildFactoryPropTextures(this);
 
     this.bgTile = this.add.tileSprite(0, 0, 1280, 720, groundTex)
       .setOrigin(0, 0)
@@ -261,6 +273,12 @@ export class SurvivorScene extends Phaser.Scene {
     // Arma inicial del personaje elegido (Gsosito: láser · Vigilante: Defensa).
     const character = CHARACTERS.find(c => c.id === getSelectedCharacter());
     applyStartingWeapon(stats, character?.startingWeapon || 'laser');
+    // Ajustes del personaje (data/characters.js → mods): daño cuerpo a cuerpo y a distancia.
+    const mods = character?.mods || {};
+    stats.meleeDamageMult = mods.meleeDamageMult || 1;
+    stats.rangedDamageMult = mods.rangedDamageMult || 1;
+    stats.frenzyTimer = 0;
+    stats.frenzyDamageMult = 1;
     return stats;
   }
 
@@ -474,25 +492,17 @@ export class SurvivorScene extends Phaser.Scene {
     // Jefes con 3 poses (frente, lado, espaldas): Operador Corrupto e Inspector.
     this.registerThreePoseFrames('corrupt_operator_img');
     this.registerThreePoseFrames('inspector_img', { walk: true });
-    this.anims.create({
-      key: 'gsosito_down',
-      frames: this.anims.generateFrameNumbers('gsosito_walk_down', { start: 0, end: 1 }),
-      frameRate: 4,
-      repeat: -1
-    });
-
-    this.anims.create({
-      key: 'gsosito_up',
-      frames: this.anims.generateFrameNumbers('gsosito_walk_up', { start: 0, end: 1 }),
-      frameRate: 4,
-      repeat: -1
-    });
-
-    this.anims.create({
-      key: 'gsosito_side',
-      frames: this.anims.generateFrameNumbers('gsosito_walk_side', { start: 0, end: 3 }),
-      frameRate: 6,
-      repeat: -1
+    // Andar de cada personaje: <key>_down, <key>_up y <key>_side (data/characters.js → sprites).
+    getCharacterSpriteSets().forEach(sp => {
+      ['down', 'up', 'side'].forEach(dir => {
+        if (!this.hasValidTexture(`${sp.key}_walk_${dir}`)) return;
+        this.anims.create({
+          key: `${sp.key}_${dir}`,
+          frames: this.anims.generateFrameNumbers(`${sp.key}_walk_${dir}`, { start: 0, end: sp[dir].frames - 1 }),
+          frameRate: sp[dir].rate,
+          repeat: -1
+        });
+      });
     });
 
     const animsList = [
@@ -504,7 +514,8 @@ export class SurvivorScene extends Phaser.Scene {
       { key: 'foreman_walk', prefix: 'foreman', rate: 5 },
       { key: 'crow_walk', prefix: 'crow', rate: 11 },
       { key: 'execSuit_walk', prefix: 'execSuit', rate: 5 },
-      { key: 'forklift_walk', prefix: 'forklift', rate: 12 }
+      { key: 'forklift_walk', prefix: 'forklift', rate: 12 },
+      { key: 'cleaner_walk', prefix: 'cleaner', rate: 5 }
     ];
 
     animsList.forEach(a => {
@@ -580,16 +591,21 @@ export class SurvivorScene extends Phaser.Scene {
     // Informe del turno (?debug=1): daño recibido y curado.
     this.updateRunReport();
     if (!this.updatePlayer(st, dt)) return this.updateHUD();
+    this.updateFrenzy(st, dt);
     this.updateEnemySpawning(dt);
 
     const enemies = this.collectActiveEnemies();
     this.updateCrowdCollisions(enemies);
     this.updatePlayerWeapons(st, dt, enemies);
     this.updateEnemies(time, dt, enemies);
+    // Charcos del personal de limpieza (ralentizan al jugador): systems/waterTrail.js.
+    this.updateWaterTrails(dt);
     // Sala CRA: avisos, runas y efectos del Operador Corrupto, y su cofre (puede expulsar al jugador).
     this.updateCorruptRoom(dt);
     // Inspector de EULEN (jefe final): sellos, zonas de protocolo, marcas y efectos.
     this.updateInspector(dt);
+    // Jefes del turno de tarde: avisos del suelo, rayos, barrera, esqueleto (systems/shiftBosses.js).
+    this.updateShiftBossFx(dt);
     // Vida de los proyectiles del pool (jugador y enemigos).
     this.updateProjectileLifetimes(dt);
     this.updateGems(st, dt);
@@ -631,7 +647,7 @@ export class SurvivorScene extends Phaser.Scene {
     // y los partes del Inspector y sus marcas DENEGADO la reducen.
     this.updatePartes(st, dt);
     const speed = st.speed * (st.zdrinkTimer > 0 ? ZDRINK.speedMult : 1) *
-      getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1);
+      getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1) * (this._waterSlowMult || 1);
     this.player.setVelocity(mx * speed, my * speed);
     this.updateZdrink(st, dt, mx !== 0 || my !== 0);
 
@@ -684,6 +700,7 @@ export class SurvivorScene extends Phaser.Scene {
     }
 
     const isMoving = Math.abs(mx) > 0.05 || Math.abs(my) > 0.05;
+    const sk = this.playerSpriteKey || 'gsosito'; // gráficos del personaje elegido
     // Ángulo exacto hacia el que mira (última dirección de movimiento): lo usa la Defensa.
     if (isMoving) this.facingAngle = Math.atan2(my, mx);
     if (isMoving) {
@@ -697,26 +714,39 @@ export class SurvivorScene extends Phaser.Scene {
         this.lastDirection = 'side';
         this.isLookingLeft = mx < 0;
         this.player.setFlipX(this.isLookingLeft);
-        this.playWalkAnimation('gsosito_side');
+        this.playWalkAnimation(`${sk}_side`);
       } else if (my < 0) {
         this.lastDirection = 'up';
         this.player.setFlipX(false);
-        this.playWalkAnimation('gsosito_up');
+        this.playWalkAnimation(`${sk}_up`);
       } else {
         this.lastDirection = 'down';
         this.player.setFlipX(false);
-        this.playWalkAnimation('gsosito_down');
+        this.playWalkAnimation(`${sk}_down`);
       }
     } else {
       if (this.player.anims.isPlaying) this.player.anims.stop();
       const idleKey = this.lastDirection === 'side'
-        ? 'gsosito_idle_side'
-        : (this.lastDirection === 'up' ? 'gsosito_idle_back' : 'gsosito_idle_front');
+        ? `${sk}_idle_side`
+        : (this.lastDirection === 'up' ? `${sk}_idle_back` : `${sk}_idle_front`);
       // Solo se cambia la textura si hace falta (antes se reasignaba en cada frame).
       if (this.player.texture.key !== idleKey) this.player.setTexture(idleKey);
       this.player.setFlipX(this.lastDirection === 'side' ? this.isLookingLeft : false);
     }
     return true;
+  }
+
+  // Pone los gráficos y el retrato del HUD del personaje elegido (al empezar cada partida).
+  applySelectedCharacterLook() {
+    const character = CHARACTERS.find(c => c.id === getSelectedCharacter());
+    const sp = character?.sprites;
+    this.playerSpriteKey = sp && this.hasValidTexture(`${sp.key}_idle_front`) ? sp.key : 'gsosito';
+    if (this.player.anims.isPlaying) this.player.anims.stop();
+    this.lastDirection = 'down';
+    this.player.setFlipX(false);
+    this.player.setTexture(`${this.playerSpriteKey}_idle_front`);
+    const portraitKey = `portrait_${character?.id}`;
+    if (this.hudPortrait && this.hasValidTexture(portraitKey)) this.hudPortrait.setTexture(portraitKey);
   }
 
   // Lanza la animación de caminar si no se está reproduciendo ya.
@@ -749,7 +779,12 @@ Object.assign(
   CrowdMethods,
   DebugMethods,
   FloorMethods,
+  FactoryFloorMethods,
   PropMethods,
+  FactoryPropMethods,
+  FrenzyMethods,
+  WaterTrailMethods,
+  ShiftBossMethods,
   PuppetMethods,
   InspectorMethods,
   MapEventMethods,

@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
 // Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=62';
-import { AudioSys } from '../audio.js?v=62';
+import Phaser from '../phaser.js?v=79';
+import { AudioSys } from '../audio.js?v=79';
+import { getWeaponDamageMult } from './damage.js?v=79';
 
 const ICON = '🌩️';
 
@@ -39,7 +40,7 @@ function fireTamperAttack(scene, st, enemies) {
   const evolved = Boolean(st.evolved?.tamper);
   const targetCount = Math.min(alive.length, Math.max(1, tp.targets || 1));
   const chosen = Phaser.Utils.Array.Shuffle(alive).slice(0, targetCount);
-  const finalDmg = Math.max(1, Math.round((tp.damage || 32) * (st.globalDamageMult || 1)));
+  const finalDmg = Math.max(1, Math.round((tp.damage || 32) * getWeaponDamageMult(st, 'ranged')));
   const halo = evolved ? 0x7c3aed : 0x0284c7;
   const core = evolved ? 0xede9fe : 0x38bdf8;
 
@@ -77,6 +78,7 @@ function fireTamperAttack(scene, st, enemies) {
 }
 
 export const TAMPER = {
+  kind: 'ranged',
   id: 'tamper',
   name: 'Ataque Tamper',
   icon: ICON,

@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Domo-Fish 360: anillo de láseres alrededor del jugador.
 // No tiene evolución propia: es el ingrediente del Rayo Omega Solar (evolución del láser), que lo consume.
-import { AudioSys } from '../audio.js?v=62';
-import { getWorldEntityDepth } from '../utils.js?v=62';
+import { AudioSys } from '../audio.js?v=79';
+import { getWorldEntityDepth } from '../utils.js?v=79';
+import { getWeaponDamageMult } from './damage.js?v=79';
 
 const ICON = '🌐';
 
@@ -17,7 +18,7 @@ function fireDomoFish360(scene, st) {
   const rays = Math.max(4, df.rays || 4);
   const step = (Math.PI * 2) / rays;
   const offset = df.ringOffset || 0;
-  const finalDmg = Math.max(1, Math.round(df.baseDamage * (st.globalDamageMult || 1)));
+  const finalDmg = Math.max(1, Math.round(df.baseDamage * getWeaponDamageMult(st, 'ranged')));
 
   for (let i = 0; i < rays; i++) {
     const angle = offset + i * step;
@@ -29,6 +30,7 @@ function fireDomoFish360(scene, st) {
 }
 
 export const DOMOFISH = {
+  kind: 'ranged',
   id: 'domofish',
   name: 'Domo-Fish 360',
   icon: ICON,

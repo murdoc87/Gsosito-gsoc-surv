@@ -3,9 +3,10 @@
 // armas. Sirve para comparar partidas (sin mejoras / con la expendedora al máximo) y ajustar el equilibrio.
 // La chatarra de la partida se suma SIEMPRE con addRunChapas(cantidad, origen), haya informe o no.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=62';
-import { removeDomElement } from '../../dom.js?v=62';
-import { formatTime } from '../../utils.js?v=62';
+import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=79';
+import { removeDomElement } from '../../dom.js?v=79';
+import { formatTime } from '../../utils.js?v=79';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=79';
 
 const REPORT_ID = 'run-report';
 const SOURCE_LABELS = {
@@ -20,7 +21,8 @@ const SOURCE_LABELS = {
 // Nombre de cada tipo de enemigo en el informe (daño recibido por origen).
 const ENEMY_LABELS = {
   catOrange: 'Gatos', catGray: 'Gatos', mutantRat: 'Ratas', crow: 'Cuervos', thief: 'Ladrones',
-  logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados'
+  logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados',
+  cleaner: 'Limpieza'
 };
 
 const isDebug = () => {
@@ -60,6 +62,7 @@ export const RunReportMethods = {
     if (eData.isStampede) return 'Estampida (¡EVACUACIÓN!)';
     if (eData.isTolcrap) return eData.tolcrapVariant === 'heavy' ? 'Tolcrap Pesado' : 'Tolcrap';
     if (eData.isInspector) return 'Inspector';
+    if (eData.shiftBoss) return SHIFT_BOSSES[eData.shiftBoss]?.report || 'Jefes';
     if (eData.isCorruptOperator) return 'Operador Corrupto';
     const name = ENEMY_LABELS[eData.type] || 'Otros';
     return eData.isGolden ? `${name} (dorados)` : name;

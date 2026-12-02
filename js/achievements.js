@@ -5,13 +5,15 @@
 //
 // Guardado propio en localStorage (PROGRESS_STORAGE_KEY), separado del de la tienda (meta.js):
 //   { version, unlocked: { idLogro: fecha }, life: { ...estadísticas de por vida }, selectedCharacter,
-//     hiredCharacters: { idPersonaje: true } }
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED } from './data/achievements.js?v=62';
-import { LEVELS } from './data/levels.js?v=62';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=62';
-import { SHOP_UPGRADES } from './data/shop.js?v=62';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=62';
-import { notifyLocalSaved } from './cloud/cloud.js?v=62';
+//     hiredCharacters: { idPersonaje: true }, season, levelsCleared: { idTurno: veces } }
+// life cuenta para los logros y se pone a cero al empezar una temporada (ACHIEVEMENTS_SEASON).
+// levelsCleared son las victorias por turno que desbloquean turnos: no se borran nunca.
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=79';
+import { LEVELS } from './data/levels.js?v=79';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=79';
+import { SHOP_UPGRADES } from './data/shop.js?v=79';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=79';
+import { notifyLocalSaved } from './cloud/cloud.js?v=79';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;
@@ -32,7 +34,10 @@ function emptyRun() {
 
 function emptyProgress() {
   // claimed: logros cuya recompensa ya se ha recogido en la Bitácora ({ idLogro: fecha }).
-  return { version: PROGRESS_VERSION, unlocked: {}, claimed: {}, life: emptyLife(), selectedCharacter: DEFAULT_CHARACTER_ID, hiredCharacters: {} };
+  return {
+    version: PROGRESS_VERSION, unlocked: {}, claimed: {}, life: emptyLife(), selectedCharacter: DEFAULT_CHARACTER_ID, hiredCharacters: {},
+    season: 0, levelsCleared: {}
+  };
 }
 
 let data = null;          // progreso cargado (se carga la primera vez que hace falta)
@@ -64,6 +69,19 @@ export function loadProgress() {
     if (!life.levelsWon && p.life.wins > 0) p.life.levelsWon.day = p.life.wins;
     p.hiredCharacters = parsed.hiredCharacters && typeof parsed.hiredCharacters === 'object' ? { ...parsed.hiredCharacters } : {};
     if (typeof parsed.selectedCharacter === 'string') p.selectedCharacter = parsed.selectedCharacter;
+    // Turnos completados (para desbloquear turnos). Guardados antiguos: los de life.levelsWon.
+    p.levelsCleared = { ...(parsed.levelsCleared || p.life.levelsWon) };
+    p.season = Number(parsed.season) || 0;
+  }
+  // Logros recién activados (o temporada nueva): todo el mundo empieza de cero.
+  if (ACHIEVEMENTS_ENABLED && p.season !== ACHIEVEMENTS_SEASON) {
+    p.life = emptyLife();
+    p.unlocked = {};
+    p.claimed = {};
+    p.season = ACHIEVEMENTS_SEASON;
+    data = p;
+    saveProgress();
+    return data;
   }
   data = p;
   return data;
@@ -166,7 +184,11 @@ export function track(type, d = {}) {
       life.runs++;
       if (d.won) {
         life.wins++;
-        if (d.levelId) life.levelsWon[d.levelId] = (life.levelsWon[d.levelId] || 0) + 1;
+        if (d.levelId) {
+          life.levelsWon[d.levelId] = (life.levelsWon[d.levelId] || 0) + 1;
+          const cleared = getData().levelsCleared;
+          cleared[d.levelId] = (cleared[d.levelId] || 0) + 1;
+        }
         if (d.hpPct < 0.1) life.winsLowHp++;
         if (run.newWeapons === 0) life.winsLaserOnly++;
         if (run.passivesPicked === 0) life.winsNoPassive++;
@@ -390,7 +412,7 @@ export function selectCharacter(id) {
 export function isLevelUnlocked(level) {
   const req = level?.unlockedBy;
   if (!req) return true;
-  if (req.level && !(getData().life.levelsWon[req.level] > 0)) return false;
+  if (req.level && !(getData().levelsCleared[req.level] > 0)) return false;
   if (req.achievement && !isAchievementUnlocked(req.achievement)) return false;
   return true;
 }
@@ -400,7 +422,7 @@ export function describeLevelRequirement(level) {
   const req = level?.unlockedBy;
   if (!req) return '';
   const parts = [];
-  if (req.level && !(getData().life.levelsWon[req.level] > 0)) {
+  if (req.level && !(getData().levelsCleared[req.level] > 0)) {
     const l = LEVELS.find(x => x.id === req.level);
     parts.push(`Completa el ${l ? l.name : req.level}`);
   }

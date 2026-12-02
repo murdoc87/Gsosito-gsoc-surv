@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=62';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=62';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=62';
-import { LEVELS } from '../../data/levels.js?v=62';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=62';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=62';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=62';
+import { AudioSys } from '../../audio.js?v=79';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=79';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=79';
+import { LEVELS } from '../../data/levels.js?v=79';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=79';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=79';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=79';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 const RESET_TEXTS = {
@@ -69,47 +69,69 @@ export const UiMethods = {
     optionsModal.classList.remove('hidden');
   },
 
-  // Volumen de los efectos (js/audio.js).
+  // Volumen de efectos y de música (js/audio.js). Cada canal: botón de silencio, barra y porcentaje.
+  getVolumeChannels() {
+    return [
+      {
+        row: 'volume-row-sfx', slider: 'volume-slider', value: 'volume-value', mute: 'mute-btn',
+        onIcon: '🔊', offIcon: '🔇', name: 'los efectos',
+        get: () => AudioSys.getVolume(), set: v => AudioSys.setVolume(v),
+        muted: () => AudioSys.isMuted(), setMuted: m => AudioSys.setMuted(m),
+        preview: () => AudioSys.previewVolume()
+      },
+      {
+        row: 'volume-row-music', slider: 'music-slider', value: 'music-value', mute: 'music-mute-btn',
+        onIcon: '🎵', offIcon: '🔇', name: 'la música',
+        get: () => AudioSys.getMusicVolume(), set: v => AudioSys.setMusicVolume(v),
+        muted: () => AudioSys.isMusicMuted(), setMuted: m => AudioSys.setMusicMuted(m),
+        preview: () => {} // la música ya se oye (en el menú) al moverla
+      }
+    ];
+  },
+
   refreshVolumeControls() {
-    const slider = document.getElementById('volume-slider');
-    const valueEl = document.getElementById('volume-value');
-    const muteBtn = document.getElementById('mute-btn');
-    const pct = Math.round(AudioSys.getVolume() * 100);
-    const muted = AudioSys.isMuted() || pct === 0;
-    if (slider) slider.value = String(pct);
-    if (valueEl) valueEl.textContent = AudioSys.isMuted() ? 'Silencio' : `${pct} %`;
-    if (muteBtn) {
-      muteBtn.textContent = muted ? '🔇' : '🔊';
-      muteBtn.title = AudioSys.isMuted() ? 'Activar sonido' : 'Silenciar';
-      muteBtn.setAttribute('aria-label', muteBtn.title);
-    }
-    optionsModal?.querySelector('.volume-row')?.classList.toggle('is-muted', AudioSys.isMuted());
+    this.getVolumeChannels().forEach(ch => {
+      const slider = document.getElementById(ch.slider);
+      const valueEl = document.getElementById(ch.value);
+      const muteBtn = document.getElementById(ch.mute);
+      const pct = Math.round(ch.get() * 100);
+      const muted = ch.muted();
+      if (slider) slider.value = String(pct);
+      if (valueEl) valueEl.textContent = muted ? 'Silencio' : `${pct} %`;
+      if (muteBtn) {
+        muteBtn.textContent = muted || pct === 0 ? ch.offIcon : ch.onIcon;
+        muteBtn.title = muted ? `Activar ${ch.name}` : `Silenciar ${ch.name}`;
+        muteBtn.setAttribute('aria-label', muteBtn.title);
+      }
+      document.getElementById(ch.row)?.classList.toggle('is-muted', muted);
+    });
   },
 
   bindOptionsControls() {
-    const slider = document.getElementById('volume-slider');
-    if (slider) {
-      // Mientras se arrastra cambia el volumen; al soltar suena un "bip" para probarlo.
-      slider.addEventListener('input', () => {
-        AudioSys.setMuted(false);
-        AudioSys.setVolume(Number(slider.value) / 100);
-        this.refreshVolumeControls();
-      });
-      slider.addEventListener('change', () => AudioSys.previewVolume());
-      // El juego usa las flechas para moverse: que no las robe al ajustar el volumen con el teclado.
-      ['keydown', 'keyup'].forEach(t => slider.addEventListener(t, e => e.stopPropagation()));
-    }
-
-    const muteBtn = document.getElementById('mute-btn');
-    if (muteBtn) {
-      muteBtn.onclick = (e) => {
-        e.stopPropagation();
-        AudioSys.setMuted(!AudioSys.isMuted());
-        if (!AudioSys.isMuted() && AudioSys.getVolume() <= 0) AudioSys.setVolume(0.5);
-        this.refreshVolumeControls();
-        if (!AudioSys.isMuted()) AudioSys.previewVolume();
-      };
-    }
+    this.getVolumeChannels().forEach(ch => {
+      const slider = document.getElementById(ch.slider);
+      if (slider) {
+        // Mientras se arrastra cambia el volumen; al soltar, los efectos suenan para probarlo.
+        slider.addEventListener('input', () => {
+          ch.setMuted(false);
+          ch.set(Number(slider.value) / 100);
+          this.refreshVolumeControls();
+        });
+        slider.addEventListener('change', () => ch.preview());
+        // El juego usa las flechas para moverse: que no las robe al ajustar el volumen con el teclado.
+        ['keydown', 'keyup'].forEach(t => slider.addEventListener(t, e => e.stopPropagation()));
+      }
+      const muteBtn = document.getElementById(ch.mute);
+      if (muteBtn) {
+        muteBtn.onclick = (e) => {
+          e.stopPropagation();
+          ch.setMuted(!ch.muted());
+          if (!ch.muted() && ch.get() <= 0) ch.set(0.5);
+          this.refreshVolumeControls();
+          if (!ch.muted()) ch.preview();
+        };
+      }
+    });
 
     const restartBtn = document.getElementById('options-restart-btn');
     if (restartBtn) {
@@ -482,6 +504,13 @@ export const UiMethods = {
         const label = !level.available ? 'PRÓXIMAMENTE' : 'BLOQUEADO';
         lock.innerHTML = `<span>🔒</span><small>${label}</small>${requirement ? `<small class="level-card-req">${requirement}</small>` : ''}`;
         art.appendChild(lock);
+      }
+      // Cartelito (p. ej. BETA) en la esquina, por encima del candado
+      if (level.badge) {
+        const badge = document.createElement('span');
+        badge.className = 'level-card-badge';
+        badge.textContent = level.badge;
+        art.appendChild(badge);
       }
       card.appendChild(art);
 

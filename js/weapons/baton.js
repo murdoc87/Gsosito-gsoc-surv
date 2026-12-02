@@ -3,8 +3,9 @@
 // jugador. Arma inicial del Vigilante (data/characters.js → startingWeapon: 'baton').
 // Con "Molinete" golpea en varias direcciones a la vez (2 arcos: delante y detrás; 4: todo alrededor).
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
-import { AudioSys } from '../audio.js?v=62';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=62';
+import { AudioSys } from '../audio.js?v=79';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=79';
+import { getWeaponDamageMult } from './damage.js?v=79';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.
@@ -50,7 +51,7 @@ function swingBaton(scene, st, enemies) {
   const dirs = [];
   for (let i = 0; i < arcs; i++) dirs.push(facing + (i * TAU) / arcs);
 
-  const dmg = Math.max(1, Math.round((bt.damage || 20) * (st.globalDamageMult || 1)));
+  const dmg = Math.max(1, Math.round((bt.damage || 20) * getWeaponDamageMult(st, 'melee')));
   let hits = 0;
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -150,6 +151,7 @@ function drawSwing(scene, st, dt) {
 }
 
 export const BATON_WEAPON = {
+  kind: 'melee',
   id: 'baton',
   name: 'Defensa',
   icon: ICON,

@@ -1,14 +1,14 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=62';
-import { AudioSys } from '../../audio.js?v=62';
-import { getXpValueByTier } from '../../data/enemies.js?v=62';
-import { ZDRINK } from '../../data/powerups.js?v=62';
-import { getParteMult } from '../../data/inspector.js?v=62';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=62';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=62';
-import { track } from '../../achievements.js?v=62';
+import Phaser from '../../phaser.js?v=79';
+import { AudioSys } from '../../audio.js?v=79';
+import { getXpValueByTier } from '../../data/enemies.js?v=79';
+import { ZDRINK } from '../../data/powerups.js?v=79';
+import { getParteMult } from '../../data/inspector.js?v=79';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=79';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=79';
+import { track } from '../../achievements.js?v=79';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -70,6 +70,8 @@ export const CombatMethods = {
       }
 
       this.kills++;
+      // Frenesí (solo personajes que lo tienen): cada baja llena la barra.
+      if (this.frenzyCfg) this.addFrenzy(this.frenzyCfg.perKill);
       track('kill', {
         type: eData.type,
         golden: eData.isGolden,
@@ -103,8 +105,9 @@ export const CombatMethods = {
       if (eData.isSupremeBoss) {
         const bx = enemy.x;
         const by = enemy.y;
+        const text = eData.victoryText;
         enemy.destroy();
-        this.onSupremeBossDefeated(bx, by);
+        this.onSupremeBossDefeated(bx, by, text);
         return;
       }
 
@@ -243,6 +246,8 @@ export const CombatMethods = {
     const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult'));
     st.hp -= dmg;
     st.invulnTimer = 0.5;
+    // Frenesí: cada golpe recibido llena la barra.
+    if (this.frenzyCfg) this.addFrenzy(this.frenzyCfg.perHit);
     track('hit');
     // Informe del turno: daño por origen (opts.source; sin él, ataques especiales de los jefes).
     this.addReportDamage(opts.source || 'Ataques de jefes', dmg);

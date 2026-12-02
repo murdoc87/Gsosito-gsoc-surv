@@ -1,9 +1,10 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
 // Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish NV.5). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=62';
-import { AudioSys } from '../audio.js?v=62';
-import { getWorldEntityDepth } from '../utils.js?v=62';
+import Phaser from '../phaser.js?v=79';
+import { AudioSys } from '../audio.js?v=79';
+import { getWorldEntityDepth } from '../utils.js?v=79';
+import { getWeaponDamageMult } from './damage.js?v=79';
 
 const ICON = '🔴';
 
@@ -16,7 +17,7 @@ function fireBasicLaser(scene, st, enemies) {
   const { targets } = scene.findNearestEnemies(enemies, count, maxLaserRange, player.x, player.y);
   if (targets.length === 0) return;
 
-  const globalDmg = st.globalDamageMult || 1;
+  const globalDmg = getWeaponDamageMult(st, 'ranged');
   const primaryTarget = targets[0];
   const primaryAngle = Phaser.Math.Angle.Between(player.x, player.y - 8, primaryTarget.x, primaryTarget.y);
   player.setFlipX(Math.cos(primaryAngle) < 0);
@@ -40,7 +41,7 @@ function fireBasicLaser(scene, st, enemies) {
 // Rayo Omega Solar: anillo giratorio de plasma + ráfaga concentrada al enemigo más cercano.
 function fireFusedLasers(scene, st, enemies) {
   const player = scene.player;
-  const globalDmg = st.globalDamageMult || 1;
+  const globalDmg = getWeaponDamageMult(st, 'ranged');
   const df = st.domoFish || {};
   const wp = st.weapon || {};
 
@@ -79,6 +80,7 @@ function fireFusedLasers(scene, st, enemies) {
 }
 
 export const LASER = {
+  kind: 'ranged',
   id: 'laser',
   name: 'Láser Táctico',
   icon: ICON,
