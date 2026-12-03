@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Domo-Fish 360: anillo de láseres alrededor del jugador.
 // No tiene evolución propia: es el ingrediente del Rayo Omega Solar (evolución del láser), que lo consume.
-import { AudioSys } from '../audio.js?v=79';
-import { getWorldEntityDepth } from '../utils.js?v=79';
-import { getWeaponDamageMult } from './damage.js?v=79';
+import { AudioSys } from '../audio.js?v=81';
+import { getWorldEntityDepth } from '../utils.js?v=81';
+import { getWeaponDamageMult } from './damage.js?v=81';
 
 const ICON = '🌐';
 

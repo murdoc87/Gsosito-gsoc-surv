@@ -9,11 +9,11 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, la paella bumerán, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=79';
-import { AudioSys } from '../../audio.js?v=79';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=79';
-import { getShiftToughness } from '../../data/shifts/index.js?v=79';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=79';
+import Phaser from '../../phaser.js?v=81';
+import { AudioSys } from '../../audio.js?v=81';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=81';
+import { getShiftToughness } from '../../data/shifts/index.js?v=81';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=81';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes

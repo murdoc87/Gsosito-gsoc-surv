@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=79';
-import { AudioSys } from '../../audio.js?v=79';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=79';
+import Phaser from '../../phaser.js?v=81';
+import { AudioSys } from '../../audio.js?v=81';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=81';
 
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;
@@ -99,10 +99,9 @@ export const DimensionMethods = {
     this.dimensionPortalSpawned = true;
     this.dimensionPortalTimer = 60;
 
-    const angle = Math.random() * Math.PI * 2;
-    const dist = Phaser.Math.Between(360, 560);
-    const px = Math.round(this.player.x + Math.cos(angle) * dist);
-    const py = Math.round(this.player.y + Math.sin(angle) * dist);
+    // A 360-560 px del jugador, en un sitio sin obstáculos (antes podía caer dentro de un coche
+    // o una estantería y no se podía entrar).
+    const { x: px, y: py } = this.findFreeSpot(this.player.x, this.player.y, 360, 560, 40);
 
     this.dimensionPortalPos = { x: px, y: py };
     const hasPortalImg = this.hasValidTexture('dim_portal_img') && this.anims.exists('dim_portal_spin');

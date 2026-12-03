@@ -11,7 +11,8 @@ const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, v
 // Volumen de los efectos (Opciones). Se guarda en este dispositivo, no en la nube.
 const VOLUME_STORAGE_KEY = 'gsosito_survivor_audio_v1';
 
-// Música del menú principal (Opciones → Música).
+// Música del menú principal (Opciones → Música). Los fundidos valen para todas las pistas;
+// la música de cada turno está en data/levels.js (music).
 const MENU_MUSIC = { src: 'audio/main.mp3', defaultVolume: 0.5, fadeIn: 1.5, fadeOut: 1.2 };
 
 const clamp01 = (v, def) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : def);
@@ -55,14 +56,15 @@ export const AudioSys = {
   },
 
   // ---------------------------------------------------------------------------
-  // MÚSICA DEL MENÚ: suena en bucle en el menú principal y se desvanece al empezar el turno.
+  // MÚSICA: la del menú principal y la de cada turno (data/levels.js → music), en bucle, con
+  // fundido al cambiar de una a otra. Todas usan el volumen de Opciones → Música.
   // Pasa por Web Audio (no por el volumen del <audio>): en iPhone/iPad Safari no deja cambiar el
   // volumen de un <audio>, pero sí el de un nodo de ganancia. Los navegadores no dejan que suene nada
   // hasta que el jugador toca la pantalla o una tecla: hasta entonces queda pendiente.
   // ---------------------------------------------------------------------------
-  musicWanted: false, // el juego quiere música (está en el menú)
-  music: null,        // { el: <audio>, gain: nodo de ganancia }
-  _musicStopTimer: null,
+  musicWanted: null,  // ruta de la pista que debería sonar ahora (null = silencio)
+  music: null,        // pista actual { src, el: <audio>, gain: nodo de ganancia }
+  _tracks: {},        // pistas ya creadas, por ruta
 
   getMusicVolume() { return this.settings.musicVolume; },
   isMusicMuted() { return this.settings.musicMuted; },
@@ -78,11 +80,12 @@ export const AudioSys = {
     return this.settings.musicMuted ? 0 : this.settings.musicVolume;
   },
 
-  // Crea el <audio> y lo conecta (solo cuando ya hay contexto de audio, tras tocar la pantalla).
-  ensureMusic() {
-    if (this.music || !this.ctx) return this.music;
+  // Crea (una vez) el <audio> de la pista y lo conecta (solo cuando ya hay contexto de audio).
+  ensureMusic(src) {
+    if (!this.ctx || !src) return null;
+    if (this._tracks[src]) return this._tracks[src];
     try {
-      const el = new Audio(MENU_MUSIC.src);
+      const el = new Audio(src);
       el.loop = true;
       el.preload = 'auto';
       const source = this.ctx.createMediaElementSource(el);
@@ -91,48 +94,63 @@ export const AudioSys = {
       source.connect(gain);
       // Directa a la salida (no por "master"): silenciar los efectos no silencia la música.
       gain.connect(this.ctx.destination);
-      this.music = { el, gain };
+      this._tracks[src] = { src, el, gain, stopTimer: null };
     } catch (e) {
-      this.music = null;
+      return null;
     }
-    return this.music;
+    return this._tracks[src];
   },
 
-  // Lleva el volumen de la música a `target` en `seconds` segundos.
-  fadeMusicTo(target, seconds) {
-    const m = this.music;
-    if (!m || !this.ctx) return;
+  // Lleva el volumen de una pista (por defecto la actual) a `target` en `seconds` segundos.
+  fadeMusicTo(target, seconds, track = this.music) {
+    if (!track || !this.ctx) return;
     const now = this.ctx.currentTime;
-    const g = m.gain.gain;
+    const g = track.gain.gain;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     g.linearRampToValueAtTime(target, now + Math.max(0.01, seconds));
   },
 
-  // Menú principal: que suene (con entrada suave). Si aún no se puede, sonará al primer toque.
-  playMenuMusic() {
-    this.musicWanted = true;
-    if (this._musicStopTimer) { clearTimeout(this._musicStopTimer); this._musicStopTimer = null; }
-    if (!this.ctx || document.hidden) return;
-    const m = this.ensureMusic();
-    if (!m) return;
-    const p = m.el.play();
-    if (p && p.catch) p.catch(() => {});
-    this.fadeMusicTo(this.getMusicTarget(), MENU_MUSIC.fadeIn);
-  },
-
-  // Al empezar el turno: se desvanece y se para.
-  stopMenuMusic() {
-    this.musicWanted = false;
-    const m = this.music;
-    if (!m) return;
-    this.fadeMusicTo(0, MENU_MUSIC.fadeOut);
-    if (this._musicStopTimer) clearTimeout(this._musicStopTimer);
-    this._musicStopTimer = setTimeout(() => {
-      this._musicStopTimer = null;
-      if (!this.musicWanted) m.el.pause();
+  // Desvanece una pista y la para al terminar (si no se ha vuelto a pedir mientras tanto).
+  fadeOutTrack(track) {
+    if (!track) return;
+    this.fadeMusicTo(0, MENU_MUSIC.fadeOut, track);
+    if (track.stopTimer) clearTimeout(track.stopTimer);
+    track.stopTimer = setTimeout(() => {
+      track.stopTimer = null;
+      if (this.musicWanted !== track.src) track.el.pause();
     }, MENU_MUSIC.fadeOut * 1000 + 100);
   },
+
+  // Que suene la pista `src` (en bucle, con entrada suave). La que sonara antes se desvanece.
+  // Si aún no se puede (sin toque del jugador), sonará al primer toque.
+  playMusic(src) {
+    if (!src) return this.stopMusic();
+    if (this.music && this.music.src !== src) this.fadeOutTrack(this.music);
+    this.musicWanted = src;
+    if (!this.ctx || document.hidden) return;
+    const m = this.ensureMusic(src);
+    if (!m) return;
+    if (m.stopTimer) { clearTimeout(m.stopTimer); m.stopTimer = null; }
+    this.music = m;
+    const p = m.el.play();
+    if (p && p.catch) p.catch(() => {});
+    this.fadeMusicTo(this.getMusicTarget(), MENU_MUSIC.fadeIn, m);
+  },
+
+  // Silencio (con fundido).
+  stopMusic() {
+    this.musicWanted = null;
+    this.fadeOutTrack(this.music);
+  },
+
+  // Menú principal.
+  playMenuMusic() { this.playMusic(MENU_MUSIC.src); },
+  stopMenuMusic() { if (this.musicWanted === MENU_MUSIC.src) this.stopMusic(); },
+
+  // Pestaña oculta o móvil bloqueado: todo en pausa (y al volver, sigue la que tocaba).
+  pauseAllMusic() { Object.values(this._tracks).forEach(t => t.el.pause()); },
+
   // Sonido corto para probar el volumen al moverlo.
   previewVolume() {
     this.init();
@@ -360,8 +378,8 @@ function isAudioUnlocked() {
 
 function unlockAudioOnInteraction() {
   AudioSys.init();
-  // La música del menú estaba esperando a un toque válido.
-  if (AudioSys.musicWanted && (!AudioSys.music || AudioSys.music.el.paused)) AudioSys.playMenuMusic();
+  // La música estaba esperando a un toque válido.
+  if (AudioSys.musicWanted && (!AudioSys.music || AudioSys.music.el.paused)) AudioSys.playMusic(AudioSys.musicWanted);
   // play() y resume() terminan un instante después: se comprueba entonces si ya está todo en marcha.
   setTimeout(() => {
     if (isAudioUnlocked()) UNLOCK_EVENTS.forEach(t => window.removeEventListener(t, unlockAudioOnInteraction, true));
@@ -372,8 +390,6 @@ UNLOCK_EVENTS.forEach(t => window.addEventListener(t, unlockAudioOnInteraction, 
 
 // Pestaña oculta o móvil bloqueado: la música se pausa y sigue al volver.
 document.addEventListener('visibilitychange', () => {
-  const m = AudioSys.music;
-  if (!m) return;
-  if (document.hidden) m.el.pause();
-  else if (AudioSys.musicWanted) AudioSys.playMenuMusic();
+  if (document.hidden) AudioSys.pauseAllMusic();
+  else if (AudioSys.musicWanted) AudioSys.playMusic(AudioSys.musicWanted);
 });

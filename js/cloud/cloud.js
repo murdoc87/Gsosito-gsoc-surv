@@ -13,7 +13,7 @@
 //     · Si la cuenta es nueva, se sube lo que haya en el navegador (no se pierde lo jugado
 //       antes de iniciar sesión), salvo que ese progreso sea de OTRA cuenta: entonces empieza de cero.
 //   Al descargar, se avisa con el evento 'gsosito:progress-replaced' para refrescar el menú.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=79';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=81';
 
 // Versión fijada de la librería de Supabase (como Phaser en js/phaser.js).
 const SUPABASE_JS_URL = 'https://esm.sh/@supabase/supabase-js@2.120.0';
@@ -329,12 +329,14 @@ export function startRun(levelId) {
 // llevaba mejoras de la expendedora (supabase/003_nominas.sql → submit_payroll).
 //   characterId  personaje con el que se jugó · shopOn: jugó con mejoras de la expendedora
 // Si la base de datos aún no tiene 003_nominas.sql, se envía como antes (submit_score).
+// Devuelve { ok: true }, { skipped: true } (sin sesión, sin apodo o sin Nóminas: no se envía) o
+// { error: 'texto' } si el servidor la rechaza (para avisar al jugador).
 export async function submitScore({ runTicket, levelId, score, kills, timeS, won, characterId, shopOn }) {
-  if (!state.user || !state.nickname || !runTicket) return;
+  if (!state.user || !state.nickname || !runTicket) return { skipped: true };
   const ticket = await runTicket;
-  if (!ticket || (!ticket.id && !ticket.legacy)) return;
+  if (!ticket || (!ticket.id && !ticket.legacy)) return { error: 'no se pudo abrir la partida en el servidor al empezar el turno' };
   const sb = await getClient();
-  if (!sb) return;
+  if (!sb) return { skipped: true };
   const base = {
     p_level: String(levelId || 'day'),
     p_score: Math.max(0, Math.floor(Number(score) || 0)),
@@ -351,7 +353,11 @@ export async function submitScore({ runTicket, levelId, score, kills, timeS, won
   if (error && error.code === FUNCTION_NOT_FOUND) {
     ({ error } = await sb.rpc('submit_score', base));
   }
-  if (error) console.warn('[nube] no se pudo enviar la puntuación:', error);
+  if (error) {
+    console.warn('[nube] no se pudo enviar la puntuación:', error);
+    return { error: error.message || 'error del servidor' };
+  }
+  return { ok: true };
 }
 
 // Clasificación de un turno en un periodo ('day' = hoy, 'week' = esta semana, 'total').

@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=79';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=79';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=79';
-import { checkOrientation } from '../../orientation.js?v=79';
-import { formatTime } from '../../utils.js?v=79';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=79';
-import { getShift } from '../../data/shifts/index.js?v=79';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=79';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=79';
+import { AudioSys } from '../../audio.js?v=81';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=81';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=81';
+import { checkOrientation } from '../../orientation.js?v=81';
+import { formatTime } from '../../utils.js?v=81';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=81';
+import { getShift } from '../../data/shifts/index.js?v=81';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=81';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=81';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -209,7 +209,8 @@ export const RunMethods = {
   startGame(levelId = null) {
     this.currentLevelId = levelId || this.currentLevelId || DEFAULT_LEVEL_ID;
     AudioSys.init();
-    AudioSys.stopMenuMusic(); // la música del menú se desvanece al empezar el turno
+    // La música del menú se desvanece y entra la del turno (data/levels.js → music), si tiene.
+    AudioSys.playMusic(getLevelById(this.currentLevelId).music || null);
     if (screen.orientation && screen.orientation.lock) {
       screen.orientation.lock('landscape').catch(() => {});
     }
@@ -265,7 +266,7 @@ export const RunMethods = {
     // Cada ticket vale una sola vez.
     const runTicket = this.cloudRunTicket;
     this.cloudRunTicket = null;
-    submitScore({
+    const pending = submitScore({
       runTicket,
       levelId: this.currentLevelId,
       score: this.score,
@@ -275,6 +276,10 @@ export const RunMethods = {
       characterId: this.payrollRunInfo?.characterId,
       shopOn: this.payrollRunInfo?.shopOn
     });
+    // Si el servidor la rechaza, se avisa (antes solo quedaba en la consola).
+    Promise.resolve(pending).then(res => {
+      if (res && res.error) this.showToastMessage(`⚠️ Esta partida no ha entrado en las Nóminas: ${res.error}`, 7000);
+    }).catch(() => {});
   },
 
   endGame() {

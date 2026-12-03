@@ -2,10 +2,10 @@
 // Obstáculos del mapa exterior (coches, barriles, cajas, barreras), colocados según la ciudad.
 // Qué va en cada sitio y con qué frecuencia: data/props.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=79';
-import { FLOOR } from '../../data/floor.js?v=79';
-import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=79';
-import { getWorldEntityDepth } from '../../utils.js?v=79';
+import Phaser from '../../phaser.js?v=81';
+import { FLOOR } from '../../data/floor.js?v=81';
+import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=81';
+import { getWorldEntityDepth } from '../../utils.js?v=81';
 
 function pickWeighted(list, weightOf) {
   const total = list.reduce((a, it) => a + weightOf(it), 0);
@@ -19,6 +19,39 @@ function pickWeighted(list, weightOf) {
 }
 
 export const PropMethods = {
+  // ¿Choca un círculo de radio `clear` en (x, y) con algún obstáculo (coche, estantería...)?
+  isSpotBlockedByProps(x, y, clear = 30) {
+    const props = this.solidProps.getChildren();
+    for (let i = 0; i < props.length; i++) {
+      const b = props[i].body;
+      if (!b || !b.enable) continue;
+      if (x > b.x - clear && x < b.right + clear && y > b.y - clear && y < b.bottom + clear) return true;
+    }
+    return false;
+  },
+
+  // Un punto libre de obstáculos a entre minDist y maxDist de (cx, cy). Prueba al azar y, si no
+  // encuentra ninguno, devuelve el más alejado de obstáculos que haya probado (o el centro).
+  findFreeSpot(cx, cy, minDist, maxDist, clear = 30, tries = 40) {
+    for (let i = 0; i < tries; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = minDist + Math.random() * Math.max(0, maxDist - minDist);
+      const x = Math.round(cx + Math.cos(a) * d);
+      const y = Math.round(cy + Math.sin(a) * d);
+      if (!this.isSpotBlockedByProps(x, y, clear)) return { x, y };
+    }
+    // Último recurso: alejándose poco a poco del centro en espiral.
+    for (let r = minDist; r <= maxDist + 400; r += 24) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const x = Math.round(cx + Math.cos(a) * r);
+        const y = Math.round(cy + Math.sin(a) * r);
+        if (!this.isSpotBlockedByProps(x, y, clear)) return { x, y };
+      }
+    }
+    return { x: Math.round(cx), y: Math.round(cy) };
+  },
+
   // Se llama al crear la escena y al empezar cada partida (las zonas peatonales cambian por partida).
   generateWastelandProps() {
     this.solidProps.clear(true, true);

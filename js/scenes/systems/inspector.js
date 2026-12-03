@@ -9,10 +9,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=79';
-import { AudioSys } from '../../audio.js?v=79';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=79';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=79';
+import Phaser from '../../phaser.js?v=81';
+import { AudioSys } from '../../audio.js?v=81';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=81';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=81';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;

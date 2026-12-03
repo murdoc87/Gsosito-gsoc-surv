@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=79';
-import { AudioSys } from '../audio.js?v=79';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=79';
-import { getWeaponDamageMult } from './damage.js?v=79';
+import Phaser from '../phaser.js?v=81';
+import { AudioSys } from '../audio.js?v=81';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=81';
+import { getWeaponDamageMult } from './damage.js?v=81';
 
 const ICON = '🤖';
 

@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=79';
-import { AudioSys } from '../../audio.js?v=79';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=79';
+import Phaser from '../../phaser.js?v=81';
+import { AudioSys } from '../../audio.js?v=81';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=81';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos que dura el giro: se "pliega" en horizontal, cambia de imagen a mitad
@@ -298,8 +298,10 @@ export const BossMethods = {
     const chestY = bossY + 12;
     this.spawnBossLootChest(chestX, chestY, Phaser.Math.Between(45, 65));
 
-    const doorX = bossX + 44;
-    const doorY = bossY - 6;
+    // Puerta junto al cofre, pero nunca dentro de un obstáculo.
+    let doorX = bossX + 44;
+    let doorY = bossY - 6;
+    if (this.isSpotBlockedByProps(doorX, doorY, 36)) ({ x: doorX, y: doorY } = this.findFreeSpot(bossX, bossY, 40, 140, 36));
     this.exitDoorPos = { x: doorX, y: doorY };
     this.exitDoorSprite = this.add.sprite(doorX, doorY, 'exit_door')
       .setDepth(getWorldEntityDepth(doorY, 6))

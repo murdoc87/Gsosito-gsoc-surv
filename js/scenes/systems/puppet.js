@@ -7,7 +7,7 @@
 // sin mover su caja de colisión. Tres poses no dan para andar, así que el movimiento se hace por
 // código: respirar, agacharse al cargar, estirón al disparar, inclinarse al correr, temblar...
 // Las poses las recorta registerThreePoseFrames() (SurvivorScene.js).
-import Phaser from '../../phaser.js?v=79';
+import Phaser from '../../phaser.js?v=81';
 
 const POSE_AXIS_MARGIN = 1.2; // margen para no alternar poses en diagonal
 

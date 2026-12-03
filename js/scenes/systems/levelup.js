@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=79';
-import { AudioSys } from '../../audio.js?v=79';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=79';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=79';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=79';
-import { track } from '../../achievements.js?v=79';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=79';
-import { checkOrientation } from '../../orientation.js?v=79';
-import { formatTime } from '../../utils.js?v=79';
+import Phaser from '../../phaser.js?v=81';
+import { AudioSys } from '../../audio.js?v=81';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=81';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=81';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=81';
+import { track } from '../../achievements.js?v=81';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=81';
+import { checkOrientation } from '../../orientation.js?v=81';
+import { formatTime } from '../../utils.js?v=81';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
