@@ -3,9 +3,13 @@
 // jugador. Arma inicial del Vigilante (data/characters.js → startingWeapon: 'baton').
 // Con "Molinete" golpea en varias direcciones a la vez (2 arcos: delante y detrás; 4: todo alrededor).
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
-import { AudioSys } from '../audio.js?v=81';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=81';
-import { getWeaponDamageMult } from './damage.js?v=81';
+// Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper NV.5, que se consume): cada porrazo
+// electrifica a los enemigos golpeados y de ellos saltan rayos en cadena a los de alrededor.
+import Phaser from '../phaser.js?v=95';
+import { AudioSys } from '../audio.js?v=95';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=95';
+import { getWeaponDamageMult } from './damage.js?v=95';
+import { drawBolt } from './tamper.js?v=95';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.
@@ -18,6 +22,18 @@ const ICON = pixelIconHtml(ICON_IMAGE);
 //   maxArcs     arcos como máximo (con Molinete)
 //   swingTime   segundos que tarda en dibujarse el barrido · fadeTime: segundos que tarda en desaparecer
 const BATON = { push: 12, maxArcDeg: 150, maxArcs: 4, swingTime: 0.12, fadeTime: 0.14 };
+
+// Porra de Alta Tensión (usa los valores que tenía el Tamper al fusionarse: daño y nº de objetivos):
+//   sources     enemigos golpeados de los que salta la cadena: max(este mínimo, objetivos del Tamper)
+//   jumps       saltos de cada cadena (jumpsStorm si el Tamper ya era Tormenta Eléctrica)
+//   range       alcance de cada salto (px; crece con Sentidos)
+//   hitMult     daño eléctrico extra a cada enemigo golpeado (× daño del Tamper)
+//   chainMult   daño de cada salto (× daño del Tamper)
+//   swingMult   el propio porrazo electrificado pega más (× daño de la Defensa)
+//   fxTime      segundos que se ven los rayos
+// Medido en el navegador (70 enemigos duros alrededor, 40 s): Defensa + Tamper ~79.000 de daño;
+// Porra de Alta Tensión ~1,7× eso.
+const SHOCK = { sources: 4, jumps: 3, jumpsStorm: 5, range: 130, hitMult: 1.0, chainMult: 0.9, swingMult: 1.4, fxTime: 0.16 };
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -51,7 +67,9 @@ function swingBaton(scene, st, enemies) {
   const dirs = [];
   for (let i = 0; i < arcs; i++) dirs.push(facing + (i * TAU) / arcs);
 
-  const dmg = Math.max(1, Math.round((bt.damage || 20) * getWeaponDamageMult(st, 'melee')));
+  const charged = Boolean(st.evolved?.baton);
+  const dmg = Math.max(1, Math.round((bt.damage || 20) * getWeaponDamageMult(st, 'melee') * (charged ? SHOCK.swingMult : 1)));
+  const hitList = charged ? [] : null;
   let hits = 0;
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -75,6 +93,7 @@ function swingBaton(scene, st, enemies) {
     if (!inArc) continue;
 
     hits++;
+    if (hitList) hitList.push(enemy);
     scene.damageEnemy(enemy, dmg);
     if (enemy.active && !eData.isBoss && dist > 0) {
       enemy.x += (dx / dist) * BATON.push;
@@ -82,11 +101,56 @@ function swingBaton(scene, st, enemies) {
     }
   }
 
+  if (charged && hitList.length) electrify(scene, st, hitList, enemies);
+
   // Datos para el dibujo del barrido (alterna el sentido en cada golpe).
   bt.swingReverse = !bt.swingReverse;
-  bt.fx = { t: 0, dirs, half, radius, reverse: bt.swingReverse };
+  bt.fx = { t: 0, dirs, half, radius, reverse: bt.swingReverse, charged };
   AudioSys.batonSwing();
   if (hits > 0) AudioSys.batonHit();
+}
+
+// Porra de Alta Tensión: descarga en los golpeados y cadena de rayos a los de alrededor.
+function electrify(scene, st, hitList, enemies) {
+  const tp = st.tamper || {};
+  const shockDmg = Math.max(1, Math.round((tp.damage || 32) * getWeaponDamageMult(st, 'melee')));
+  const sourceCount = Math.min(hitList.length, Math.max(SHOCK.sources, tp.targets || 1));
+  const jumps = st.evolved?.tamper ? SHOCK.jumpsStorm : SHOCK.jumps;
+  const range = SHOCK.range * (st.areaMult || 1);
+  const sources = Phaser.Utils.Array.Shuffle(hitList.filter(e => e.active)).slice(0, sourceCount);
+  // Saltos calculados ANTES de hacer daño (al morir, un enemigo se desactiva).
+  const chains = [];
+  sources.forEach(src => {
+    const { targets } = scene.findNearestEnemies(enemies, jumps + 1, range, src.x, src.y);
+    targets.forEach(t => { if (t !== src) chains.push([src, t]); });
+  });
+  const bolts = chains.map(([a, b]) => [a.x, a.y, b.x, b.y]);
+  const sparks = sources.map(e => [e.x, e.y]);
+  const hitDmg = Math.max(1, Math.round(shockDmg * SHOCK.hitMult));
+  const chainDmg = Math.max(1, Math.round(shockDmg * SHOCK.chainMult));
+  sources.forEach(e => { if (e.active) scene.damageEnemy(e, hitDmg, { noCrit: true }); });
+  chains.forEach(([, to]) => { if (to.active) scene.damageEnemy(to, chainDmg); });
+  st.baton.shockFx = { t: 0, bolts, sparks };
+  if (sources.length) AudioSys.tamperZap();
+}
+
+function drawShock(scene, st, dt) {
+  const fx = st.baton.shockFx;
+  if (!scene.batonShockGraphics) scene.batonShockGraphics = scene.add.graphics().setDepth(getWorldEntityDepth(0, 12000));
+  const g = scene.batonShockGraphics;
+  g.clear();
+  if (!fx) return;
+  fx.t += dt;
+  if (fx.t >= SHOCK.fxTime) { st.baton.shockFx = null; return; }
+  const a = 1 - fx.t / SHOCK.fxTime;
+  g.setAlpha(a);
+  fx.bolts.forEach(([x1, y1, x2, y2]) => drawBolt(g, x1, y1 - 6, x2, y2 - 6, 0x7c3aed, 0xe0f2fe, 7));
+  fx.sparks.forEach(([x, y]) => {
+    g.fillStyle(0xe0f2fe, 0.95);
+    g.fillCircle(x, y - 6, 6);
+    g.lineStyle(2, 0x67e8f9, 0.9);
+    g.strokeCircle(x, y - 6, 11);
+  });
 }
 
 // Barrido: la porra recorre el arco dejando una estela que se desvanece.
@@ -117,8 +181,8 @@ function drawSwing(scene, st, dt) {
     const to = fx.reverse ? dir - fx.half : dir + fx.half;
     const lead = from + (to - from) * progress;
 
-    // Estela (cuña rellena hasta donde ha llegado la porra).
-    g.fillStyle(0xfef3c7, 0.22 * fade);
+    // Estela (cuña rellena hasta donde ha llegado la porra). Con Alta Tensión, eléctrica.
+    g.fillStyle(fx.charged ? 0xc4b5fd : 0xfef3c7, 0.22 * fade);
     g.beginPath();
     g.moveTo(ox, oy);
     for (let s = 0; s <= steps; s++) {
@@ -129,7 +193,7 @@ function drawSwing(scene, st, dt) {
     g.fillPath();
 
     // Borde exterior del barrido.
-    g.lineStyle(3, 0xfde68a, 0.75 * fade);
+    g.lineStyle(3, fx.charged ? 0x67e8f9 : 0xfde68a, 0.75 * fade);
     g.beginPath();
     for (let s = 0; s <= steps; s++) {
       const a = from + (lead - from) * (s / steps);
@@ -225,5 +289,17 @@ export const BATON_WEAPON = {
       swingBaton(scene, st, enemies);
     }
     drawSwing(scene, st, dt);
+    if (st.evolved?.baton || st.baton.shockFx) drawShock(scene, st, dt);
+  },
+
+  evolution: {
+    id: 'alta_tension',
+    name: 'Porra de Alta Tensión',
+    icon: '⚡',
+    desc: `El Tamper se enchufa a tu Defensa: cada porrazo <strong>electrifica a los golpeados</strong> y de ellos <strong>saltan rayos en cadena</strong> a los enemigos cercanos (más saltos si tenías la Tormenta Eléctrica). La Defensa sigue mejorando. Libera el hueco del Tamper.`,
+    // Receta de arma + arma: pide el Ataque Tamper a NV.5 y lo consume.
+    requiresWeapons: { tamper: 5 },
+    consumes: ['tamper'],
+    apply: () => {}
   }
 };

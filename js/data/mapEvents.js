@@ -37,11 +37,19 @@ export const EVACUATION = {
 // POP-UP GILI-VISION: una ventana que tapa casi toda la pantalla. Mientras está abierta todo se
 // congela (reloj del turno, enemigos, proyectiles y armas), pero el jugador pierde vida cada
 // segundo hasta que pulsa el botón rojo. El HUD (barra de vida) se dibuja por encima.
-const POPUP_REF = [962, 618]; // tamaño de img/Events/pop_up.png al medir el botón
+const POPUP_REF = [962, 618]; // tamaño de las imágenes del pop-up al medir el botón
 export const POPUP = {
   damagePctPerSec: 0.06,           // 6 % de la vida máxima por segundo (sin reducción de daño)
   enableDelay: 0.8,                // el botón se activa a los 0,8 s (un toque del joystick no lo cierra sin querer)
-  image: 'img/Events/pop_up.png',  // tu gráfico; si no existe, se usa una ventana provisional
+  // Gráficos del pop-up: cada vez sale UNO AL AZAR (sin repetir el anterior si hay varios). Todos
+  // usan la misma plantilla: el cuadrado rojo del botón en el mismo sitio (ver `button`).
+  // Para añadir uno: guárdalo en img/Events/ (p. ej. pop_up_2.png) y añade aquí su ruta.
+  // Si no carga ninguno, se usa una ventana provisional.
+  images: [
+    'img/Events/pop_up.png',
+    'img/Events/pop_up_2.png'
+    // 'img/Events/pop_up_3.png'
+  ],
   maxWidth: 0.92,                  // tamaño máximo en pantalla (fracción del ancho / alto visibles)
   maxHeight: 0.88,
   minTouchPx: 48,                  // alto mínimo (en píxeles de pantalla) de la zona táctil del botón

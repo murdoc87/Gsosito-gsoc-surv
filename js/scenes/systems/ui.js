@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=81';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=81';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=81';
-import { LEVELS } from '../../data/levels.js?v=81';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=81';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=81';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=81';
+import { AudioSys } from '../../audio.js?v=95';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=95';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=95';
+import { LEVELS } from '../../data/levels.js?v=95';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=95';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=95';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=95';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 const RESET_TEXTS = {
@@ -547,8 +547,26 @@ export const UiMethods = {
   openUpgradesModal() {
     if (!upgradesModal || !shopUpgradesList) return;
     this.renderShopUpgrades();
+    this.setShopTab('upgrades'); // siempre abre en Mejoras
     upgradesModal.classList.remove('hidden');
     document.body.classList.add('shop-modal-open');
+  },
+
+  // Pestañas de la Tienda: 'upgrades' (máquina de mejoras) o 'weapons' (Armas Chang Choo Yo, de
+  // momento "Próximamente"). El interruptor MEJORAS ON/OFF solo se ve en la de mejoras.
+  setShopTab(tab) {
+    document.querySelectorAll('#upgrades-modal [data-shop-tab]').forEach(btn => {
+      const active = btn.dataset.shopTab === tab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (btn.dataset.shopTab !== tab) this.setShopTab(btn.dataset.shopTab);
+      };
+    });
+    document.getElementById('shop-tab-upgrades')?.classList.toggle('hidden', tab !== 'upgrades');
+    document.getElementById('shop-tab-weapons')?.classList.toggle('hidden', tab !== 'weapons');
+    document.getElementById('shop-toggle-btn')?.classList.toggle('hidden', tab !== 'upgrades');
   },
 
   // Interruptor "Jugar sin mejoras": con OFF, las partidas se juegan como si no se hubiera

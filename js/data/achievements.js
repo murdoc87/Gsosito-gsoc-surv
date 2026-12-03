@@ -60,7 +60,8 @@ export const ACHIEVEMENTS = [
   {
     id: 'plagas', category: 'combate', icon: '🐀',
     name: 'Control de plagas', desc: 'Elimina 500 ratas mutantes.',
-    target: 500, progress: (s) => s.life.killsByType.mutantRat || 0,
+    // Cuentan las del día (mutantRat) y las de la nave de la tarde (rat2).
+    target: 500, progress: (s) => (s.life.killsByType.mutantRat || 0) + (s.life.killsByType.rat2 || 0),
     reward: { chapas: 40 }
   },
   {

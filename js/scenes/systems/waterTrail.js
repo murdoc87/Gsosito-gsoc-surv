@@ -5,7 +5,7 @@
 // WATER_TRAIL.life segundos (si el limpiador muere, su rastro se seca solo). Mientras el jugador
 // pisa agua va a WATER_TRAIL.slowMult de su velocidad (ver updatePlayer en SurvivorScene.js).
 // Ajustes en data/enemies.js (WATER_TRAIL). Métodos de SurvivorScene (se añaden en SurvivorScene.js).
-import { WATER_TRAIL } from '../../data/enemies.js?v=81';
+import { WATER_TRAIL } from '../../data/enemies.js?v=95';
 
 const PUDDLE_DEPTH = -850;   // sobre el suelo (-900) y bajo todo lo demás
 const PUDDLE_VARIANTS = 3;
@@ -92,8 +92,9 @@ export const WaterTrailMethods = {
 
   // Desde updateEnemies: el limpiador suelta un charco cada `every` px recorridos.
   // footY: distancia del centro del sprite a los pies (donde va la fregona).
-  dropWaterTrail(enemy, eData, footY = 18) {
-    const T = WATER_TRAIL;
+  // opts (jefes): { scale, every, length, life } en lugar de los de WATER_TRAIL.
+  dropWaterTrail(enemy, eData, footY = 18, opts = null) {
+    const T = opts ? { ...WATER_TRAIL, ...opts } : WATER_TRAIL;
     if (eData.trailX == null) {
       eData.trailX = enemy.x;
       eData.trailY = enemy.y;
@@ -109,7 +110,7 @@ export const WaterTrailMethods = {
     if (eData.trailDist < T.every) return;
     eData.trailDist = 0;
     // A los pies (donde está la fregona)
-    const p = this.spawnPuddle(enemy.x + (Math.random() - 0.5) * 6, enemy.y + footY);
+    const p = this.spawnPuddle(enemy.x + (Math.random() - 0.5) * 6, enemy.y + footY, opts ? { scale: T.scale, life: T.life } : {});
     if (!p) return;
     eData.puddles.push(p);
     // Rastro demasiado largo: el charco más antiguo de este limpiador empieza a secarse.

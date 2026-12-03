@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=81';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=81';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=81';
-import { checkOrientation } from '../../orientation.js?v=81';
-import { formatTime } from '../../utils.js?v=81';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=81';
-import { getShift } from '../../data/shifts/index.js?v=81';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=81';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=81';
+import { AudioSys } from '../../audio.js?v=95';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=95';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=95';
+import { checkOrientation } from '../../orientation.js?v=95';
+import { formatTime } from '../../utils.js?v=95';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=95';
+import { getShift } from '../../data/shifts/index.js?v=95';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=95';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=95';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -114,6 +114,7 @@ export const RunMethods = {
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
     if (this.voceoGraphics) this.voceoGraphics.clear();
     if (this.batonGraphics) this.batonGraphics.clear();
+    if (this.batonShockGraphics) this.batonShockGraphics.clear();
     if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
 
     this.lastHitBossSprite = null;
@@ -122,6 +123,7 @@ export const RunMethods = {
     this.hideHordeBanner();
     this.clearFrenzyVisuals();
     this.clearShiftBossEffects();
+    this.clearBossSpeech();
   },
 
   // Valores iniciales de todos los contadores y banderas de una partida.
@@ -278,7 +280,7 @@ export const RunMethods = {
     });
     // Si el servidor la rechaza, se avisa (antes solo quedaba en la consola).
     Promise.resolve(pending).then(res => {
-      if (res && res.error) this.showToastMessage(`⚠️ Esta partida no ha entrado en las Nóminas: ${res.error}`, 7000);
+      if (res && res.error) this.showToastMessage(`⚠️ Esta partida no ha entrado en el Nominatron: ${res.error}`, 7000);
     }).catch(() => {});
   },
 

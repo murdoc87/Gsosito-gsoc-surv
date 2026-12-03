@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=81';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=81';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=81';
-import { track } from '../../achievements.js?v=81';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=81';
-import { checkOrientation } from '../../orientation.js?v=81';
-import { formatTime } from '../../utils.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=95';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=95';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=95';
+import { track } from '../../achievements.js?v=95';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=95';
+import { checkOrientation } from '../../orientation.js?v=95';
+import { formatTime } from '../../utils.js?v=95';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -40,6 +40,7 @@ export const LevelUpMethods = {
     const st = this.player.getData('stats');
     if (!st) return;
     st.xp += amount;
+    if (this.runReport) this.runReport.xp += amount;
     while (st.xp >= st.xpToNext) {
       st.xp -= st.xpToNext;
       levelUpOnce(this, st);
@@ -123,6 +124,7 @@ export const LevelUpMethods = {
           </div>
           <span>--UNION--</span>
         </div>
+        <div class="thermal-powered">--POWERED BY PENYCA--</div>
       </div>
     `;
 
@@ -144,6 +146,7 @@ export const LevelUpMethods = {
         if (this.gameState !== 'LEVELUP' || (st.rerolls || 0) <= 0) return;
         if (allOptionButtons.some(b => b.disabled)) return;
         st.rerolls--;
+        this.reportTicket('reroll', null, ticketLevel);
         // Opciones nuevas: primero las que no estaban en pantalla; si no llegan, se completan con las anteriores.
         const shownIds = new Set(pool.map(u => u.id));
         const fresh = Phaser.Utils.Array.Shuffle(availableUpgrades.filter(u => !shownIds.has(u.id)));
@@ -157,6 +160,7 @@ export const LevelUpMethods = {
 
     // Cierra el ticket y vuelve a la partida (tras elegir una mejora o pasar).
     const closeTicket = () => {
+      this._ticketOptionButtons = null;
       this._currentTicketHasFireworks = false;
       this.clearFireworks();
       levelupScreen.classList.add('hidden');
@@ -187,6 +191,7 @@ export const LevelUpMethods = {
         skipBtn.disabled = true;
         removeDomElement('fusion-evolution-modal');
         track('skip');
+        this.reportTicket('skip', null, ticketLevel);
         closeTicket();
       };
     }
@@ -211,6 +216,7 @@ export const LevelUpMethods = {
             <span class="thermal-tag">${tagText}</span>
           </div>
           <div class="thermal-title">0${idx + 1}. ${upg.title}</div>
+          <kbd class="thermal-key" aria-hidden="true">${idx + 1}</kbd>
           <div class="thermal-desc">${upg.desc}</div>
           ${evoHtml}
         `;
@@ -222,19 +228,36 @@ export const LevelUpMethods = {
           removeDomElement('fusion-evolution-modal');
 
           track('pick', { newWeapon: Boolean(upg.activator), passive: Boolean(upg.passive) });
+          this.reportTicket('pick', upg, ticketLevel);
           applyUpgradePick(upg, st, this);
           closeTicket();
         };
         allOptionButtons.push(btn);
         itemsList.appendChild(btn);
       });
+      this._ticketOptionButtons = allOptionButtons; // atajos 1-4 (onTicketHotkey)
     };
 
     renderOptions();
     refreshRerollButton();
+    this._ticketOpenedAt = performance.now();
 
     // El ticket es solo HTML/CSS (nítido a cualquier resolución); la animación de "impresión" es CSS.
     levelupScreen.classList.remove('hidden');
+  },
+
+  // Atajos de teclado del ticket: 1, 2, 3 y 4 (fila de números o teclado numérico) eligen esa
+  // opción, igual que pulsarla. Se ignoran los primeros 250 ms (una tecla que ya estaba pulsada al
+  // abrirse no elige sin querer) y las repeticiones de tecla mantenida.
+  onTicketHotkey(e) {
+    if (this.gameState !== 'LEVELUP' || !e || e.repeat) return;
+    const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || '');
+    if (!m) return;
+    if (performance.now() - (this._ticketOpenedAt || 0) < 250) return;
+    const btn = this._ticketOptionButtons?.[Number(m[1]) - 1];
+    if (!btn || btn.disabled) return;
+    e.preventDefault?.();
+    btn.click();
   },
 
   // ---------------------------------------------------------------------------

@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
 // Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=81';
-import { AudioSys } from '../audio.js?v=81';
-import { getWeaponDamageMult } from './damage.js?v=81';
+import Phaser from '../phaser.js?v=95';
+import { AudioSys } from '../audio.js?v=95';
+import { getWeaponDamageMult } from './damage.js?v=95';
 
 const ICON = '🌩️';
 
@@ -11,7 +11,8 @@ const ICON = '🌩️';
 const CHAIN = { jumps: 3, range: 120, damageMult: 0.7 };
 
 // Rayo quebrado de (x1, y1) a (x2, y2): trazo ancho de halo y trazo fino brillante encima.
-function drawBolt(g, x1, y1, x2, y2, haloColor, coreColor, jitter = 14) {
+// (También lo usa la Porra de Alta Tensión, evolución de la Defensa: weapons/baton.js.)
+export function drawBolt(g, x1, y1, x2, y2, haloColor, coreColor, jitter = 14) {
   const segs = 5;
   [[5, haloColor, 0.45], [2.5, coreColor, 0.98]].forEach(([width, color, alpha]) => {
     g.lineStyle(width, color, alpha);

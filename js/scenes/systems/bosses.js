@@ -2,21 +2,37 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=95';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
-//   duration      segundos que dura el giro: se "pliega" en horizontal, cambia de imagen a mitad
-//                 y se despliega
-//   minScale      escala horizontal en mitad del giro (0,15 = casi de canto)
-//   axisMargin    para cambiar de eje (lateral <-> vertical) el otro eje tiene que dominar por este
-//                 factor: evita que parpadee al moverse cerca de 45°
+//   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
+//                 "pliega" en horizontal, cambia de imagen a mitad y se despliega
+//   minScale      escala horizontal en mitad de ese giro (0,15 = casi de canto)
+//   axisDuration  segundos del giro de EJE (lateral <-> vertical): el camión rota de verdad hacia el
+//                 nuevo rumbo (axisAngle en cada mitad, ~45° + 45°), cambia de imagen a mitad y su
+//                 ancho pasa poco a poco del de una imagen al de la otra
+//   axisMargin    para cambiar de eje el otro eje tiene que dominar por este factor: evita que
+//                 parpadee al moverse cerca de 45°
 //   hold          segundos mínimos entre un cambio de orientación y el siguiente
 //   tiltSide      inclinación máxima (radianes, ~8°) del morro hacia arriba/abajo yendo de lado
 //   tiltVertical  ladeo máximo (~5°) en las vistas de frente y espaldas
 //   tiltLerp      rapidez con la que se acerca a la inclinación objetivo
-const TOLCRAP_TURN = { duration: 0.24, minScale: 0.15, axisMargin: 1.3, hold: 0.3, tiltSide: 0.14, tiltVertical: 0.09, tiltLerp: 6 };
+// La caja de choque NO salta al girar: pasa suavemente de la de una vista a la de la otra durante
+// todo el giro (antes crecía ~120 px por lado de golpe y golpeaba a quien estaba al lado, y junto a
+// un obstáculo el empuje lo teletransportaba).
+const TOLCRAP_TURN = {
+  duration: 0.24, minScale: 0.15,
+  axisDuration: 0.5, axisAngle: Math.PI / 4,
+  axisMargin: 1.3, hold: 0.3, tiltSide: 0.14, tiltVertical: 0.09, tiltLerp: 6
+};
+// Caja de choque de cada vista, en proporción a su imagen (ancho, alto).
+const TOLCRAP_BOX = { side: [0.82, 0.65], vertical: [0.55, 0.72] };
+// Rumbo de cada vista (radianes; y hacia abajo): da el sentido del giro de eje.
+const FACING_ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+const isVerticalFacing = (f) => f === 'up' || f === 'down';
+const smoothstep = (k) => k * k * (3 - 2 * k);
 
 // Variantes del Tolcrap (mini-jefe). Para crear otra, añade una entrada y lánzala con
 // spawnTolcrap('id') (o spawnEnemy(true, false, x, y, 1, { tolcrapVariant: 'id' })).
@@ -53,7 +69,7 @@ export const BossMethods = {
     const boss = this.enemies.create(x, y, this.getTolcrapBaseTexture()).setDepth(getEnemyDepth({ y }, true));
     boss.setScale(v.scale);
     if (v.tint != null) boss.setTint(v.tint);
-    this.syncTolcrapHitbox(boss, 'side');
+    this.syncTolcrapHitbox(boss, 'right');
     const maxHp = Math.round(2150 * Math.max(1, diff) * v.hpMult);
 
     boss.setData('enemy', {
@@ -99,46 +115,86 @@ export const BossMethods = {
     return 'tolcrap_boss';
   },
 
-  syncTolcrapHitbox(boss, mode = 'side') {
-    if (!boss || !boss.body) return;
-    const w = boss.width || 112;
-    const h = boss.height || 64;
-
-    if (mode === 'vertical') {
-      const bw = Math.max(24, Math.round(w * 0.55));
-      const bh = Math.max(24, Math.round(h * 0.72));
-      const ox = Math.round((w - bw) / 2);
-      const oy = Math.round((h - bh) / 2) + 4;
-      boss.body.setSize(bw, bh);
-      boss.body.setOffset(ox, oy);
-    } else {
-      const bw = Math.max(24, Math.round(w * 0.82));
-      const bh = Math.max(24, Math.round(h * 0.65));
-      const ox = Math.round((w - bw) / 2);
-      const oy = Math.round((h - bh) / 2) + 4;
-      boss.body.setSize(bw, bh);
-      boss.body.setOffset(ox, oy);
+  // Imagen y volteo de una orientación ('right', 'left', 'up', 'down').
+  getTolcrapFacingKey(facing) {
+    const rightKey = this.hasValidTexture('tolcrap_side') ? 'tolcrap_side' : this.getTolcrapBaseTexture();
+    if (isVerticalFacing(facing)) {
+      const vKey = facing === 'up' ? 'tolcrap_up' : 'tolcrap_down';
+      return { key: this.hasValidTexture(vKey) ? vKey : rightKey, flip: false };
     }
+    if (facing === 'left') {
+      const hasLeft = this.hasValidTexture('tolcrap_custom');
+      return { key: hasLeft ? 'tolcrap_custom' : rightKey, flip: !hasLeft };
+    }
+    return { key: rightKey, flip: false };
   },
 
-  // Textura, volteo y caja de colisión de una orientación ('right', 'left', 'up', 'down').
+  // Tamaño de la imagen de una orientación (sin escalar).
+  getTolcrapFrameSize(facing) {
+    const { key } = this.getTolcrapFacingKey(facing);
+    const frame = this.textures.getFrame(key);
+    return { w: frame?.width || 112, h: frame?.height || 64 };
+  },
+
+  // Caja de choque de una orientación, en píxeles del mundo (ya con el tamaño de la variante).
+  getTolcrapBoxSize(facing, baseScale = 1) {
+    const { w, h } = this.getTolcrapFrameSize(facing);
+    const [pw, ph] = isVerticalFacing(facing) ? TOLCRAP_BOX.vertical : TOLCRAP_BOX.side;
+    return { w: Math.max(24, w * pw) * baseScale, h: Math.max(24, h * ph) * baseScale };
+  },
+
+  // Pone la caja de choque con un tamaño en píxeles del mundo, centrada en el sprite, sea cual sea
+  // la escala del sprite en ese momento (el giro la cambia, la caja no debe seguirla).
+  setTolcrapBodyBox(boss, worldW, worldH) {
+    if (!boss || !boss.body) return;
+    const sx = Math.abs(boss.scaleX) || 1;
+    const sy = Math.abs(boss.scaleY) || 1;
+    const bw = worldW / sx;
+    const bh = worldH / sy;
+    boss.body.setSize(bw, bh, false);
+    boss.body.setOffset((boss.width - bw) / 2, (boss.height - bh) / 2 + 4);
+    // setSize usa la escala que el cuerpo leyó en el último paso de física: si el sprite acaba de
+    // cambiar de escala o de imagen, se recalcula ya (si no, la caja sería errónea un fotograma).
+    if (typeof boss.body.updateBounds === 'function') boss.body.updateBounds();
+  },
+
+  // Caja final de una orientación (al aparecer y al terminar un giro de golpe).
+  syncTolcrapHitbox(boss, facing = 'right') {
+    if (!boss || !boss.body) return;
+    const eData = boss.getData('enemy');
+    const box = this.getTolcrapBoxSize(facing, eData?.baseScale || Math.abs(boss.scaleY) || 1);
+    if (eData) eData.box = box;
+    this.setTolcrapBodyBox(boss, box.w, box.h);
+  },
+
+  // Textura y volteo de una orientación. La caja la pone applyTolcrapDirectionSprite.
   setTolcrapFacing(boss, facing) {
-    const rightKey = this.hasValidTexture('tolcrap_side') ? 'tolcrap_side' : this.getTolcrapBaseTexture();
-    const hasLeft = this.hasValidTexture('tolcrap_custom');
-    let key = rightKey;
-    let flip = false;
-    let mode = 'side';
-    if (facing === 'up' || facing === 'down') {
-      const vKey = facing === 'up' ? 'tolcrap_up' : 'tolcrap_down';
-      key = this.hasValidTexture(vKey) ? vKey : rightKey;
-      mode = 'vertical';
-    } else if (facing === 'left') {
-      key = hasLeft ? 'tolcrap_custom' : rightKey;
-      flip = !hasLeft;
-    }
+    const { key, flip } = this.getTolcrapFacingKey(facing);
     if (boss.texture.key !== key) boss.setTexture(key);
     boss.setFlipX(flip);
-    this.syncTolcrapHitbox(boss, mode);
+  },
+
+  // Empieza un giro desde la orientación actual hacia `to` (ver TOLCRAP_TURN).
+  startTolcrapTurn(eData, to) {
+    const T = TOLCRAP_TURN;
+    const from = eData.facing;
+    const axis = isVerticalFacing(from) !== isVerticalFacing(to);
+    let d = FACING_ANGLE[to] - FACING_ANGLE[from];
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const base = eData.baseScale || 1;
+    const fromSize = this.getTolcrapFrameSize(from);
+    const toSize = this.getTolcrapFrameSize(to);
+    // En el giro de eje, a mitad las dos imágenes se ven igual de anchas (así no "salta" el ancho).
+    const midW = Math.sqrt(fromSize.w * toSize.w);
+    eData.turn = {
+      t: 0, from, to, axis, swapped: false, queued: null,
+      duration: axis ? T.axisDuration : T.duration,
+      sign: d < 0 ? -1 : 1,
+      midScaleFrom: midW / fromSize.w,
+      midScaleTo: midW / toSize.w,
+      boxFrom: eData.box ? { ...eData.box } : this.getTolcrapBoxSize(from, base),
+      boxTo: this.getTolcrapBoxSize(to, base)
+    };
   },
 
   // Orientación del Tolcrap según su velocidad, con giro animado e inclinación hacia la diagonal
@@ -147,45 +203,65 @@ export const BossMethods = {
     const T = TOLCRAP_TURN;
     if (!eData.facing) eData.facing = 'right';
     eData.facingHold = Math.max(0, (eData.facingHold || 0) - dt);
+    const base = eData.baseScale || 1;
 
     // Orientación deseada: el eje solo cambia si el otro domina con margen.
     const ax = Math.abs(vx);
     const ay = Math.abs(vy);
-    const current = eData.turn ? eData.turn.to : eData.facing;
+    const current = eData.turn ? (eData.turn.queued || eData.turn.to) : eData.facing;
     let wanted = current;
     if (ax > 0.01 || ay > 0.01) {
-      const wasVertical = current === 'up' || current === 'down';
-      const vertical = wasVertical ? !(ax > ay * T.axisMargin) : ay > ax * T.axisMargin;
+      const vertical = isVerticalFacing(current) ? !(ax > ay * T.axisMargin) : ay > ax * T.axisMargin;
       wanted = vertical ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
     }
     if (wanted !== current && eData.facingHold <= 0) {
-      // Si ya estaba girando, solo cambia el destino (sin reiniciar la animación).
-      if (eData.turn) eData.turn.to = wanted;
-      else eData.turn = { t: 0, to: wanted, swapped: false };
+      // Si ya está girando, el giro termina y después encadena otro hacia el nuevo destino.
+      if (eData.turn) eData.turn.queued = wanted === eData.turn.to ? null : wanted;
+      else this.startTolcrapTurn(eData, wanted);
       eData.facingHold = T.hold;
     }
 
-    // Animación del giro: se pliega, cambia de imagen a mitad y se despliega.
     let scaleX = 1;
+    let turnRotation = null;
+    let box = null;
     const tr = eData.turn;
     if (tr) {
       tr.t += dt;
-      const p = Math.min(1, tr.t / T.duration);
+      const p = Math.min(1, tr.t / tr.duration);
       if (p >= 0.5 && !tr.swapped) {
         tr.swapped = true;
         eData.facing = tr.to;
         this.setTolcrapFacing(boss, tr.to);
       }
       const k = p < 0.5 ? p / 0.5 : (1 - p) / 0.5; // 0 → 1 (mitad) → 0
-      scaleX = 1 - (1 - T.minScale) * Math.sin(k * Math.PI / 2);
+      const ease = Math.sin(k * Math.PI / 2);
+      if (tr.axis) {
+        // Giro de eje: rota hacia el nuevo rumbo (+45°), cambia de imagen y termina de rotar
+        // (-45° → 0°), siempre en el mismo sentido. El ancho pasa suave de una imagen a la otra.
+        const mid = tr.swapped ? tr.midScaleTo : tr.midScaleFrom;
+        scaleX = 1 + (mid - 1) * ease;
+        turnRotation = (tr.swapped ? -tr.sign : tr.sign) * T.axisAngle * ease;
+      } else {
+        scaleX = 1 - (1 - T.minScale) * ease;
+      }
+      // La caja pasa de la de origen a la de destino durante TODO el giro.
+      const kb = smoothstep(p);
+      box = { w: tr.boxFrom.w + (tr.boxTo.w - tr.boxFrom.w) * kb, h: tr.boxFrom.h + (tr.boxTo.h - tr.boxFrom.h) * kb };
       if (p >= 1) {
-        // Si el destino cambió después de cambiar de imagen, encadena otro giro.
-        eData.turn = eData.facing !== tr.to ? { t: 0, to: tr.to, swapped: false } : null;
+        eData.turn = null;
+        box = tr.boxTo;
+        if (tr.queued && tr.queued !== eData.facing) this.startTolcrapTurn(eData, tr.queued);
       }
     }
-    const base = eData.baseScale || 1;
     if (boss.scaleX !== scaleX * base || boss.scaleY !== base) boss.setScale(scaleX * base, base);
+    if (!box) box = eData.box || this.getTolcrapBoxSize(eData.facing, base);
+    eData.box = box;
+    this.setTolcrapBodyBox(boss, box.w, box.h);
 
+    if (turnRotation !== null) {
+      boss.rotation = turnRotation;
+      return;
+    }
     // Inclinación: de lado, el morro sube o baja según la velocidad vertical; de frente o de
     // espaldas, se ladea según la horizontal. Se acerca poco a poco al objetivo.
     const speed = Math.hypot(vx, vy) || 1;
@@ -197,15 +273,17 @@ export const BossMethods = {
     boss.rotation += (tilt - boss.rotation) * Math.min(1, dt * T.tiltLerp);
   },
 
-  // Termina al momento un giro a medias (p. ej. si lo aturden), para que no se quede "plegado".
+  // Termina al momento un giro a medias (p. ej. si lo aturden), para que no se quede "plegado"
+  // ni torcido. La caja pasa a la de la orientación final.
   finishTolcrapTurn(boss, eData) {
-    if (eData.turn) {
-      eData.facing = eData.turn.to;
-      this.setTolcrapFacing(boss, eData.facing);
-      eData.turn = null;
-    }
+    if (!eData.turn) return;
+    eData.facing = eData.turn.to;
+    eData.turn = null;
+    this.setTolcrapFacing(boss, eData.facing);
     const base = eData.baseScale || 1;
-    if (boss.scaleX !== base) boss.setScale(base, base);
+    boss.setScale(base, base);
+    boss.rotation = 0;
+    this.syncTolcrapHitbox(boss, eData.facing);
   },
 
   fireTolcrapSaw(boss) {
@@ -303,13 +381,16 @@ export const BossMethods = {
     let doorY = bossY - 6;
     if (this.isSpotBlockedByProps(doorX, doorY, 36)) ({ x: doorX, y: doorY } = this.findFreeSpot(bossX, bossY, 40, 140, 36));
     this.exitDoorPos = { x: doorX, y: doorY };
-    this.exitDoorSprite = this.add.sprite(doorX, doorY, 'exit_door')
+    // Puerta: img/World/dim_door.png (animada) o, si no carga, la generada en textures.js.
+    const hasDoorImg = this.hasValidTexture('dim_door_img') && this.anims.exists('dim_door_spin');
+    this.exitDoorSprite = this.add.sprite(doorX, doorY, hasDoorImg ? 'dim_door_img' : 'exit_door', hasDoorImg ? 0 : undefined)
       .setDepth(getWorldEntityDepth(doorY, 6))
-      .setScale(1.18);
+      .setScale(hasDoorImg ? 1.1 : 1.18);
+    if (hasDoorImg) this.exitDoorSprite.play('dim_door_spin');
 
     this.tweens.add({
       targets: this.exitDoorSprite,
-      scale: { from: 1.12, to: 1.26 },
+      scale: hasDoorImg ? { from: 1.05, to: 1.15 } : { from: 1.12, to: 1.26 },
       duration: 580,
       yoyo: true,
       repeat: -1

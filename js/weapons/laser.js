@@ -1,12 +1,22 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
 // Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish NV.5). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=81';
-import { AudioSys } from '../audio.js?v=81';
-import { getWorldEntityDepth } from '../utils.js?v=81';
-import { getWeaponDamageMult } from './damage.js?v=81';
+import Phaser from '../phaser.js?v=95';
+import { AudioSys } from '../audio.js?v=95';
+import { getWorldEntityDepth } from '../utils.js?v=95';
+import { getWeaponDamageMult } from './damage.js?v=95';
 
 const ICON = '🔴';
+
+// Rayo Omega Solar (ajustado 3/12/2026: antes era casi igual que Láser + Domo por separado y, contra
+// jefes, la mitad de daño apuntado):
+//   ringMin/ringMax  rayos del anillo: los mismos que tenía el Domo-Fish (entre estos límites)
+//   laserMult/domoMult  daño = daño del Láser × laserMult + daño del Domo × domoMult (× daño global)
+//   pierce      enemigos que atraviesa cada rayo
+//   cdBase / cdMin  cadencia: cdBase × √(recarga del Láser) segundos, como mínimo cdMin (la
+//              Cafeína, el ZDRINK y el Frenesí la aceleran como al resto de armas)
+//   aimedMax    rayos apuntados al enemigo más cercano: tantos como disparos tenía el Láser (tope)
+const OMEGA = { ringMin: 6, ringMax: 16, laserMult: 0.8, domoMult: 0.8, pierce: 3, cdBase: 0.9, cdMin: 0.55, aimedMax: 5 };
 
 // Láser básico: un disparo hacia cada uno de los enemigos más cercanos (hasta projectileCount);
 // si hay menos enemigos que disparos, los sobrantes se abren en abanico.
@@ -45,15 +55,15 @@ function fireFusedLasers(scene, st, enemies) {
   const df = st.domoFish || {};
   const wp = st.weapon || {};
 
-  const ringRays = Math.min(8, Math.max(4, Math.round(((df.rays || 4) + 1) * 0.52)));
+  const ringRays = Math.min(OMEGA.ringMax, Math.max(OMEGA.ringMin, df.rays || 4));
   const step = (Math.PI * 2) / ringRays;
   const ringOffset = st.fusionRingOffset || 0;
   const combinedBaseDmg = Math.max(
     15,
-    Math.round(((wp.damage || 18) * 0.62 + (df.baseDamage || 16) * 0.64) * globalDmg)
+    Math.round(((wp.damage || 18) * OMEGA.laserMult + (df.baseDamage || 16) * OMEGA.domoMult) * globalDmg)
   );
-  const pierce = Math.max(1, Math.min(3, Math.round(((wp.pierce || 1) + (df.pierce || 2)) * 0.5)));
-  const speed = Math.max(255, Math.min(330, (wp.projectileSpeed || 320) * 0.88));
+  const pierce = OMEGA.pierce;
+  const speed = Math.max(280, Math.min(360, (wp.projectileSpeed || 350) * 0.95));
 
   for (let i = 0; i < ringRays; i++) {
     const angle = ringOffset + i * step;
@@ -68,12 +78,12 @@ function fireFusedLasers(scene, st, enemies) {
     const baseAngle = Phaser.Math.Angle.Between(player.x, player.y - 8, primary.x, primary.y);
     player.setFlipX(Math.cos(baseAngle) < 0);
 
-    const extraCount = Math.min(3, Math.max(1, Math.round((wp.projectileCount || 1) * 0.6)));
-    const spread = 0.18;
+    const extraCount = Math.min(OMEGA.aimedMax, Math.max(1, wp.projectileCount || 1));
+    const spread = 0.14;
     for (let j = 0; j < extraCount; j++) {
       const aimAngle = baseAngle + (j - (extraCount - 1) / 2) * spread;
-      scene.spawnPlayerProjectile('fusion_laser', aimAngle, speed * 1.02, getWorldEntityDepth(player.y, 6015),
-        Math.round(combinedBaseDmg * 0.85), Math.min(3, pierce), 920, { isFusion: true });
+      scene.spawnPlayerProjectile('fusion_laser', aimAngle, speed * 1.05, getWorldEntityDepth(player.y, 6015),
+        combinedBaseDmg, pierce, 920, { isFusion: true });
     }
   }
   AudioSys.fusionShoot();
@@ -153,7 +163,7 @@ export const LASER = {
     if (st.fusionActive) {
       st.fusionTimer = (st.fusionTimer ?? 0) - dt;
       if (st.fusionTimer <= 0) {
-        const effectiveCd = Math.max(0.72, (st.fusionCooldown || 1.28) * Math.max(0.75, Math.min(1.2, st.weapon.cooldown)));
+        const effectiveCd = Math.max(OMEGA.cdMin, OMEGA.cdBase * Math.sqrt(st.weapon.cooldown || 1));
         st.fusionTimer = effectiveCd / rate;
         fireFusedLasers(scene, st, enemies);
       }
@@ -170,7 +180,7 @@ export const LASER = {
     id: 'rayo_omega',
     name: 'Rayo Omega Solar',
     icon: '☀️',
-    desc: 'Tras revisión de OWLEN, tus dos sistemas láser se funden en un único plasma dorado: un <strong>anillo giratorio de 360°</strong> con perforación y <strong>ráfagas concentradas</strong> contra el objetivo más cercano. Libera el hueco del Domo-Fish.',
+    desc: 'Tras revisión de OWLEN, tus dos sistemas láser se funden en un único plasma dorado: un <strong>anillo giratorio de 360°</strong> con todos los rayos del Domo-Fish y <strong>una ráfaga por cada disparo del láser</strong> contra el objetivo más cercano, más fuertes, rápidos y perforantes. Libera el hueco del Domo-Fish.',
     // Receta de arma + arma: en lugar de una pasiva pide el Domo-Fish a NV.5 y lo consume.
     requiresWeapons: { domofish: 5 },
     consumes: ['domofish'],

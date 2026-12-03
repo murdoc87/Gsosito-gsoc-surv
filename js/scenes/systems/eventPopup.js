@@ -7,12 +7,12 @@
 // queda encima del pop-up y se ve bajar.
 // Lo programa y lanza el organizador de eventos (systems/mapEvents.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { POPUP } from '../../data/mapEvents.js?v=81';
-import { checkOrientation, isPortraitViewport } from '../../orientation.js?v=81';
-import { track } from '../../achievements.js?v=81';
-import { HUD_BASE_DEPTH, getDpr } from '../../utils.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { POPUP } from '../../data/mapEvents.js?v=95';
+import { checkOrientation, isPortraitViewport } from '../../orientation.js?v=95';
+import { track } from '../../achievements.js?v=95';
+import { HUD_BASE_DEPTH, getDpr } from '../../utils.js?v=95';
 
 const POPUP_DEPTH = HUD_BASE_DEPTH - 20; // por debajo de todo el HUD
 const PLACEHOLDER_KEY = 'pop_up_placeholder';
@@ -47,8 +47,8 @@ export const PopupEventMethods = {
         visH = Math.min(H, this.scale.parentSize.height / k);
       }
     } catch (e) {}
-    const custom = this.hasValidTexture('pop_up_img');
-    const key = custom ? 'pop_up_img' : this.buildGiliPlaceholderTexture();
+    const custom = this.pickGiliPopupTexture();
+    const key = custom || this.buildGiliPlaceholderTexture();
     const frame = this.textures.get(key).getSourceImage();
     const imgW = frame.width;
     const imgH = frame.height;
@@ -67,8 +67,7 @@ export const PopupEventMethods = {
       // El gráfico no es pixel art: se escala suavizado.
       try { this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR); } catch (e) {}
     }
-    const img = add(this.add.image(cx, cy, key).setScale(s));
-    img.setScale(0.85 * s);
+    const img = add(this.add.image(cx, cy, key).setScale(0.85 * s));
     this.tweens.add({ targets: img, scale: s, duration: 180, ease: 'Back.easeOut' });
 
     // Botón: el cuadrado rojo del gráfico (POPUP.button, en proporción a la imagen).
@@ -121,7 +120,18 @@ export const PopupEventMethods = {
     state.label = label;
   },
 
-  // Ventana provisional (hasta que exista img/Events/pop_up.png), con la misma distribución que el
+  // Uno de los gráficos de POPUP.images al azar (sin repetir el anterior si hay más de uno), o null
+  // si no ha cargado ninguno.
+  pickGiliPopupTexture() {
+    const keys = POPUP.images.map((_, i) => `pop_up_img_${i}`).filter(k => this.hasValidTexture(k));
+    if (keys.length === 0) return null;
+    const pool = keys.length > 1 ? keys.filter(k => k !== this._lastPopupKey) : keys;
+    const key = pool[Math.floor(Math.random() * pool.length)];
+    this._lastPopupKey = key;
+    return key;
+  },
+
+  // Ventana provisional (hasta que exista algún gráfico de POPUP.images), con la misma distribución que el
   // gráfico de referencia (POPUP.refSize): barra de título, gatito del juego y el cuadrado rojo.
   buildGiliPlaceholderTexture() {
     if (this.textures.exists(PLACEHOLDER_KEY)) return PLACEHOLDER_KEY;

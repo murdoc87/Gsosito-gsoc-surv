@@ -15,11 +15,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=81';
-import { removeDomElement } from '../../dom.js?v=81';
-import { checkOrientation } from '../../orientation.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=95';
+import { removeDomElement } from '../../dom.js?v=95';
+import { checkOrientation } from '../../orientation.js?v=95';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -251,7 +251,7 @@ export const CorruptOperatorMethods = {
       act.rings = p2 ? 2 : 1;
       act.fired = 0;
       AudioSys.corruptCharge();
-      this.addFloatingText(boss.x, boss.y - 40, '📡 PULSO DE INTERFERENCIA', '#38bdf8');
+      this.bossSay(boss, '📡 PULSO DE INTERFERENCIA', '#38bdf8');
     } else if (type === 'dash') {
       const angle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
       // Apunta un poco más allá del jugador: quedarse quieto no sirve, hay que apartarse.
@@ -261,7 +261,7 @@ export const CorruptOperatorMethods = {
       act.ty = target.y;
       act.chargeDur = p2 ? 0.6 : 0.78;
       AudioSys.corruptCharge();
-      this.addFloatingText(boss.x, boss.y - 40, '🌀 ¡EMBESTIDA!', '#f87171');
+      this.bossSay(boss, '🌀 ¡EMBESTIDA!', '#f87171');
     } else if (type === 'sweep') {
       const toPlayer = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
       act.arc = Phaser.Math.DegToRad(150);
@@ -272,7 +272,7 @@ export const CorruptOperatorMethods = {
       act.fireDur = 1.35;
       act.hit = false;
       AudioSys.corruptCharge();
-      this.addFloatingText(boss.x, boss.y - 40, '🔥 BARRIDO DE CORTAFUEGOS', '#f87171');
+      this.bossSay(boss, '🔥 BARRIDO DE CORTAFUEGOS', '#f87171');
     } else if (type === 'blink') {
       // Aparece a ~110 px del jugador, por el lado que da al centro de la sala (nunca contra la pared).
       const toCenter = Math.atan2(-this.player.y, -this.player.x) + Phaser.Math.FloatBetween(-1, 1);
@@ -285,7 +285,7 @@ export const CorruptOperatorMethods = {
       ai.pressure = 0;
       ai.blinkCd = BLINK_COOLDOWN[phaseIdx(ai)];
       AudioSys.corruptBlink();
-      this.addFloatingText(boss.x, boss.y - 40, '⚡ ¡REUBICACIÓN!', '#c084fc');
+      this.bossSay(boss, '⚡ ¡REUBICACIÓN!', '#c084fc');
     }
 
     ai.action = act;
@@ -595,7 +595,7 @@ export const CorruptOperatorMethods = {
         spin: Math.random() * Math.PI * 2
       });
     });
-    this.addFloatingText(boss.x, boss.y - 40, '🎯 ¡RUNAS DE IMPACTO!', '#f97316');
+    this.bossSay(boss, '🎯 ¡RUNAS DE IMPACTO!', '#f97316');
     AudioSys.hordeAlert();
   },
 
@@ -628,7 +628,7 @@ export const CorruptOperatorMethods = {
     this.cameras.main.flash(380, 239, 68, 68, false);
     this.cameras.main.shake(420, 0.018);
     AudioSys.corruptPhase();
-    this.addFloatingText(boss.x, boss.y - 48, '⚠️ ¡SOBRECARGA DEL SISTEMA!', '#ef4444');
+    this.bossSay(boss, '⚠️ ¡SOBRECARGA DEL SISTEMA!', '#ef4444');
   },
 
   // Onda de choque instantánea: daña si el jugador está dentro y deja efectos.

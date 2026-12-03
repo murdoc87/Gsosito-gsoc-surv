@@ -4,12 +4,12 @@
 import {
   initCloud, onCloudChange, getCloudState, signInWithGoogle, signOut,
   saveNickname, fetchPayroll, NICKNAME_RE
-} from './cloud.js?v=81';
-import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=81';
-import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=81';
-import { refreshMenuChatarraUI } from '../meta.js?v=81';
-import { formatTime } from '../utils.js?v=81';
-import { CHARACTERS } from '../data/characters.js?v=81';
+} from './cloud.js?v=95';
+import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=95';
+import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=95';
+import { refreshMenuChatarraUI } from '../meta.js?v=95';
+import { formatTime } from '../utils.js?v=95';
+import { CHARACTERS } from '../data/characters.js?v=95';
 
 const $ = (id) => document.getElementById(id);
 
@@ -68,7 +68,7 @@ function openAccountModal() {
   const firstTime = !s.nickname;
   $('account-title').textContent = firstTime ? '¡BIENVENIDO, OPERADOR!' : 'TU CUENTA';
   $('account-text').innerHTML = firstTime
-    ? 'Elige el <strong>apodo</strong> con el que aparecerás en las Nóminas. Tu progreso ya se guarda en la nube.'
+    ? 'Elige el <strong>apodo</strong> con el que aparecerás en el Nominatron. Tu progreso ya se guarda en la nube.'
     : `Sesión iniciada como <strong>${escapeHtml(s.user.email || 'cuenta de Google')}</strong>. Tu progreso se guarda en la nube.`
       + (s.error ? `<br><span style="color:#fca5a5;">⚠ ${escapeHtml(s.error)}</span>` : '');
   $('account-nickname').value = s.nickname || '';
@@ -183,13 +183,13 @@ async function loadPayroll() {
   const s = getCloudState();
 
   if (!s.configured) {
-    list.innerHTML = '<div class="payroll-empty">Las Nóminas aún no están activadas.</div>';
+    list.innerHTML = '<div class="payroll-empty">El Nominatron aún no está activado.</div>';
     footer.textContent = '';
     return;
   }
 
   const req = ++payrollRequest;
-  list.innerHTML = '<div class="payroll-empty">Cargando nóminas…</div>';
+  list.innerHTML = '<div class="payroll-empty">Cargando Nominatron…</div>';
   footer.textContent = '';
   const { rows, mine, error, unavailable } = await fetchPayroll(payrollLevelId, payrollPeriod);
   if (req !== payrollRequest) return;
@@ -198,7 +198,7 @@ async function loadPayroll() {
   if (error) {
     list.innerHTML = `<div class="payroll-empty">${escapeHtml(error)}</div>`;
   } else if (unavailable) {
-    list.innerHTML = '<div class="payroll-empty">Las nóminas por día y por semana llegarán muy pronto. De momento, mira el Total.</div>';
+    list.innerHTML = '<div class="payroll-empty">Las clasificaciones por día y por semana llegarán muy pronto. De momento, mira el Total.</div>';
   } else if (rows.length === 0) {
     list.innerHTML = `<div class="payroll-empty">${periodInfo?.empty || ''}</div>`;
   } else {
@@ -206,13 +206,13 @@ async function loadPayroll() {
   }
 
   if (!s.user) {
-    footer.textContent = 'Inicia sesión con Google para aparecer en las Nóminas.';
+    footer.textContent = 'Inicia sesión con Google para aparecer en el Nominatron.';
   } else if (!s.nickname) {
-    footer.textContent = 'Elige un apodo (pulsa tu cuenta, arriba a la izquierda) para aparecer en las Nóminas.';
+    footer.textContent = 'Elige un apodo (pulsa tu cuenta, arriba a la izquierda) para aparecer en el Nominatron.';
   } else if (mine) {
     footer.innerHTML = `Tu puesto: <strong>#${mine.rank}</strong> · ${mine.score.toLocaleString('es-ES')}<span class="icon-euro payroll-euro">€</span>`;
   } else if (!rows.some(r => r.isMe)) {
-    footer.textContent = 'Juega este turno para aparecer en las Nóminas.';
+    footer.textContent = 'Juega este turno para aparecer en el Nominatron.';
   }
 }
 

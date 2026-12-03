@@ -13,7 +13,7 @@
 //     · Si la cuenta es nueva, se sube lo que haya en el navegador (no se pierde lo jugado
 //       antes de iniciar sesión), salvo que ese progreso sea de OTRA cuenta: entonces empieza de cero.
 //   Al descargar, se avisa con el evento 'gsosito:progress-replaced' para refrescar el menú.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=81';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=95';
 
 // Versión fijada de la librería de Supabase (como Phaser en js/phaser.js).
 const SUPABASE_JS_URL = 'https://esm.sh/@supabase/supabase-js@2.120.0';
@@ -366,7 +366,7 @@ export async function submitScore({ runTicket, levelId, score, kills, timeS, won
 // unavailable: la base de datos aún no tiene 003_nominas.sql (solo funciona 'total').
 export async function fetchPayroll(levelId, period = 'total', limit = 50) {
   const sb = await getClient();
-  if (!sb) return { rows: [], mine: null, error: 'Las Nóminas no están disponibles.' };
+  if (!sb) return { rows: [], mine: null, error: 'El Nominatron no está disponible.' };
   const uid = state.user?.id || null;
 
   const { data, error } = await sb.rpc('get_payroll', { p_level: levelId, p_period: period, p_limit: limit });
@@ -389,7 +389,7 @@ export async function fetchPayroll(levelId, period = 'total', limit = 50) {
   }
   if (error.code !== FUNCTION_NOT_FOUND) {
     console.warn('[nube] error al leer las Nóminas:', error);
-    return { rows: [], mine: null, error: 'No se pudieron cargar las Nóminas.' };
+    return { rows: [], mine: null, error: 'No se pudo cargar el Nominatron.' };
   }
 
   // Base de datos sin 003_nominas.sql: solo la clasificación total, como antes.
@@ -403,7 +403,7 @@ export async function fetchPayroll(levelId, period = 'total', limit = 50) {
     .limit(limit);
   if (old.error) {
     console.warn('[nube] error al leer las Nóminas:', old.error);
-    return { rows: [], mine: null, error: 'No se pudieron cargar las Nóminas.' };
+    return { rows: [], mine: null, error: 'No se pudo cargar el Nominatron.' };
   }
   let lastScore = null;
   let lastRank = 0;

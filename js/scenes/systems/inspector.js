@@ -9,10 +9,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=81';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=95';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=95';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -69,7 +69,7 @@ export const InspectorMethods = {
     AudioSys.hordeAlert();
     this.cameras.main.shake(220, 0.01);
     this.showHordeBanner('📋 ¡INSPECCIÓN TECNICA SORPRESA! 📋', '#facc15');
-    this.addFloatingText(this.player.x, this.player.y - 40, '📋 INSPECTOR DE OWLEN: «A ver ese checklist...»', '#fde047');
+    this.bossSay(boss, '📋 «A ver ese checklist...»', '#fde047');
     this.inspectorPaperBurst(pos.x, pos.y, 18);
   },
 
@@ -173,13 +173,13 @@ export const InspectorMethods = {
       this.spawnInspectorProtocol(eData);
     } else if (type === 'audit') {
       act.chargeDur = 0.7;
-      this.addFloatingText(boss.x, this.inspectorHeadY(boss), '🧑‍💼 ¡AUDITORÍA! QUE VENGA EL EQUIPO', '#fde047');
+      this.bossSay(boss, '🧑‍💼 ¡AUDITORÍA! QUE VENGA EL EQUIPO', '#fde047');
     } else if (type === 'storm') {
       act.chargeDur = 0.45;
       act.fired = 0;
       act.angle = Math.random() * Math.PI * 2;
       AudioSys.paperRustle();
-      this.addFloatingText(boss.x, this.inspectorHeadY(boss), '🌪️ ¡TORMENTA DE PAPELEO!', '#e2e8f0');
+      this.bossSay(boss, '🌪️ ¡TORMENTA DE PAPELEO!', '#e2e8f0');
     } else if (type === 'rage') {
       act.chargeDur = 1.3;
     }
@@ -258,7 +258,7 @@ export const InspectorMethods = {
       const pd = proj.getData('enemyProj');
       if (pd) pd.parte = true;
     }
-    this.addFloatingText(boss.x, this.inspectorHeadY(boss), '📝 ¡PARTE DE INCIDENCIA!', '#f8fafc');
+    this.bossSay(boss, '📝 ¡PARTE DE INCIDENCIA!', '#f8fafc');
     this.inspectorPaperBurst(boss.x + Math.cos(base) * 18, boss.y - 10 + Math.sin(base) * 18, 6, base);
     AudioSys.paperThrow();
   },
@@ -308,7 +308,7 @@ export const InspectorMethods = {
         warn: S.warn[p] + i * S.stagger, t: 0, tool
       });
     });
-    this.addFloatingText(boss.x, this.inspectorHeadY(boss), '🔴 ¡SELLO: DENEGADO!', '#f87171');
+    this.bossSay(boss, '🔴 ¡SELLO: DENEGADO!', '#f87171');
     AudioSys.hordeAlert();
   },
 
@@ -350,7 +350,7 @@ export const InspectorMethods = {
     this.cameras.main.shake(380, 0.014);
     this.cameras.main.flash(260, 248, 113, 113, false);
     AudioSys.fine();
-    this.addFloatingText(boss.x, this.inspectorHeadY(boss) - 4, '😤 ¡INSPECCIÓN EXHAUSTIVA!', '#f87171');
+    this.bossSay(boss, '😤 ¡INSPECCIÓN EXHAUSTIVA!', '#f87171');
   },
 
   // ---------------------------------------------------------------------------

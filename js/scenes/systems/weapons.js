@@ -2,11 +2,11 @@
 // Armas del jugador: pool de proyectiles, bucle de disparo y utilidades compartidas (bomba, drones).
 // El comportamiento de cada arma está en su ficha: js/weapons/*.js (registro en js/weapons/index.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=81';
-import { ZDRINK } from '../../data/powerups.js?v=81';
-import { getParteMult } from '../../data/inspector.js?v=81';
-import { getWorldEntityDepth } from '../../utils.js?v=81';
-import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=81';
+import { AudioSys } from '../../audio.js?v=95';
+import { ZDRINK } from '../../data/powerups.js?v=95';
+import { getParteMult } from '../../data/inspector.js?v=95';
+import { getWorldEntityDepth } from '../../utils.js?v=95';
+import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=95';
 
 export const WeaponMethods = {
   // ---------------------------------------------------------------------------
@@ -56,6 +56,7 @@ export const WeaponMethods = {
     d.damage = damage;
     d.pierce = pierce;
     d.isFusion = Boolean(opts.isFusion);
+    d.source = opts.source || this._dmgSource || 'other'; // arma que lo dispara (informe del turno)
     d.life = lifeMs / 1000;
     d.hitList.length = 0;
     return proj;
@@ -99,7 +100,7 @@ export const WeaponMethods = {
       const eData = enemy.getData('enemy');
       if (!eData) return;
       const dmg = eData.isBoss ? Math.round(bombDamage * 0.55) : bombDamage;
-      this.damageEnemy(enemy, dmg, { noCrit: true });
+      this.damageEnemy(enemy, dmg, { noCrit: true, source: 'bomb' });
     });
   },
 
@@ -109,7 +110,7 @@ export const WeaponMethods = {
     if (!pData || pData.hitList.includes(enemy)) return;
     pData.hitList.push(enemy);
 
-    this.damageEnemy(enemy, pData.damage);
+    this.damageEnemy(enemy, pData.damage, { source: pData.source });
     pData.pierce--;
     if (pData.pierce <= 0) this.releaseProjectile(proj);
   },
@@ -124,7 +125,11 @@ export const WeaponMethods = {
     const globalRate = (st.globalFirerateMult || 1) * (st.zdrinkTimer > 0 ? ZDRINK.fireRateMult : 1) * getParteMult(st, 'fireRateMult') * frenzyRate;
     for (let i = 0; i < WEAPONS.length; i++) {
       const w = WEAPONS[i];
-      if (isWeaponOwned(w.id, st)) w.update(this, st, dt, globalRate, enemies);
+      if (!isWeaponOwned(w.id, st)) continue;
+      // Todo el daño que haga el arma en su update (y sus proyectiles) se apunta a su nombre.
+      this._dmgSource = w.id;
+      w.update(this, st, dt, globalRate, enemies);
     }
+    this._dmgSource = null;
   }
 };

@@ -153,26 +153,101 @@ function waterDrop() {
   return outlined(c, '#0c2a5c');
 }
 
+// CHATARRA de Rabito: piezas metálicas con brillo (acero, cromo y algo de óxido), con contorno
+// oscuro para que se vean sobre cualquier suelo. Giran en el aire (angularVelocity).
+const STEEL = { dark: '#3f4752', mid: '#8a94a3', light: '#c9d1dc', shine: '#f4f7fb', rust: '#9a5b2e' };
+
+// Tuerca hexagonal con agujero roscado y brillo en la arista de arriba.
 function scrapNut() {
-  const { c, g } = canvas(11, 11);
-  g.fillStyle = '#9ca3af';
-  g.beginPath();
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.lineTo(5.5 + Math.cos(a) * 5, 5.5 + Math.sin(a) * 5); }
-  g.fill();
-  circle(g, 5.5, 5.5, 2, '#374151');
-  return c;
+  const { c, g } = canvas(12, 12);
+  const hex = (r, col) => {
+    g.fillStyle = col;
+    g.beginPath();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(6 + Math.cos(a) * r, 6 + Math.sin(a) * r); }
+    g.closePath();
+    g.fill();
+  };
+  hex(5.6, STEEL.dark);
+  hex(4.8, STEEL.mid);
+  rect(g, 3, 2, 5, 1, STEEL.light); rect(g, 2, 3, 2, 2, STEEL.light); rect(g, 4, 2, 2, 1, STEEL.shine);
+  circle(g, 6, 6, 2.2, STEEL.dark);
+  circle(g, 6, 6, 1.2, '#1f242b');
+  rect(g, 5, 4, 1, 1, STEEL.light);
+  return outlined(c);
 }
+
+// Tornillo: cabeza hexagonal y vástago con rosca.
+function scrapBolt() {
+  const { c, g } = canvas(14, 7);
+  rect(g, 0, 0, 4, 7, STEEL.dark); rect(g, 1, 1, 2, 5, STEEL.mid); rect(g, 1, 1, 2, 1, STEEL.shine);
+  rect(g, 4, 2, 10, 3, STEEL.dark); rect(g, 4, 2, 9, 2, STEEL.mid); rect(g, 4, 2, 9, 1, STEEL.light);
+  for (let x = 6; x < 13; x += 2) rect(g, x, 2, 1, 3, STEEL.dark);
+  return outlined(c);
+}
+
+// Engranaje: rueda dentada con buje y un toque de óxido.
+function scrapGear() {
+  const { c, g } = canvas(15, 15);
+  g.fillStyle = STEEL.dark;
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    g.save(); g.translate(7.5, 7.5); g.rotate(a); g.fillRect(-1.5, -7.5, 3, 3); g.restore();
+  }
+  circle(g, 7.5, 7.5, 5.6, STEEL.dark);
+  circle(g, 7.5, 7.5, 4.8, STEEL.mid);
+  rect(g, 5, 3, 4, 1, STEEL.light); rect(g, 4, 4, 2, 2, STEEL.shine);
+  rect(g, 9, 10, 2, 1, STEEL.rust); rect(g, 10, 9, 1, 1, STEEL.rust);
+  circle(g, 7.5, 7.5, 2, STEEL.dark);
+  circle(g, 7.5, 7.5, 1, '#1f242b');
+  return outlined(c);
+}
+
+// Chapa de acero doblada, con remaches y algo de óxido.
 function scrapPlate() {
-  const { c, g } = canvas(13, 11);
-  rect(g, 0, 1, 13, 9, '#b45309'); rect(g, 1, 2, 11, 7, '#d97706'); rect(g, 2, 3, 3, 2, '#fbbf24');
-  rect(g, 9, 6, 2, 2, '#78350f');
-  return c;
+  const { c, g } = canvas(14, 11);
+  g.fillStyle = STEEL.dark;
+  g.beginPath(); g.moveTo(0, 3); g.lineTo(9, 0); g.lineTo(14, 4); g.lineTo(12, 11); g.lineTo(2, 10); g.closePath(); g.fill();
+  g.fillStyle = STEEL.mid;
+  g.beginPath(); g.moveTo(1, 4); g.lineTo(9, 1); g.lineTo(13, 4.5); g.lineTo(11, 10); g.lineTo(2.5, 9); g.closePath(); g.fill();
+  rect(g, 2, 4, 6, 1, STEEL.light); rect(g, 3, 3, 3, 1, STEEL.shine);
+  rect(g, 8, 2, 1, 7, STEEL.dark); // pliegue
+  [[3, 7], [11, 5], [10, 8]].forEach(([x, y]) => { rect(g, x, y, 1, 1, STEEL.shine); rect(g, x + 1, y + 1, 1, 1, STEEL.dark); });
+  rect(g, 4, 8, 3, 1, STEEL.rust); rect(g, 5, 7, 1, 1, STEEL.rust);
+  return outlined(c);
 }
+
+// Tapacubos cromado con radios.
 function scrapHubcap() {
   const { c, g } = canvas(15, 15);
-  circle(g, 7.5, 7.5, 7, '#d1d5db'); circle(g, 7.5, 7.5, 5, '#9ca3af'); circle(g, 7.5, 7.5, 2, '#e5e7eb');
-  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; rect(g, 7 + Math.cos(a) * 4, 7 + Math.sin(a) * 4, 1, 1, '#4b5563'); }
-  return c;
+  circle(g, 7.5, 7.5, 7, STEEL.dark);
+  circle(g, 7.5, 7.5, 6.2, STEEL.light);
+  circle(g, 7.5, 7.5, 4.6, STEEL.mid);
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * 2 / 5 - Math.PI / 2;
+    line(g, 7.5 + Math.cos(a) * 2, 7.5 + Math.sin(a) * 2, 7.5 + Math.cos(a) * 5, 7.5 + Math.sin(a) * 5, 1.4, STEEL.light);
+  }
+  circle(g, 7.5, 7.5, 1.8, STEEL.dark);
+  rect(g, 4, 2, 3, 1, STEEL.shine); rect(g, 3, 3, 1, 2, STEEL.shine);
+  return outlined(c);
+}
+
+// Cubo de fregar azul con asa metálica y agua salpicando por arriba.
+function bucketPail() {
+  const { c, g } = canvas(16, 18);
+  // Agua que sale del cubo
+  rect(g, 4, 0, 2, 2, '#bfdbfe'); rect(g, 9, 1, 2, 1, '#93c5fd'); rect(g, 12, 0, 1, 2, '#bfdbfe');
+  rect(g, 3, 3, 10, 2, '#60a5fa'); rect(g, 5, 3, 3, 1, '#dbeafe');
+  // Asa
+  g.strokeStyle = '#9ca3af'; g.lineWidth = 1;
+  g.beginPath(); g.arc(8, 6, 6, Math.PI, 0); g.stroke();
+  // Cuerpo (más ancho arriba)
+  g.fillStyle = '#1d4ed8';
+  g.beginPath(); g.moveTo(1, 5); g.lineTo(15, 5); g.lineTo(13, 17); g.lineTo(3, 17); g.closePath(); g.fill();
+  g.fillStyle = '#3b82f6';
+  g.beginPath(); g.moveTo(2, 6); g.lineTo(9, 6); g.lineTo(8, 16); g.lineTo(4, 16); g.closePath(); g.fill();
+  rect(g, 1, 5, 14, 1, '#93c5fd');
+  rect(g, 3, 11, 10, 1, '#1e3a8a');
+  return outlined(c);
 }
 
 // Paellera: arroz amarillo, gambas, pimiento rojo, guisantes y limón.
@@ -230,9 +305,12 @@ export function buildShiftBossTextures(scene) {
   add('boss_barrier_arm', barrierArm);
   add('water_drop', waterDrop);
   add('scrap_nut', scrapNut);
+  add('scrap_bolt', scrapBolt);
+  add('scrap_gear', scrapGear);
   add('scrap_plate', scrapPlate);
   add('scrap_hubcap', scrapHubcap);
   add('paella_pan', paella);
+  add('bucket_pail', bucketPail);
   add('tool_wrench', wrench);
   add('player_skeleton', skeleton);
 }

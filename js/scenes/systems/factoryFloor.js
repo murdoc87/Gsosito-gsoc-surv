@@ -6,10 +6,10 @@
 // getFactoryModule(k, j) decide (con la semilla de la partida) qué hay en cada módulo: las marcas
 // pintadas en el suelo y los obstáculos. El suelo (este archivo) pinta las marcas y
 // systems/factoryProps.js coloca los obstáculos con la MISMA distribución, así encajan siempre.
-import { FACTORY } from '../../data/factory.js?v=81';
-import { makeRng } from '../../floorTextures.js?v=81';
-import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=81';
-import { hash2, hashFloat } from './floor.js?v=81';
+import { FACTORY } from '../../data/factory.js?v=95';
+import { makeRng } from '../../floorTextures.js?v=95';
+import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=95';
+import { hash2, hashFloat } from './floor.js?v=95';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];

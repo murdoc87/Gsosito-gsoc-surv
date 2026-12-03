@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=81';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=81';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=95';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=95';
 
 export function applyVeterancyUpgrade(p) {
   p.veterancyLevel = (p.veterancyLevel || 0) + 1;

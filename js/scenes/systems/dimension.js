@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=95';
 
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;
@@ -12,6 +12,17 @@ const ROOM_HALF_H = 280;
 // la pared de arriba llega hasta y=124, la de abajo empieza en y=544, la izquierda llega hasta
 // x=56 y la derecha empieza en x=744. Se pasa a coordenadas del mundo restando el centro (400, 280).
 const CRA_FLOOR_IMG = { minX: 56 - ROOM_HALF_W, maxX: 744 - ROOM_HALF_W, minY: 124 - ROOM_HALF_H, maxY: 544 - ROOM_HALF_H };
+
+// Muebles de img/World/cra_white_floor.png que no se pueden atravesar, medidos sobre la imagen
+// [x0, y0, x1, y1] (coordenadas de la imagen; el jugador y los enemigos chocan con los pies).
+// Si cambias el dibujo de la sala, ajusta estas cajas.
+const CRA_OBSTACLES = [
+  [211, 124, 375, 208], // mesa de la izquierda (monitores y torre)
+  [266, 208, 318, 242], // su silla
+  [424, 124, 588, 208], // mesa de la derecha
+  [480, 208, 531, 242], // su silla
+  [688, 124, 728, 184]  // máquina de agua
+];
 
 // Límites para el CENTRO del jugador dentro de unas paredes dadas. El jugador mide 32x48 y pisa
 // con los pies (su círculo de colisión va 12 px por debajo del centro): arriba puede meter la
@@ -26,6 +37,24 @@ export const DimensionMethods = {
     return this.hasValidTexture('cra_white_floor_img')
       ? { ...CRA_FLOOR_IMG }
       : { minX: -ROOM_HALF_W, maxX: ROOM_HALF_W, minY: -ROOM_HALF_H, maxY: ROOM_HALF_H };
+  },
+
+  // Colisiones de los muebles de la sala (CRA_OBSTACLES): cajas invisibles con cuerpo estático, contra
+  // el jugador y los enemigos. Se crean al entrar en la sala y se quitan al salir.
+  buildCraObstacles() {
+    if (!this.craSolids) {
+      this.craSolids = this.physics.add.staticGroup();
+      this.physics.add.collider(this.player, this.craSolids);
+      this.physics.add.collider(this.enemies, this.craSolids);
+    }
+    this.craSolids.clear(true, true);
+    CRA_OBSTACLES.forEach(([x0, y0, x1, y1]) => {
+      const w = x1 - x0;
+      const h = y1 - y0;
+      const zone = this.add.zone(x0 - ROOM_HALF_W + w / 2, y0 - ROOM_HALF_H + h / 2, w, h);
+      this.physics.add.existing(zone, true);
+      this.craSolids.add(zone);
+    });
   },
 
   // ¿Están los pies del jugador sobre el remolino del portal? (elipse del 90 % del dibujo)
@@ -68,6 +97,7 @@ export const DimensionMethods = {
     }
     this.dimensionRoomBounds = null;
     this.dimensionRoomWalls = null;
+    if (this.craSolids) this.craSolids.clear(true, true);
   },
 
   tryRollDimensionPortal(dt) {
@@ -227,6 +257,7 @@ export const DimensionMethods = {
         .setOrigin(0.5, 0.5)
         .setDepth(-499);
       this.dimensionRoomFloorTile = floorTile;
+      this.buildCraObstacles();
     } else {
       const tileSize = 80;
       for (let tx = -roomHalfW; tx < roomHalfW; tx += tileSize) {

@@ -19,6 +19,8 @@ export function getXpValueByTier(tier, baseEnemyXp) {
 export const ENEMY_TYPES = {
   cat:       { speed: 72, hp: 15, damage: 6, xp: 4, radius: 9, facingLeftByDefault: true },   // lento y blando
   mutantRat: { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },  // rápida y frágil
+  // Rata de la nave (turno de tarde): la misma rata que la del día, con su propio dibujo (rat_2.png).
+  rat2:      { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },
   crow:      { speed: 92, hp: 18, damage: 7, xp: 6, radius: 10, facingLeftByDefault: true },  // la más rápida (y frágil)
   thief:     { speed: 66, hp: 36, damage: 11, xp: 8, radius: 11, facingLeftByDefault: false }, // aguanta más
   logistics: { speed: 52, hp: 58, damage: 14, xp: 10, radius: 12, facingLeftByDefault: false },// tanque lento
@@ -126,6 +128,19 @@ export const ENEMY_IMAGE_SPRITES = {
     facingLeftByDefault: false,
     radius: 9,
     bodyOffset: [9, 1]
+  },
+  // Rata de la nave (turno de tarde). img/Enemies/rat_2.png mide 97x26: dibujos en x 0-46 y x 52-95.
+  // Se alinean por el borde derecho (la cabeza): frames de 48x26 en x 0 y x 49.
+  rat2: {
+    sheetKey: 'rat2_sheet',
+    path: 'img/Enemies/rat_2.png',
+    frameRects: [[0, 0, 48, 26], [49, 0, 48, 26]],
+    frames: 2,
+    frameRate: 10,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 11,
+    bodyOffset: [13, 3]
   },
   // Personal de limpieza. img/Enemies/limpieza.png mide 87x46: dibujos en x 3-40 y x 48-84; el
   // cuerpo está 44 px más a la derecha en el segundo, así que los frames de 43x46 empiezan en x 0 y x 44.

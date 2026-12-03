@@ -128,8 +128,9 @@ export function buildAllTextures(scene) {
     });
   });
 
-  [0, 1].forEach(frame => {
-    registerCanvasTexture(scene, `mutantRat_${frame}`, 32, 24, (g) => {
+  // La rata de la nave (rat2, turno de tarde) usa este mismo dibujo si no carga img/Enemies/rat_2.png.
+  ['mutantRat', 'rat2'].forEach(prefix => [0, 1].forEach(frame => {
+    registerCanvasTexture(scene, `${prefix}_${frame}`, 32, 24, (g) => {
       const step = frame === 1 ? 1 : -1;
       pxRect(g, 20, 13 - step, 6, 2, '#090d14');
       pxRect(g, 21, 13 - step, 5, 1, '#a3e635');
@@ -154,7 +155,7 @@ export function buildAllTextures(scene) {
       pxRect(g, 4, 10, 2, 2, '#ef4444');
       pxRect(g, 4, 10, 1, 1, '#fef08a');
     });
-  });
+  }));
 
   [0, 1].forEach(frame => {
     registerCanvasTexture(scene, `thief_${frame}`, 38, 44, (g) => {
@@ -401,6 +402,26 @@ export function buildAllTextures(scene) {
     pxRect(g, 18, 13, 3, 5, '#ef4444');
   });
 
+  // Dron del Enjambre Autónomo (evolución de los Drones): negro mate con luces y hélices verdes,
+  // para que se note que ya es otra arma.
+  registerCanvasTexture(scene, 'drone_swarm', 24, 20, (g) => {
+    pxRect(g, 10, 0, 4, 2, '#22c55e');
+    pxRect(g, 11, 2, 2, 2, '#14532d');
+    pxRect(g, 3, 4, 18, 11, '#020304');
+    pxRect(g, 4, 5, 16, 9, '#111318');
+    pxRect(g, 5, 5, 14, 2, '#2a2f38');
+    pxRect(g, 6, 8, 12, 5, '#000000');
+    pxRect(g, 7, 9, 3, 2, '#4ade80');
+    pxRect(g, 14, 9, 3, 2, '#4ade80');
+    pxRect(g, 8, 9, 1, 1, '#dcfce7');
+    pxRect(g, 15, 9, 1, 1, '#dcfce7');
+    pxRect(g, 11, 12, 2, 1, '#22c55e');
+    pxRect(g, 1, 13, 5, 2, '#22c55e');
+    pxRect(g, 18, 13, 5, 2, '#22c55e');
+    pxRect(g, 2, 15, 3, 3, '#020304');
+    pxRect(g, 19, 15, 3, 3, '#020304');
+  });
+
   registerCanvasTexture(scene, 'bolt', 16, 16, (g) => {
     pxRect(g, 5, 1, 6, 14, '#0f1218');
     pxRect(g, 3, 3, 10, 10, '#0f1218');
@@ -605,6 +626,13 @@ export function buildAllTextures(scene) {
     pxRect(g, 0, 0, 22, 6, 'rgba(239, 68, 68, 0.45)');
     pxRect(g, 2, 1, 18, 4, '#ef4444');
     pxRect(g, 4, 2, 14, 2, '#ffffff');
+  });
+
+  // Disparo del Enjambre Autónomo: láser verde.
+  registerCanvasTexture(scene, 'swarm_laser', 22, 6, (g) => {
+    pxRect(g, 0, 0, 22, 6, 'rgba(34, 197, 94, 0.5)');
+    pxRect(g, 2, 1, 18, 4, '#22c55e');
+    pxRect(g, 4, 2, 14, 2, '#dcfce7');
   });
 
   registerCanvasTexture(scene, 'domo_laser', 24, 8, (g) => {

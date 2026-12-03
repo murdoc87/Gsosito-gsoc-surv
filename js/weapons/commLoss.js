@@ -1,13 +1,19 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=81';
-import { AudioSys } from '../audio.js?v=81';
+import Phaser from '../phaser.js?v=95';
+import { AudioSys } from '../audio.js?v=95';
+import { HUD_BASE_DEPTH } from '../utils.js?v=95';
 
 const ICON = '📡';
 
-// Apagón General: para que no sea un aturdimiento permanente, va más lento y aturde algo menos.
-const BLACKOUT = { minCooldown: 10, cooldownMult: 2, maxStun: 3.5, screenPad: 40 };
+// Apagón General: aturdir a toda la pantalla es muy fuerte, así que va lento y aturde poco.
+//   cooldown   segundos entre apagones (fijo: NO lo acortan Cafeína, ZDRINK ni el Frenesí; antes
+//              eran 10 s acortados por la cadencia, ~6-7 s con una build normal)
+//   maxStun    segundos máximos de aturdimiento (los jefes, el 55 %; antes 3,5)
+//   dim        oscurecimiento de la pantalla (0-1) y su duración: sutil, para no desorientar
+//              (antes, un fundido a casi negro de toda la pantalla)
+const BLACKOUT = { cooldown: 20, maxStun: 2.5, screenPad: 40, dim: 0.18, dimMs: 260 };
 
 // Aturde a un enemigo. Devuelve false si no se ha podido (Operador Corrupto inmune).
 function stunEnemy(scene, target, baseStun, showText) {
@@ -58,8 +64,13 @@ function fireBlackout(scene, st, enemies) {
     if (e.x < view.x - pad || e.x > view.right + pad || e.y < view.y - pad || e.y > view.bottom + pad) continue;
     if (stunEnemy(scene, e, baseStun, false)) stunned++;
   }
-  // Fundido a oscuro: como si se fuera la luz.
-  scene.cameras.main.flash(420, 8, 10, 24, false);
+  // Se va la luz un instante: la pantalla se oscurece un poco y vuelve (sin fundido a negro).
+  const shade = scene.add.rectangle(scene.scale.width / 2, scene.scale.height / 2, scene.scale.width + 8, scene.scale.height + 8, 0x050816, 0)
+    .setScrollFactor(0).setDepth(HUD_BASE_DEPTH - 40);
+  scene.tweens.add({
+    targets: shade, alpha: BLACKOUT.dim, duration: BLACKOUT.dimMs * 0.35, yoyo: true, hold: BLACKOUT.dimMs * 0.3,
+    onComplete: () => shade.destroy()
+  });
   scene.addFloatingText(scene.player.x, scene.player.y - 30, `🌑 ¡APAGÓN GENERAL! (${stunned})`, '#a5b4fc');
   AudioSys.commLossStun();
 }
@@ -122,10 +133,11 @@ export const COMM_LOSS = {
 
   update(scene, st, dt, rate, enemies) {
     const cl = st.commLoss;
-    cl.timer = (cl.timer ?? 0) - dt * rate;
+    // El apagón va a su ritmo fijo; la versión normal sí se acelera con la cadencia.
+    cl.timer = (cl.timer ?? 0) - dt * (st.evolved?.comm_loss ? 1 : rate);
     if (cl.timer > 0) return;
     if (st.evolved?.comm_loss) {
-      cl.timer = Math.max(BLACKOUT.minCooldown, (cl.cooldown || 8) * BLACKOUT.cooldownMult);
+      cl.timer = BLACKOUT.cooldown;
       fireBlackout(scene, st, enemies);
     } else {
       cl.timer = cl.cooldown || 8;
@@ -137,7 +149,7 @@ export const COMM_LOSS = {
     id: 'apagon',
     name: 'Apagón General',
     icon: '🌑',
-    desc: `Cada ${BLACKOUT.minCooldown} s se va la luz: <strong>aturde a TODOS los enemigos de la pantalla</strong> (los jefes, menos tiempo).`,
+    desc: `Cada ${BLACKOUT.cooldown} s se va la luz: <strong>aturde a TODOS los enemigos de la pantalla</strong> (los jefes, menos tiempo).`,
     passive: 'luck', // Suerte
     apply: (p) => { p.commLoss.timer = Math.min(p.commLoss.timer, 1); }
   }

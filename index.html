@@ -14,7 +14,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=81">
+		<link rel="stylesheet" href="css/style.css?v=95">
 	</head>
 	<body>
 
@@ -54,7 +54,7 @@
 		    <div class="menu-topbar">
 		      <button id="account-btn" type="button" class="account-chip hidden"></button>
 		      <div class="menu-icon-row">
-		        <button id="payroll-btn" type="button" class="menu-icon-btn menu-icon-btn-wide" title="Nóminas (puntuaciones)" aria-label="Nóminas">💼 Nóminas</button>
+		        <button id="payroll-btn" type="button" class="menu-icon-btn menu-icon-btn-wide" title="Nominatron (puntuaciones)" aria-label="Nominatron">💼 Nominatron</button>
 		        <button id="options-btn" type="button" class="menu-icon-btn" title="Opciones" aria-label="Opciones">⚙️</button>
 		      </div>
 		    </div>
@@ -74,7 +74,7 @@
 
 		    <div class="menu-buttons-col">
 		      <button id="start-btn" class="action-btn">Empezar turno</button>
-		      <button id="upgrades-btn" class="secondary-btn">Mejoras</button>
+		      <button id="upgrades-btn" class="secondary-btn">Tienda</button>
 		      <button id="characters-btn" class="secondary-btn">Personajes</button>
 		      <button id="achievements-btn" type="button" class="secondary-btn" title="Bitácora del Operador (logros)" aria-label="Bitácora del Operador (logros)">Bitácora del operador</button>
 		    </div>
@@ -82,13 +82,13 @@
 		  </div>
 		</div>
 
-		<!-- Modal de Mejoras Permanentes (Estilo Máquina Expendedora) -->
+		<!-- Modal de la Tienda: pestaña de Mejoras Permanentes (máquina expendedora) y de Armas Chang Choo Yo -->
 		<div id="upgrades-modal" class="overlay hidden" style="z-index: 105;">
 			<div class="modern-panel upgrades-vending-panel">
 				<div class="vending-topbar">
 					<div class="vending-heading">
 						<div class="title-badge" style="margin-bottom: 4px;">Suministros CRA</div>
-						<h2>EXPENDEDORA DE MEJORAS</h2>
+						<h2>TIENDA CRA</h2>
 					</div>
 					<div class="vending-topbar-right">
 						<!-- Interruptor "Jugar sin mejoras" (ui.js → renderShopToggle) -->
@@ -101,7 +101,13 @@
 					</div>
 				</div>
 
-				<div class="vending-layout">
+				<!-- Pestañas de la Tienda (ui.js → setShopTab) -->
+				<div class="achv-tabs shop-tabs" role="tablist">
+					<button type="button" class="achv-tab is-active" data-shop-tab="upgrades" role="tab" aria-selected="true">🥤 Mejoras</button>
+					<button type="button" class="achv-tab" data-shop-tab="weapons" role="tab" aria-selected="false">🔫 Armas Chang Choo Yo</button>
+				</div>
+
+				<div id="shop-tab-upgrades" class="vending-layout">
 					<div id="shop-upgrade-inspector" class="vending-inspector"></div>
 
 					<div class="vending-machine">
@@ -111,6 +117,12 @@
 						</div>
 						<div id="shop-upgrades-list" class="vending-grid"></div>
 					</div>
+				</div>
+
+				<div id="shop-tab-weapons" class="shop-coming-soon hidden">
+					<div class="shop-coming-soon-icon">🔫</div>
+					<div class="shop-coming-soon-title">ARMAS CHANG CHOO YO</div>
+					<div class="shop-coming-soon-text">Próximamente</div>
 				</div>
 			</div>
 		</div>
@@ -177,7 +189,7 @@
 				<div class="achievements-topbar">
 					<div>
 						<div class="title-badge">Departamento de RR. HH.</div>
-						<h2 style="font-size: 18px; color: #facc15;">💼 NÓMINAS</h2>
+						<h2 style="font-size: 18px; color: #facc15;">💼 NOMINATRON</h2>
 					</div>
 					<button id="close-payroll-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
 				</div>
@@ -196,7 +208,7 @@
 				<div class="title-badge">Ficha del operador</div>
 				<h2 id="account-title" style="font-size: 18px; color: #facc15; margin-bottom: 8px;">TU CUENTA</h2>
 				<p id="account-text" class="account-text"></p>
-				<label for="account-nickname" class="account-label">Apodo (se ve en las Nóminas)</label>
+				<label for="account-nickname" class="account-label">Apodo (se ve en el Nominatron)</label>
 				<input id="account-nickname" class="account-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Operador_77">
 				<div id="account-feedback" class="account-feedback"></div>
 				<div class="account-buttons">
@@ -338,6 +350,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=81"></script>
+		<script type="module" src="js/game.js?v=95"></script>
 	</body>
 </html>

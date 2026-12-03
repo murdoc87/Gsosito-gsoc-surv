@@ -1,14 +1,107 @@
 // @ts-nocheck
 // Panel de diagnóstico de rendimiento. Solo aparece si la URL lleva ?debug=1
 // (por ejemplo: https://tu-sitio/index.html?debug=1). No afecta al juego normal.
-// Teclas de prueba (solo con ?debug=1): G = enemigo dorado · O = abrir el portal a la sala CRA ·
-// I = Inspector de EULEN (jefe final) al momento · E = evento ¡EVACUACIÓN! · K = pop-up GILI-VISION ·
-// V = armas que llevas al nivel máximo + pasivas de sus evoluciones (luego G para el cofre).
+// Pruebas (solo con ?debug=1): la tecla M abre/cierra un MENÚ DE PRUEBAS con todo lo que se puede
+// hacer aparecer (jefes, hordas, eventos, enemigos, mejoras...). Algunas tienen además tecla directa:
+// G = enemigo dorado · O = portal a la sala CRA · I = jefe final del turno · U / Y = 1er / 2º
+// mini-jefe del turno · E = ¡EVACUACIÓN! · K = pop-up GILI-VISION · V = armas al máximo + pasivas de
+// sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=81';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=81';
-import { isEvolved } from '../../data/evolutions.js?v=81';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=95';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=95';
+import { isEvolved } from '../../data/evolutions.js?v=95';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=95';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=95';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=95';
+import { HORDES } from '../../data/hordes.js?v=95';
+
+// Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
+const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
+const near = (s, dx = 240, dy = -30) => [s.player.x + dx, s.player.y + dy];
+
+// Nombres para el menú de los enemigos normales.
+const ENEMY_NAMES = {
+  cat: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', crow: 'Cuervos', thief: 'Ladrones',
+  logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados', cleaner: 'Limpieza'
+};
+
+const HORDE_NAMES = { first: '1ª horda', second: '2ª horda', deadly: 'horda mortal' };
+
+// ACCIONES DE PRUEBA: { group, label, key (opcional), when (opcional: si se puede ahora), run(scene) }.
+// Salen en el menú de la tecla M, agrupadas; las que tienen key también funcionan con su tecla.
+const DEBUG_ACTIONS = [
+  // --- Jefes del turno (los de su guion) ---
+  { group: 'Jefes del turno', key: 'U', label: '1er mini-jefe del turno', run: (s) => s.debugSpawnTimelineBoss('miniBoss', 0) },
+  { group: 'Jefes del turno', key: 'Y', label: '2º mini-jefe del turno', run: (s) => s.debugSpawnTimelineBoss('miniBoss', 1) },
+  {
+    group: 'Jefes del turno', key: 'I', label: 'Jefe final del turno (ya no saldrá a su hora)',
+    when: (s) => inRun(s) && !s.finalBossSpawned,
+    run: (s) => { s.finalBossSpawned = true; s.debugSpawnTimelineBoss('finalBoss', 0); }
+  },
+  // --- Cualquier jefe, en cualquier turno ---
+  ...Object.keys(TOLCRAP_VARIANTS).map(id => ({
+    group: 'Cualquier jefe', label: TOLCRAP_VARIANTS[id].name.replace('MINI BOSS · ', ''),
+    run: (s) => s.spawnTolcrap(id, ...near(s))
+  })),
+  ...Object.keys(SHIFT_BOSSES).map(id => ({
+    group: 'Cualquier jefe', label: SHIFT_BOSSES[id].name.replace('MINI BOSS · ', ''),
+    run: (s) => s.spawnShiftBoss(id, ...near(s, 260, -40))
+  })),
+  { group: 'Cualquier jefe', label: 'Inspector de OWLEN', run: (s) => s.spawnInspectorBoss(...near(s, 260, -40)) },
+  {
+    group: 'Cualquier jefe', key: 'O', label: 'Portal a la sala CRA (Operador Corrupto)',
+    when: (s) => inRun(s) && !(s.dimensionPortalSprite && s.dimensionPortalSprite.active),
+    run: (s) => {
+      s.runPortalRollDone = true;
+      s.runHasDimensionPortal = true;
+      s.dimensionEventChecked = true;
+      s.dimensionPortalSpawned = false; // permite otro aunque ya haya salido uno en esta partida
+      s.spawnDimensionPortal();
+    }
+  },
+  // --- Hordas y eventos ---
+  ...Object.keys(HORDES).map(id => ({ group: 'Hordas y eventos', label: `Horda: ${HORDE_NAMES[id] || id}`, run: (s) => s.triggerHorde(id) })),
+  { group: 'Hordas y eventos', key: 'E', label: '¡EVACUACIÓN!', run: (s) => s.triggerMapEvent('evacuation') },
+  { group: 'Hordas y eventos', key: 'K', label: 'Pop-up GILI-VISION', run: (s) => s.triggerMapEvent('popup') },
+  // --- Enemigos normales ---
+  {
+    group: 'Enemigos', key: 'G', label: 'Enemigo dorado (suelta cofre)',
+    when: (s) => s.gameState === 'PLAYING' && !s.inCraDimension,
+    run: (s) => { s.forceNextGolden = true; s.spawnEnemy(false, false, null, null, 1); }
+  },
+  ...Object.keys(ENEMY_TYPES).map(type => ({
+    group: 'Enemigos', label: `10 × ${ENEMY_NAMES[type] || type}`,
+    run: (s) => s.debugSpawnRing(type, 10)
+  })),
+  { group: 'Enemigos', label: 'Quitar todos los enemigos normales', when: (s) => s.gameState === 'PLAYING', run: (s) => s.debugClearEnemies() },
+  // --- Jugador ---
+  {
+    group: 'Jugador', key: 'V', label: 'Armas al máximo + pasivas de sus evoluciones',
+    when: (s) => s.gameState === 'PLAYING', run: (s) => s.debugMaxWeaponsForEvolution()
+  },
+  {
+    group: 'Jugador', label: 'Dar ya una evolución lista',
+    when: (s) => s.gameState === 'PLAYING',
+    run: (s) => { if (!s.grantReadyEvolution()) s.addFloatingText(s.player.x, s.player.y - 40, 'DEBUG: ninguna evolución lista', '#a7f3d0'); }
+  },
+  { group: 'Jugador', label: '+1 nivel (ticket)', when: (s) => s.gameState === 'PLAYING', run: (s) => s.grantFreeLevelUps(1) },
+  { group: 'Jugador', label: '+5 niveles', when: (s) => s.gameState === 'PLAYING', run: (s) => s.grantFreeLevelUps(5) },
+  {
+    group: 'Jugador', label: 'Curar al 100 %', when: (s) => s.gameState === 'PLAYING',
+    run: (s) => { const st = s.player.getData('stats'); st.hp = st.maxHp; }
+  },
+  {
+    group: 'Jugador', label: 'Invulnerable: sí / no', when: (s) => s.gameState === 'PLAYING',
+    run: (s) => {
+      s._debugGod = !s._debugGod;
+      s.addFloatingText(s.player.x, s.player.y - 40, `DEBUG: invulnerable ${s._debugGod ? 'SÍ' : 'NO'}`, '#a7f3d0');
+    }
+  },
+  // --- Tiempo ---
+  { group: 'Tiempo', label: '+1 minuto de turno', run: (s) => { s.elapsedTime += 60; } },
+  { group: 'Tiempo', label: '+5 minutos de turno', run: (s) => { s.elapsedTime += 300; } }
+];
 
 // Versión de los archivos que se están ejecutando (el ?v=N con el que se cargó este módulo).
 const LOADED_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
@@ -84,62 +177,89 @@ export const DebugMethods = {
     };
     this._debugTimer = setInterval(tick, 1000);
 
-    // Prueba: la tecla G hace aparecer un enemigo dorado.
-    this.input.keyboard?.on('keydown-G', () => {
-      if (this.gameState !== 'PLAYING' || this.inCraDimension) return;
-      this.forceNextGolden = true;
-      this.spawnEnemy(false, false, null, null, 1);
-    });
+    // Teclas de prueba y menú de pruebas (tecla M): ver DEBUG_ACTIONS, al principio del archivo.
+    this.setupDebugActions();
+  },
 
-    // Prueba: la tecla I hace aparecer al jefe final del turno (y ya no saldrá a su hora).
-    this.input.keyboard?.on('keydown-I', () => {
-      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-      if (this.finalBossSpawned) return;
-      this.finalBossSpawned = true;
-      const ev = this.shift.timeline.find(e => e.type === 'finalBoss');
-      if (ev && ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss, this.player.x + 260, this.player.y - 40);
-      else this.spawnInspectorBoss(this.player.x + 260, this.player.y - 40);
-    });
+  // Jefe del guion del turno: tipo 'miniBoss' (n = 0 el primero, 1 el segundo) o 'finalBoss'.
+  debugSpawnTimelineBoss(type, n) {
+    const ev = this.shift.timeline.filter(e => e.type === type)[n];
+    if (!ev) { this.addFloatingText(this.player.x, this.player.y - 40, 'DEBUG: este turno no tiene ese jefe', '#a7f3d0'); return; }
+    const [x, y] = near(this, 260, -40);
+    if (type === 'finalBoss') {
+      if (ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss, x, y);
+      else this.spawnInspectorBoss(x, y);
+    } else if (ev.boss && ev.boss !== 'tolcrap') {
+      this.spawnShiftBoss(ev.boss, x, y);
+    } else {
+      this.spawnTolcrap(ev.variant || 'normal', x, y);
+    }
+  },
 
-    // Prueba: las teclas U y Y hacen aparecer el 1er y el 2º mini-jefe del turno.
-    [['U', 0], ['Y', 1]].forEach(([key, n]) => {
-      this.input.keyboard?.on(`keydown-${key}`, () => {
-        if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-        const ev = this.shift.timeline.filter(e => e.type === 'miniBoss')[n];
-        if (!ev) return;
-        if (ev.boss && ev.boss !== 'tolcrap') this.spawnShiftBoss(ev.boss, this.player.x + 240, this.player.y - 30);
-        else this.spawnTolcrap(ev.variant || 'normal', this.player.x + 240, this.player.y - 30);
-      });
-    });
+  // `count` enemigos de un tipo en corro alrededor del jugador (fuera de su alcance inmediato).
+  debugSpawnRing(type, count) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const d = 200 + Math.random() * 60;
+      this.spawnEnemy(false, false, this.player.x + Math.cos(a) * d, this.player.y + Math.sin(a) * d, 1, { forceType: type, noGolden: true });
+    }
+  },
 
-    // Prueba: la tecla V sube las armas al máximo para probar las evoluciones.
-    this.input.keyboard?.on('keydown-V', () => {
-      if (this.gameState !== 'PLAYING') return;
-      this.debugMaxWeaponsForEvolution();
+  debugClearEnemies() {
+    [...this.enemies.getChildren()].forEach(e => {
+      if (!e.active) return;
+      const d = e.getData('enemy');
+      if (d && !d.isBoss) e.destroy();
     });
+  },
 
-    // Prueba: la tecla E lanza el evento ¡EVACUACIÓN! al momento.
-    this.input.keyboard?.on('keydown-E', () => {
-      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-      this.triggerMapEvent('evacuation');
+  // Teclas directas de DEBUG_ACTIONS y menú de pruebas (tecla M).
+  setupDebugActions() {
+    const runAction = (a) => {
+      const ok = a.when ? a.when(this) : inRun(this);
+      if (!ok) {
+        this.showToastMessage?.('DEBUG: ahora no se puede (hace falta estar jugando, fuera de la sala CRA)', 2500);
+        return;
+      }
+      a.run(this);
+    };
+    DEBUG_ACTIONS.forEach(a => {
+      if (a.key) this.input.keyboard?.on(`keydown-${a.key}`, () => runAction(a));
     });
+    this.input.keyboard?.on('keydown-M', () => this.toggleDebugMenu());
 
-    // Prueba: la tecla K abre el pop-up GILI-VISION al momento.
-    this.input.keyboard?.on('keydown-K', () => {
-      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-      this.triggerMapEvent('popup');
+    // Menú: panel a la derecha, agrupado. El juego sigue mientras está abierto.
+    document.getElementById('debug-menu')?.remove();
+    const menu = document.createElement('div');
+    menu.id = 'debug-menu';
+    menu.className = 'hidden';
+    const groups = [...new Set(DEBUG_ACTIONS.map(a => a.group))];
+    menu.innerHTML = `
+      <div class="dbg-head"><span>🧪 PRUEBAS (M)</span><button type="button" data-dbg-close>✕</button></div>
+      ${groups.map(gname => `
+        <div class="dbg-group">${gname}</div>
+        ${DEBUG_ACTIONS.map((a, i) => a.group !== gname ? '' : `
+          <button type="button" class="dbg-btn" data-dbg="${i}">${a.key ? `<kbd>${a.key}</kbd>` : ''}${a.label}</button>`).join('')}
+      `).join('')}`;
+    // Que las teclas y toques del menú no lleguen al juego.
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(t => menu.addEventListener(t, e => e.stopPropagation()));
+    menu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-dbg-close]')) { this.toggleDebugMenu(false); return; }
+      const btn = e.target.closest('[data-dbg]');
+      if (!btn) return;
+      runAction(DEBUG_ACTIONS[Number(btn.dataset.dbg)]);
+      btn.blur();
     });
+    document.body.appendChild(menu);
+    this._debugMenu = menu;
+    this.events.once('shutdown', () => { menu.remove(); this._debugMenu = null; });
+  },
 
-    // Prueba: la tecla O abre el portal a la sala CRA al momento (sin esperar al 5 % ni al segundo 90).
-    this.input.keyboard?.on('keydown-O', () => {
-      if (this.gameState !== 'PLAYING' || this.inCraDimension || this.levelCleared) return;
-      if (this.dimensionPortalSprite && this.dimensionPortalSprite.active) return;
-      this.runPortalRollDone = true;
-      this.runHasDimensionPortal = true;
-      this.dimensionEventChecked = true;
-      // Permite abrir otro aunque ya haya salido (y se haya cerrado) uno en esta partida.
-      this.dimensionPortalSpawned = false;
-      this.spawnDimensionPortal();
-    });
+  toggleDebugMenu(force) {
+    const m = this._debugMenu;
+    if (!m) return;
+    const show = force ?? m.classList.contains('hidden');
+    m.classList.toggle('hidden', !show);
   }
 };

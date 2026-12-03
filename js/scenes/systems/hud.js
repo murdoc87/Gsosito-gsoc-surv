@@ -1,11 +1,11 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=81';
-import { PARTES } from '../../data/inspector.js?v=81';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=95';
+import { PARTES } from '../../data/inspector.js?v=95';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=95';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -676,6 +676,7 @@ export const HudMethods = {
     if (!bossData) {
       this.bossHudNameText.setVisible(false);
       this.bossHudHpText.setVisible(false);
+      this.updateBossSpeech(null);
       return;
     }
 
@@ -714,6 +715,8 @@ export const HudMethods = {
       .setPosition(this.scale.width / 2, barY + barH / 2)
       .setText(`${Math.ceil(bossData.hp)} / ${bossData.maxHp}`)
       .setVisible(true);
+    // Bocadillo de lo que dice el jefe (systems/bossSpeech.js), encima de la barra.
+    this.updateBossSpeech(barY);
   },
 
   // Objetivo al que apunta la brújula: cofre de jefe > puerta de salida > portal.

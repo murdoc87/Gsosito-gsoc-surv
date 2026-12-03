@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=81';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=81';
-import { HORDES } from '../../data/hordes.js?v=81';
-import Phaser from '../../phaser.js?v=81';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=81';
-import { getShiftToughness } from '../../data/shifts/index.js?v=81';
+import { AudioSys } from '../../audio.js?v=95';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=95';
+import { HORDES } from '../../data/hordes.js?v=95';
+import Phaser from '../../phaser.js?v=95';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=95';
+import { getShiftToughness } from '../../data/shifts/index.js?v=95';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 const GOLDEN_FIRST_MIN = 110;          // segundos de partida antes del primero
@@ -77,7 +77,8 @@ export const EnemyMethods = {
   },
 
   // Devuelve el sprite del enemigo normal creado (los jefes no devuelven nada).
-  // eliteOpts: speedMult, dmgMult, tint y noGolden (nunca sale dorado, p. ej. la estampida).
+  // eliteOpts: speedMult, dmgMult, tint, noGolden (nunca sale dorado, p. ej. la estampida) y
+  // forceType (un tipo concreto de data/enemies.js, p. ej. los que invoca el jefe de mantenimiento).
   spawnEnemy(forceBoss = false, isSupremeColossus = false, customX = null, customY = null, hpScale = 1, eliteOpts = null) {
     const pos = (typeof customX === 'number' && typeof customY === 'number')
       ? { x: customX, y: customY }
@@ -100,7 +101,9 @@ export const EnemyMethods = {
       return;
     }
 
-    const baseCfg = pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
+    const baseCfg = eliteOpts?.forceType
+      ? pickEnemySpawnConfig([{ until: Infinity, mix: { [eliteOpts.forceType]: 1 } }], 0, 0)
+      : pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
     // Dureza extra del turno (p. ej. la tarde a partir del minuto 1: data/shifts/afternoon.js).
     const tough = getShiftToughness(this.shift, this.elapsedTime);
     const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };

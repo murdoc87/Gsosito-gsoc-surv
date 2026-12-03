@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=81';
-import { AudioSys } from '../audio.js?v=81';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=81';
-import { getWeaponDamageMult } from './damage.js?v=81';
+import Phaser from '../phaser.js?v=95';
+import { AudioSys } from '../audio.js?v=95';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=95';
+import { getWeaponDamageMult } from './damage.js?v=95';
 
 const ICON = '🤖';
 
@@ -15,7 +15,8 @@ const HIT_RADIUS = 26;
 // Radio de órbita máximo con la pasiva Sentidos (sin ella, el tope es 145 de 'Alcance de Dron').
 const MAX_ORBIT_WITH_SENSES = 190;
 // Enjambre Autónomo: cada dron dispara cada SHOT_INTERVAL s (se turnan, así los disparos van seguidos).
-const SWARM = { shotInterval: 1.2, range: 260, speed: 380, damageMult: 1.1, tint: 0x67e8f9 };
+// Con el Enjambre, los drones son negros (textura 'drone_swarm') y disparan láseres verdes ('swarm_laser').
+const SWARM = { shotInterval: 1.2, range: 260, speed: 380, damageMult: 1.1 };
 
 function updateDrones(scene, st, dt, rate, enemies) {
   scene.syncDrones(st.orbitals);
@@ -29,8 +30,10 @@ function updateDrones(scene, st, dt, rate, enemies) {
   const clock = scene._droneClock;
 
   const drones = scene.drones;
+  const droneKey = st.evolved?.drones ? 'drone_swarm' : 'drone';
   for (let idx = 0; idx < drones.length; idx++) {
     const drone = drones[idx];
+    if (drone.texture.key !== droneKey) drone.setTexture(droneKey);
     if (idx >= st.orbitals) {
       drone.setVisible(false);
       continue;
@@ -74,8 +77,8 @@ function updateSwarmShots(scene, st, dt, rate, enemies, droneDmg) {
   const { targets } = scene.findNearestEnemies(enemies, 1, SWARM.range, drone.x, drone.y);
   if (targets.length === 0) return;
   const angle = Phaser.Math.Angle.Between(drone.x, drone.y, targets[0].x, targets[0].y);
-  scene.spawnPlayerProjectile('laser', angle, SWARM.speed, getWorldEntityDepth(drone.y, 6020),
-    Math.max(1, Math.round(droneDmg * SWARM.damageMult)), 1, 800, { x: drone.x, y: drone.y, tint: SWARM.tint, scale: 0.8 });
+  scene.spawnPlayerProjectile('swarm_laser', angle, SWARM.speed, getWorldEntityDepth(drone.y, 6020),
+    Math.max(1, Math.round(droneDmg * SWARM.damageMult)), 1, 800, { x: drone.x, y: drone.y, scale: 0.9 });
   AudioSys.shoot();
 }
 

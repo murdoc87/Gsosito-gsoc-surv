@@ -1,53 +1,54 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=81';
-import { AudioSys } from '../audio.js?v=81';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=81';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=81';
-import { loadMeta } from '../meta.js?v=81';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=81';
-import { buildAllTextures } from '../textures.js?v=81';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=81';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=81';
-import { buildShiftBossTextures } from '../shiftBossTextures.js?v=81';
-import { getParteMult } from '../data/inspector.js?v=81';
-import { FLOOR } from '../data/floor.js?v=81';
-import { ZDRINK } from '../data/powerups.js?v=81';
-import { installFrameLimiter } from '../frameLimiter.js?v=81';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=81';
-import { RunMethods } from './systems/run.js?v=81';
-import { UiMethods } from './systems/ui.js?v=81';
-import { HudMethods } from './systems/hud.js?v=81';
-import { InputMethods } from './systems/input.js?v=81';
-import { LevelUpMethods } from './systems/levelup.js?v=81';
-import { WeaponMethods } from './systems/weapons.js?v=81';
-import { CombatMethods } from './systems/combat.js?v=81';
-import { EnemyMethods } from './systems/enemies.js?v=81';
-import { BossMethods } from './systems/bosses.js?v=81';
-import { DimensionMethods } from './systems/dimension.js?v=81';
-import { CrowdMethods } from './systems/crowd.js?v=81';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=81';
-import { DebugMethods } from './systems/debug.js?v=81';
-import { FloorMethods } from './systems/floor.js?v=81';
-import { FactoryFloorMethods } from './systems/factoryFloor.js?v=81';
-import { FactoryPropMethods } from './systems/factoryProps.js?v=81';
-import { FrenzyMethods } from './systems/frenzy.js?v=81';
-import { WaterTrailMethods } from './systems/waterTrail.js?v=81';
-import { ShiftBossMethods } from './systems/shiftBosses.js?v=81';
-import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=81';
-import { PropMethods } from './systems/props.js?v=81';
-import { PuppetMethods } from './systems/puppet.js?v=81';
-import { InspectorMethods } from './systems/inspector.js?v=81';
-import { MapEventMethods } from './systems/mapEvents.js?v=81';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=81';
-import { PopupEventMethods } from './systems/eventPopup.js?v=81';
-import { POPUP } from '../data/mapEvents.js?v=81';
-import { AchievementMethods } from './systems/achievements.js?v=81';
-import { RunReportMethods } from './systems/runReport.js?v=81';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=81';
-import { applyStartingWeapon } from '../data/upgrades.js?v=81';
-import { CHARACTERS, getCharacterSpriteSets } from '../data/characters.js?v=81';
-import { getSelectedCharacter } from '../achievements.js?v=81';
+import Phaser from '../phaser.js?v=95';
+import { AudioSys } from '../audio.js?v=95';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=95';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=95';
+import { loadMeta } from '../meta.js?v=95';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=95';
+import { buildAllTextures } from '../textures.js?v=95';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=95';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=95';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=95';
+import { getParteMult } from '../data/inspector.js?v=95';
+import { FLOOR } from '../data/floor.js?v=95';
+import { ZDRINK } from '../data/powerups.js?v=95';
+import { installFrameLimiter } from '../frameLimiter.js?v=95';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=95';
+import { RunMethods } from './systems/run.js?v=95';
+import { UiMethods } from './systems/ui.js?v=95';
+import { HudMethods } from './systems/hud.js?v=95';
+import { InputMethods } from './systems/input.js?v=95';
+import { LevelUpMethods } from './systems/levelup.js?v=95';
+import { WeaponMethods } from './systems/weapons.js?v=95';
+import { CombatMethods } from './systems/combat.js?v=95';
+import { EnemyMethods } from './systems/enemies.js?v=95';
+import { BossMethods } from './systems/bosses.js?v=95';
+import { DimensionMethods } from './systems/dimension.js?v=95';
+import { CrowdMethods } from './systems/crowd.js?v=95';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=95';
+import { DebugMethods } from './systems/debug.js?v=95';
+import { FloorMethods } from './systems/floor.js?v=95';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=95';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=95';
+import { FrenzyMethods } from './systems/frenzy.js?v=95';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=95';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=95';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=95';
+import { PropMethods } from './systems/props.js?v=95';
+import { PuppetMethods } from './systems/puppet.js?v=95';
+import { InspectorMethods } from './systems/inspector.js?v=95';
+import { MapEventMethods } from './systems/mapEvents.js?v=95';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=95';
+import { PopupEventMethods } from './systems/eventPopup.js?v=95';
+import { BossSpeechMethods } from './systems/bossSpeech.js?v=95';
+import { POPUP } from '../data/mapEvents.js?v=95';
+import { AchievementMethods } from './systems/achievements.js?v=95';
+import { RunReportMethods } from './systems/runReport.js?v=95';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=95';
+import { applyStartingWeapon } from '../data/upgrades.js?v=95';
+import { CHARACTERS, getCharacterSpriteSets } from '../data/characters.js?v=95';
+import { getSelectedCharacter } from '../achievements.js?v=95';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -76,11 +77,16 @@ export class SurvivorScene extends Phaser.Scene {
     this.load.image('tolcrap_up', 'img/Bosses/tolcrap_up.png');
     this.load.image('tolcrap_down', 'img/Bosses/tolcrap_down.png');
     this.load.image('dim_portal_img', 'img/World/dim_portal.png');
+    this.load.image('dim_door_img', 'img/World/dim_door.png'); // puerta de salida al derrotar al jefe final
     this.load.image('corrupt_operator_img', 'img/Bosses/corrupt_operator.png');
     this.load.image('inspector_img', 'img/Bosses/inspector.png');
+    this.load.image('rabito_img', 'img/Bosses/rabito.png');
+    this.load.image('limpiesa_img', 'img/Bosses/limpiesa.png');
+    // Sin barrera en la mano: la barrera se dibuja aparte (la sujeta y es la misma que golpea).
+    this.load.image('mantenimiento_img', 'img/Bosses/mantenimiento_sin_barrera.png');
     this.load.image('cra_white_floor_img', 'img/World/cra_white_floor.png');
-    // Gráfico del pop-up GILI-VISION (opcional: si no existe, se usa la ventana provisional).
-    this.load.image('pop_up_img', POPUP.image);
+    // Gráficos del pop-up GILI-VISION (sale uno al azar; si no hay ninguno, la ventana provisional).
+    POPUP.images.forEach((src, i) => this.load.image(`pop_up_img_${i}`, src));
 
     // Personajes (data/characters.js): retrato para el HUD y gráficos de cada uno
     // (<key>_idle_front/back/side y las hojas <key>_walk_down/up/side).
@@ -211,6 +217,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.wasd = this.input.keyboard.addKeys('W,A,S,D');
     this.input.keyboard.on('keydown-ESC', () => this.togglePause());
     this.input.keyboard.on('keydown-P', () => this.togglePause());
+    // Ticket de mejoras: las teclas 1-4 eligen opción (systems/levelup.js → onTicketHotkey).
+    this.input.keyboard.on('keydown', (e) => this.onTicketHotkey(e));
     this.setupTouchJoystick();
 
     this.createHUD();
@@ -286,6 +294,20 @@ export class SurvivorScene extends Phaser.Scene {
   // x 62-110 en el segundo (no están a la misma distancia). Se recortan de 52x60 desde x 0 y x 60
   // para que el remolino quede en el mismo sitio en los dos y no "salte" al animarse.
   registerPortalFrames() {
+    // img/World/dim_door.png mide 131x65 y lleva 2 frames de 65x65 (x 0 y x 66): la puerta de salida.
+    if (this.hasValidTexture('dim_door_img')) {
+      const door = this.textures.get('dim_door_img');
+      if (!door.has(0)) door.add(0, 0, 0, 0, 65, 65);
+      if (!door.has(1)) door.add(1, 0, 66, 0, 65, 65);
+      if (!this.anims.exists('dim_door_spin')) {
+        this.anims.create({
+          key: 'dim_door_spin',
+          frames: [{ key: 'dim_door_img', frame: 0 }, { key: 'dim_door_img', frame: 1 }],
+          frameRate: 5,
+          repeat: -1
+        });
+      }
+    }
     if (!this.hasValidTexture('dim_portal_img')) return;
     const tex = this.textures.get('dim_portal_img');
     if (!tex.has(0)) tex.add(0, 0, 0, 0, 52, 60);
@@ -300,11 +322,17 @@ export class SurvivorScene extends Phaser.Scene {
     }
   }
 
-  // Tiras con 3 poses en orden frente, lado y espaldas (img/Bosses/corrupt_operator.png, img/Bosses/inspector.png). Los dibujos se
-  // localizan solos (grupos de columnas con píxeles, separados por columnas transparentes), así que
-  // no hace falta que estén a la misma distancia. Cada pose se recorta con el mismo ancho, centrada
-  // en su dibujo y con todo el alto de la imagen, para que los pies queden siempre en el mismo sitio.
-  // Si no hay exactamente 3 dibujos, se reparte la imagen en tercios.
+  // Tiras con 3 poses en orden frente, lado y espaldas (img/Bosses/corrupt_operator.png, inspector.png,
+  // rabito.png, limpiesa.png). Los dibujos se localizan solos, así que no hace falta que estén a la
+  // misma distancia:
+  //   1. Por columnas: grupos de columnas con píxeles separados por columnas transparentes.
+  //   2. Si eso no da 3 dibujos (p. ej. las fregonas de limpiesa.png se meten en la pose de al lado),
+  //      por manchas: las 3 manchas de píxeles conectados más grandes son las poses (cada trocito
+  //      suelto va con la pose más cercana) y cada una se copia SOLA, sin píxeles de las vecinas.
+  //      Se centran por el cuerpo (cabeza y tronco), no por el dibujo entero, para que no "salte"
+  //      al cambiar de pose aunque la fregona sobresalga por un lado.
+  //   3. Si tampoco, se reparte la imagen en tercios.
+  // Cada pose se recorta con el mismo ancho y todo el alto de la imagen (los pies, siempre a la misma altura).
   registerThreePoseFrames(texKey, opts = {}) {
     if (!this.hasValidTexture(texKey)) return;
     const tex = this.textures.get(texKey);
@@ -313,7 +341,8 @@ export class SurvivorScene extends Phaser.Scene {
     const W = src.width;
     const H = src.height;
 
-    let groups = [];
+    // poses: { img (lienzo de donde se copia), a, b (columnas), cx (centro) }
+    let poses = null;
     try {
       const c = document.createElement('canvas');
       c.width = W;
@@ -321,6 +350,7 @@ export class SurvivorScene extends Phaser.Scene {
       const g = c.getContext('2d');
       g.drawImage(src, 0, 0);
       const data = g.getImageData(0, 0, W, H).data;
+      const groups = [];
       let start = -1;
       for (let x = 0; x <= W; x++) {
         let filled = false;
@@ -332,26 +362,36 @@ export class SurvivorScene extends Phaser.Scene {
         if (filled && start < 0) start = x;
         if (!filled && start >= 0) { groups.push([start, x - 1]); start = -1; }
       }
+      if (groups.length === 3) {
+        poses = groups.map(([a, b]) => ({ img: src, a, b, cx: (a + b) / 2 }));
+      } else {
+        poses = this.splitPosesByComponents(data, W, H);
+      }
     } catch (e) {
-      groups = [];
+      poses = null;
     }
-    if (groups.length !== 3) {
+    if (!poses) {
       const third = W / 3;
-      groups = [0, 1, 2].map(i => [Math.round(i * third), Math.round((i + 1) * third) - 1]);
+      poses = [0, 1, 2].map(i => {
+        const a = Math.round(i * third);
+        const b = Math.round((i + 1) * third) - 1;
+        return { img: src, a, b, cx: (a + b) / 2 };
+      });
     }
 
-    // Cada pose se copia a su propio hueco (del ancho de la más ancha + 2 px), centrada y con todo
-    // el alto: así no se cuelan trozos de las poses vecinas aunque estén muy juntas en la imagen
-    // (en img/Bosses/inspector.png las separan solo 2 px).
-    const frameW = Math.max(...groups.map(([a, b]) => b - a + 1)) + 2;
+    // Cada pose se copia a su propio hueco, con su centro en el centro del hueco y todo el alto:
+    // así no se cuelan trozos de las poses vecinas aunque estén muy juntas en la imagen.
+    const half = Math.max(...poses.map(p => Math.max(p.cx - p.a, p.b - p.cx)));
+    const frameW = Math.ceil(half * 2) + 3;
     const sheet = document.createElement('canvas');
     sheet.width = frameW * 3;
     sheet.height = H;
     const sg = sheet.getContext('2d');
     sg.imageSmoothingEnabled = false;
-    const rects = groups.map(([a, b], i) => {
-      const gw = b - a + 1;
-      sg.drawImage(src, a, 0, gw, H, i * frameW + Math.round((frameW - gw) / 2), 0, gw, H);
+    const rects = poses.map((p, i) => {
+      const gw = p.b - p.a + 1;
+      const dx = i * frameW + Math.round(frameW / 2 - (p.cx - p.a));
+      sg.drawImage(p.img, p.a, 0, gw, H, dx, 0, gw, H);
       return [i * frameW, 0, frameW, H];
     });
     this.textures.remove(texKey);
@@ -361,6 +401,73 @@ export class SurvivorScene extends Phaser.Scene {
       console.info(`[${texKey}] frames frente/lado/espaldas:`, JSON.stringify(rects));
     }
     if (opts.walk) this.buildWalkFrames(texKey, sheet, rects);
+  }
+
+  // Separa 3 poses por manchas de píxeles conectados (ver registerThreePoseFrames). Devuelve las
+  // poses ordenadas de izquierda a derecha, cada una en su propio lienzo, o null si no hay 3 claras.
+  splitPosesByComponents(data, W, H) {
+    const label = new Int32Array(W * H).fill(-1);
+    const comps = [];
+    const stack = [];
+    for (let i = 0; i < W * H; i++) {
+      if (label[i] >= 0 || data[i * 4 + 3] <= 20) continue;
+      const id = comps.length;
+      const comp = { id, n: 0, minX: W, maxX: 0, sx: 0, pixels: [] };
+      comps.push(comp);
+      label[i] = id;
+      stack.push(i);
+      while (stack.length) {
+        const k = stack.pop();
+        const x = k % W;
+        const y = (k - x) / W;
+        comp.n++;
+        comp.sx += x;
+        comp.pixels.push(k);
+        if (x < comp.minX) comp.minX = x;
+        if (x > comp.maxX) comp.maxX = x;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const nx = x + ox;
+            const ny = y + oy;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            const nk = ny * W + nx;
+            if (label[nk] >= 0 || data[nk * 4 + 3] <= 20) continue;
+            label[nk] = id;
+            stack.push(nk);
+          }
+        }
+      }
+    }
+    const total = comps.reduce((a, c) => a + c.n, 0);
+    const main = comps.slice().sort((a, b) => b.n - a.n).slice(0, 3);
+    if (main.length < 3 || main[2].n < total * 0.12) return null;
+    main.sort((a, b) => a.sx / a.n - b.sx / b.n);
+    // Trocitos sueltos: con la pose cuyo centro esté más cerca.
+    comps.forEach(c => {
+      if (main.includes(c)) return;
+      const cx = c.sx / c.n;
+      const near = main.reduce((best, m) => (Math.abs(m.sx / m.n - cx) < Math.abs(best.sx / best.n - cx) ? m : best));
+      near.pixels.push(...c.pixels);
+      near.minX = Math.min(near.minX, c.minX);
+      near.maxX = Math.max(near.maxX, c.maxX);
+    });
+    return main.map(m => {
+      const out = document.createElement('canvas');
+      out.width = W;
+      out.height = H;
+      const og = out.getContext('2d');
+      const img = og.createImageData(W, H);
+      // Centro del cuerpo: media de las columnas de la parte de arriba (cabeza y tronco).
+      let sum = 0;
+      let cnt = 0;
+      const topLimit = H * 0.6;
+      m.pixels.forEach(k => {
+        img.data.set(data.subarray(k * 4, k * 4 + 4), k * 4);
+        if (k / W < topLimit) { sum += k % W; cnt++; }
+      });
+      og.putImageData(img, 0, 0);
+      return { img: out, a: m.minX, b: m.maxX, cx: cnt ? sum / cnt : (m.minX + m.maxX) / 2 };
+    });
   }
 
   // Pasos de andar a partir de las 3 poses estáticas, moviendo solo la zona de las piernas (el 38 %
@@ -492,6 +599,9 @@ export class SurvivorScene extends Phaser.Scene {
     // Jefes con 3 poses (frente, lado, espaldas): Operador Corrupto e Inspector.
     this.registerThreePoseFrames('corrupt_operator_img');
     this.registerThreePoseFrames('inspector_img', { walk: true });
+    this.registerThreePoseFrames('rabito_img', { walk: true }); // Rabito (mini-jefe de la tarde)
+    this.registerThreePoseFrames('limpiesa_img', { walk: true }); // Técnico de limpieza (mini-jefe de la tarde)
+    this.registerThreePoseFrames('mantenimiento_img', { walk: true }); // Jefe de mantenimiento (final de la tarde)
     // Andar de cada personaje: <key>_down, <key>_up y <key>_side (data/characters.js → sprites).
     getCharacterSpriteSets().forEach(sp => {
       ['down', 'up', 'side'].forEach(dir => {
@@ -509,6 +619,7 @@ export class SurvivorScene extends Phaser.Scene {
       { key: 'catOrange_walk', prefix: 'catOrange', rate: 10 },
       { key: 'catGray_walk', prefix: 'catGray', rate: 10 },
       { key: 'mutantRat_walk', prefix: 'mutantRat', rate: 11 },
+      { key: 'rat2_walk', prefix: 'rat2', rate: 11 },
       { key: 'thief_walk', prefix: 'thief', rate: 7 },
       { key: 'logistics_walk', prefix: 'logistics', rate: 6 },
       { key: 'foreman_walk', prefix: 'foreman', rate: 5 },
@@ -589,7 +700,7 @@ export class SurvivorScene extends Phaser.Scene {
     // Logros: tiempo sin daño, nivel y comprobación cada segundo (systems/achievements.js).
     this.updateAchievements(dt);
     // Informe del turno (?debug=1): daño recibido y curado.
-    this.updateRunReport();
+    this.updateRunReport(dt);
     if (!this.updatePlayer(st, dt)) return this.updateHUD();
     this.updateFrenzy(st, dt);
     this.updateEnemySpawning(dt);
@@ -790,6 +901,7 @@ Object.assign(
   MapEventMethods,
   EvacuationMethods,
   PopupEventMethods,
+  BossSpeechMethods,
   AchievementMethods,
   RunReportMethods
 );

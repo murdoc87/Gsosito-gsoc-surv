@@ -1,14 +1,14 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=81';
-import { AudioSys } from '../../audio.js?v=81';
-import { getXpValueByTier } from '../../data/enemies.js?v=81';
-import { ZDRINK } from '../../data/powerups.js?v=81';
-import { getParteMult } from '../../data/inspector.js?v=81';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=81';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=81';
-import { track } from '../../achievements.js?v=81';
+import Phaser from '../../phaser.js?v=95';
+import { AudioSys } from '../../audio.js?v=95';
+import { getXpValueByTier } from '../../data/enemies.js?v=95';
+import { ZDRINK } from '../../data/powerups.js?v=95';
+import { getParteMult } from '../../data/inspector.js?v=95';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=95';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=95';
+import { track } from '../../achievements.js?v=95';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -24,6 +24,8 @@ const SCRAP_DROP_CHANCE = 0.09;
 
 export const CombatMethods = {
   // opts.noCrit: daño que nunca es crítico (bomba, onda de Revivir).
+  // opts.source: quién hace el daño, para el informe del turno (id del arma, 'bomb', 'revive'...).
+  //   Sin él, el arma que se está actualizando (this._dmgSource, ver updatePlayerWeapons).
   damageEnemy(enemy, dmg, opts = {}) {
     if (!enemy.active) return;
     const eData = enemy.getData('enemy');
@@ -39,6 +41,8 @@ export const CombatMethods = {
     }
     // Escudo temporal (p. ej. la sobrecarga del Operador Corrupto).
     if (eData.damageTakenMult != null) dmg = Math.max(1, Math.round(dmg * eData.damageTakenMult));
+    const source = opts.source || this._dmgSource || 'other';
+    this.reportDamageDealt(source, dmg, eData.hp, isCrit, eData);
     eData.hp -= dmg;
 
     if (eData.isBoss) {
@@ -70,6 +74,7 @@ export const CombatMethods = {
       }
 
       this.kills++;
+      this.reportKill(source, eData);
       // Frenesí (solo personajes que lo tienen): cada baja llena la barra.
       if (this.frenzyCfg) this.addFrenzy(this.frenzyCfg.perKill);
       track('kill', {
@@ -134,7 +139,8 @@ export const CombatMethods = {
         const pMed = 0.009 * luck;
         const pMag = pMed + 0.005 * luck;
         const pDrink = pMag + ZDRINK.dropChance * luck;
-        const pBomb = pDrink + 0.0022 * luck;
+        // Bomba: 0,1 % por baja × suerte (antes 0,22 %: hacía ~1/4 de todo el daño del turno).
+        const pBomb = pDrink + 0.001 * luck;
         const r = Math.random();
         if (r < pMed) {
           const med = this.gems.create(enemy.x, enemy.y, 'medkit').setDepth(getWorldEntityDepth(enemy.y, -5));
@@ -239,6 +245,7 @@ export const CombatMethods = {
   // feedback (temblor, sonido, texto) y muerte / expulsión de la sala CRA.
   damagePlayer(rawDamage, opts = {}) {
     if (this.gameState !== 'PLAYING') return false;
+    if (this._debugGod) return false; // menú de pruebas (?debug=1, tecla M): invulnerable
     const st = this.player.getData('stats');
     if (!st || st.invulnTimer > 0) return false;
 
@@ -294,7 +301,7 @@ export const CombatMethods = {
       const dist = Math.sqrt(dsq) || 1;
       enemy.x += (dx / dist) * push;
       enemy.y += (dy / dist) * push;
-      this.damageEnemy(enemy, eData.isBoss ? Math.round(waveDamage * 0.55) : waveDamage, { noCrit: true });
+      this.damageEnemy(enemy, eData.isBoss ? Math.round(waveDamage * 0.55) : waveDamage, { noCrit: true, source: 'revive' });
     });
     // damageEnemy puede haber terminado el nivel (Coloso) y vaciado los grupos: se recorre una copia.
     [...this.enemyProjectiles.getChildren()].forEach(p => {

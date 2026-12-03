@@ -2,9 +2,10 @@
 // GUION DEL TURNO DE TARDE (14:00 – 22:00)
 // Dentro de la nave logística (mapa 'factory': data/factory.js). Es el guion del turno de día
 // estirado ×1,25: el mismo ritmo, pero el Jefe Supremo llega a los 15:00 y la horda mortal a los
-// 18:00. Sin gatos: empieza con ratas, y aparece el personal de limpieza (deja un rastro de agua que
-// ralentiza). El resto de enemigos, de momento, son los del día. Las explicaciones de cada campo
-// están en js/data/shifts/index.js.
+// 18:00. Sin gatos: empieza con las ratas de siempre (rat.png) y al rato llegan las ratas de la nave
+// (rat2, img/Enemies/rat_2.png), que van sustituyéndolas, igual que en el día las ratas a los gatos.
+// También aparece el personal de limpieza (deja un rastro de agua que ralentiza). El resto de
+// enemigos, de momento, son los del día. Las explicaciones de cada campo están en js/data/shifts/index.js.
 
 export const AFTERNOON_SHIFT = {
   // Mapa del turno: 'city' (ciudad, data/floor.js) o 'factory' (nave logística, data/factory.js).
@@ -16,11 +17,11 @@ export const AFTERNOON_SHIFT = {
   toughness: { from: 60, to: 300, hpMult: 1.4, damageMult: 1.25 },
 
   waves: [
-    { until: 75,  mix: { mutantRat: 1 } },                                      // 0:00 solo ratas
-    { until: 150, mix: { mutantRat: 6, cleaner: 3 } },                          // 1:15 + limpieza
-    { until: 225, mix: { mutantRat: 4, cleaner: 3, crow: 3 } },                 // 2:30 + cuervos
-    { until: 300, mix: { mutantRat: 3, cleaner: 2, crow: 3, thief: 3 } },       // 3:45 + ladrones (1ª horda)
-    { until: 410, mix: { mutantRat: 2, cleaner: 2, crow: 3, thief: 3, logistics: 3 } }, // 5:00 + logística
+    { until: 75,  mix: { mutantRat: 1 } },                                            // 0:00 solo ratas
+    { until: 150, mix: { mutantRat: 4, rat2: 3, cleaner: 3 } },                       // 1:15 + ratas de la nave y limpieza
+    { until: 225, mix: { mutantRat: 2, rat2: 3, cleaner: 3, crow: 3 } },              // 2:30 + cuervos
+    { until: 300, mix: { mutantRat: 1, rat2: 3, cleaner: 2, crow: 3, thief: 3 } },    // 3:45 + ladrones (1ª horda)
+    { until: 410, mix: { rat2: 2, cleaner: 2, crow: 3, thief: 3, logistics: 3 } },    // 5:00 + logística (ya solo las de la nave)
     { until: 525, mix: { cleaner: 2, crow: 2, thief: 3, logistics: 3, forklift: 1 } },  // 6:50 + carretillas
     { until: 640, mix: { cleaner: 2, thief: 2, logistics: 3, forklift: 3, foreman: 3 } }, // 8:45 + capataces
     { until: 750, mix: { cleaner: 1, crow: 1, logistics: 2, forklift: 3, foreman: 3, execSuit: 3 } }, // 10:40 + trajeados
@@ -29,7 +30,7 @@ export const AFTERNOON_SHIFT = {
 
   // Estructura en tres tercios de 5 minutos, cada uno cerrado por un jefe (data/shiftBosses.js),
   // con una horda a mitad de los dos primeros:
-  //   3:00 horda · 5:00 Técnico de limpieza · 7:30 horda · 10:00 Rabito · 15:00 Mantenimiento
+  //   3:00 horda · 5:00 Técnico de limpieza · 7:30 horda · 10:00 Rabito · 15:00 Jefe de mantenimiento
   timeline: [
     { at: 180,  type: 'horde', id: 'first' },
     { at: 300,  type: 'miniBoss', boss: 'cleanerTech' },
