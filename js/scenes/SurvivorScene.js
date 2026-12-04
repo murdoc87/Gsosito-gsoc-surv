@@ -1,54 +1,54 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=95';
-import { AudioSys } from '../audio.js?v=95';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=95';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=95';
-import { loadMeta } from '../meta.js?v=95';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=95';
-import { buildAllTextures } from '../textures.js?v=95';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=95';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=95';
-import { buildShiftBossTextures } from '../shiftBossTextures.js?v=95';
-import { getParteMult } from '../data/inspector.js?v=95';
-import { FLOOR } from '../data/floor.js?v=95';
-import { ZDRINK } from '../data/powerups.js?v=95';
-import { installFrameLimiter } from '../frameLimiter.js?v=95';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=95';
-import { RunMethods } from './systems/run.js?v=95';
-import { UiMethods } from './systems/ui.js?v=95';
-import { HudMethods } from './systems/hud.js?v=95';
-import { InputMethods } from './systems/input.js?v=95';
-import { LevelUpMethods } from './systems/levelup.js?v=95';
-import { WeaponMethods } from './systems/weapons.js?v=95';
-import { CombatMethods } from './systems/combat.js?v=95';
-import { EnemyMethods } from './systems/enemies.js?v=95';
-import { BossMethods } from './systems/bosses.js?v=95';
-import { DimensionMethods } from './systems/dimension.js?v=95';
-import { CrowdMethods } from './systems/crowd.js?v=95';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=95';
-import { DebugMethods } from './systems/debug.js?v=95';
-import { FloorMethods } from './systems/floor.js?v=95';
-import { FactoryFloorMethods } from './systems/factoryFloor.js?v=95';
-import { FactoryPropMethods } from './systems/factoryProps.js?v=95';
-import { FrenzyMethods } from './systems/frenzy.js?v=95';
-import { WaterTrailMethods } from './systems/waterTrail.js?v=95';
-import { ShiftBossMethods } from './systems/shiftBosses.js?v=95';
-import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=95';
-import { PropMethods } from './systems/props.js?v=95';
-import { PuppetMethods } from './systems/puppet.js?v=95';
-import { InspectorMethods } from './systems/inspector.js?v=95';
-import { MapEventMethods } from './systems/mapEvents.js?v=95';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=95';
-import { PopupEventMethods } from './systems/eventPopup.js?v=95';
-import { BossSpeechMethods } from './systems/bossSpeech.js?v=95';
-import { POPUP } from '../data/mapEvents.js?v=95';
-import { AchievementMethods } from './systems/achievements.js?v=95';
-import { RunReportMethods } from './systems/runReport.js?v=95';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=95';
-import { applyStartingWeapon } from '../data/upgrades.js?v=95';
-import { CHARACTERS, getCharacterSpriteSets } from '../data/characters.js?v=95';
-import { getSelectedCharacter } from '../achievements.js?v=95';
+import Phaser from '../phaser.js?v=98';
+import { AudioSys } from '../audio.js?v=98';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=98';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=98';
+import { loadMeta } from '../meta.js?v=98';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=98';
+import { buildAllTextures } from '../textures.js?v=98';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=98';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=98';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=98';
+import { getParteMult } from '../data/inspector.js?v=98';
+import { FLOOR } from '../data/floor.js?v=98';
+import { ZDRINK } from '../data/powerups.js?v=98';
+import { installFrameLimiter } from '../frameLimiter.js?v=98';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=98';
+import { RunMethods } from './systems/run.js?v=98';
+import { UiMethods } from './systems/ui.js?v=98';
+import { HudMethods } from './systems/hud.js?v=98';
+import { InputMethods } from './systems/input.js?v=98';
+import { LevelUpMethods } from './systems/levelup.js?v=98';
+import { WeaponMethods } from './systems/weapons.js?v=98';
+import { CombatMethods } from './systems/combat.js?v=98';
+import { EnemyMethods } from './systems/enemies.js?v=98';
+import { BossMethods } from './systems/bosses.js?v=98';
+import { DimensionMethods } from './systems/dimension.js?v=98';
+import { CrowdMethods } from './systems/crowd.js?v=98';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=98';
+import { DebugMethods } from './systems/debug.js?v=98';
+import { FloorMethods } from './systems/floor.js?v=98';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=98';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=98';
+import { FrenzyMethods } from './systems/frenzy.js?v=98';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=98';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=98';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=98';
+import { PropMethods } from './systems/props.js?v=98';
+import { PuppetMethods } from './systems/puppet.js?v=98';
+import { InspectorMethods } from './systems/inspector.js?v=98';
+import { MapEventMethods } from './systems/mapEvents.js?v=98';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=98';
+import { PopupEventMethods } from './systems/eventPopup.js?v=98';
+import { BossSpeechMethods } from './systems/bossSpeech.js?v=98';
+import { POPUP } from '../data/mapEvents.js?v=98';
+import { AchievementMethods } from './systems/achievements.js?v=98';
+import { RunReportMethods } from './systems/runReport.js?v=98';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=98';
+import { applyStartingWeapon } from '../data/upgrades.js?v=98';
+import { CHARACTERS, getCharacterSpriteSets } from '../data/characters.js?v=98';
+import { getSelectedCharacter } from '../achievements.js?v=98';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -79,7 +79,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.load.image('dim_portal_img', 'img/World/dim_portal.png');
     this.load.image('dim_door_img', 'img/World/dim_door.png'); // puerta de salida al derrotar al jefe final
     this.load.image('corrupt_operator_img', 'img/Bosses/corrupt_operator.png');
-    this.load.image('inspector_img', 'img/Bosses/inspector.png');
+    this.load.image('inspector_img', 'img/Bosses/inspector.png'); // Técnico Owlen (tarde)
+    this.load.image('rrhh_img', 'img/Bosses/rrhh.png');           // Chicote (jefe final del día)
     this.load.image('rabito_img', 'img/Bosses/rabito.png');
     this.load.image('limpiesa_img', 'img/Bosses/limpiesa.png');
     // Sin barrera en la mano: la barrera se dibuja aparte (la sujeta y es la misma que golpea).
@@ -599,6 +600,7 @@ export class SurvivorScene extends Phaser.Scene {
     // Jefes con 3 poses (frente, lado, espaldas): Operador Corrupto e Inspector.
     this.registerThreePoseFrames('corrupt_operator_img');
     this.registerThreePoseFrames('inspector_img', { walk: true });
+    this.registerThreePoseFrames('rrhh_img', { walk: true }); // Chicote
     this.registerThreePoseFrames('rabito_img', { walk: true }); // Rabito (mini-jefe de la tarde)
     this.registerThreePoseFrames('limpiesa_img', { walk: true }); // Técnico de limpieza (mini-jefe de la tarde)
     this.registerThreePoseFrames('mantenimiento_img', { walk: true }); // Jefe de mantenimiento (final de la tarde)
@@ -759,7 +761,24 @@ export class SurvivorScene extends Phaser.Scene {
     this.updatePartes(st, dt);
     const speed = st.speed * (st.zdrinkTimer > 0 ? ZDRINK.speedMult : 1) *
       getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1) * (this._waterSlowMult || 1);
-    this.player.setVelocity(mx * speed, my * speed);
+    // Paralizado (Técnico Owlen, "Asistencia técnica Nivel 3"): no se mueve ni dispara, pero recibe daño.
+    if (st.paralyzeTimer > 0) {
+      st.paralyzeTimer = Math.max(0, st.paralyzeTimer - dt);
+      mx = 0;
+      my = 0;
+      if (st.paralyzeTimer > 0) this.player.setTint(Math.floor(st.paralyzeTimer * 10) % 2 ? 0xfde047 : 0xfffbeb);
+      else this.player.clearTint();
+    }
+    let vx = mx * speed;
+    let vy = my * speed;
+    // Empujón (Técnico Owlen, "Prueba de megafonía"): durante st.knockback.t manda su velocidad; la
+    // física sigue chocando con obstáculos y paredes.
+    if (st.knockback && st.knockback.t > 0) {
+      st.knockback.t -= dt;
+      vx = st.knockback.vx;
+      vy = st.knockback.vy;
+    }
+    this.player.setVelocity(vx, vy);
     this.updateZdrink(st, dt, mx !== 0 || my !== 0);
 
     if (this.inCraDimension && this.dimensionRoomBounds) {

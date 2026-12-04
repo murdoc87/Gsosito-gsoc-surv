@@ -30,12 +30,12 @@ export const AFTERNOON_SHIFT = {
 
   // Estructura en tres tercios de 5 minutos, cada uno cerrado por un jefe (data/shiftBosses.js),
   // con una horda a mitad de los dos primeros:
-  //   3:00 horda · 5:00 Técnico de limpieza · 7:30 horda · 10:00 Rabito · 15:00 Jefe de mantenimiento
+  //   3:00 horda · 5:00 Técnico de limpieza · 7:30 horda · 10:00 Técnico Owlen · 15:00 Jefe de mantenimiento
   timeline: [
     { at: 180,  type: 'horde', id: 'first' },
     { at: 300,  type: 'miniBoss', boss: 'cleanerTech' },
     { at: 450,  type: 'horde', id: 'second' },
-    { at: 600,  type: 'miniBoss', boss: 'rabito' },
+    { at: 600,  type: 'miniBoss', boss: 'owlenTech' },
     // Final del turno: el Jefe Supremo a los 15:00...
     { at: 900,  type: 'finalBoss', boss: 'maintenance' },
     // ...y si sigue vivo a los 18:00, la horda mortal.

@@ -2,11 +2,11 @@
 // Armas del jugador: pool de proyectiles, bucle de disparo y utilidades compartidas (bomba, drones).
 // El comportamiento de cada arma está en su ficha: js/weapons/*.js (registro en js/weapons/index.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=95';
-import { ZDRINK } from '../../data/powerups.js?v=95';
-import { getParteMult } from '../../data/inspector.js?v=95';
-import { getWorldEntityDepth } from '../../utils.js?v=95';
-import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=95';
+import { AudioSys } from '../../audio.js?v=98';
+import { ZDRINK } from '../../data/powerups.js?v=98';
+import { getParteMult } from '../../data/inspector.js?v=98';
+import { getWorldEntityDepth } from '../../utils.js?v=98';
+import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=98';
 
 export const WeaponMethods = {
   // ---------------------------------------------------------------------------
@@ -118,6 +118,8 @@ export const WeaponMethods = {
   // Temporizadores y disparo de todas las armas del jugador: cada arma del registro (js/weapons/)
   // que llevas hace su update(). Así un arma nueva solo necesita su ficha.
   updatePlayerWeapons(st, dt, enemies) {
+    // Paralizado (Técnico Owlen): no ataca hasta que se le pase.
+    if (st.paralyzeTimer > 0) return;
     // ZDRINK multiplica la cadencia de todas las armas mientras dura.
     // y el parte "Retraso en el puesto" del Inspector la reduce.
     // El Frenesí (personajes con frenzy en data/characters.js) también la sube mientras dura.

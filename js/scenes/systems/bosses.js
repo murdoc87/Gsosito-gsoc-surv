@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=95';
-import { AudioSys } from '../../audio.js?v=95';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=95';
+import Phaser from '../../phaser.js?v=98';
+import { AudioSys } from '../../audio.js?v=98';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=98';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
@@ -44,18 +44,22 @@ const smoothstep = (k) => k * k * (3 - 2 * k);
 //   giantSaw    [mín, máx] segundos entre ataques de sierras gigantes
 //   giantCount  sierras gigantes por ataque · giantAim: 'player' (hacia ti, con algo de error) o
 //               'random' (direcciones al azar) · giantScale: tamaño de la sierra gigante
+//   phase2      opcional: variante cuyos ataques, tinte y tamaño toma al bajar del 50 % de vida
+//               ("2º pesaje"; ver updateTolcrapPhase)
 export const TOLCRAP_VARIANTS = {
+  // Turno de día (5:00): un solo Tolcrap. Con más del 50 % de vida es el 1º pesaje; por debajo pasa
+  // al 2º pesaje (los ataques, el tinte rojizo y el tamaño de 'heavy'). Antes eran dos combates
+  // (5:00 con vida 0.6 y 8:30 con 1.15); ahora uno solo con vida 1.0.
   normal: {
     name: 'MINI BOSS · TOLCRAP 1º PESAJE', announce: '⚠️ TOLCRAP HA APARECIDO!',
-    // Equilibrado con simulaciones (2/12/2026): antes hpMult 0.85, sierras cada 2.6 s y gigantes cada
-    // 2.4-4.4 s; caía en solo 6 de 24 partidas y a menudo se juntaba con el 2º Tolcrap.
-    hpMult: 0.6, damage: 32, speed: 45, xp: 140, scale: 1, tint: null,
+    hpMult: 1.0, damage: 32, speed: 45, xp: 260, scale: 1, tint: null, phase2: 'heavy',
     sawInterval: 3.2, sawPattern: 'cone', giantSaw: [3.0, 5.2], giantCount: 1, giantAim: 'player', giantScale: 2.15
   },
+  // 2º pesaje (la fase 2 del Tolcrap del día; también se puede lanzar solo desde el menú de pruebas).
   heavy: {
     name: 'MINI BOSS · TOLCRAP 2º PESAJE', announce: '⚠️ ¡TOLCRAP HA REGRESADO!',
     // Distinto del 1º: pulsos de sierras en todas direcciones y 2 sierras gigantes (más grandes) al
-    // azar, en lugar del abanico y la gigante apuntada. Vida 1.15 (antes 1.3).
+    // azar, en lugar del abanico y la gigante apuntada.
     hpMult: 1.15, damage: 38, speed: 45, xp: 200, scale: 1.15, tint: 0xf87171,
     sawInterval: 2.4, sawPattern: 'ring', ringCount: 12, giantSaw: [2.2, 3.6], giantCount: 2, giantAim: 'random', giantScale: 2.6
   }
@@ -100,6 +104,7 @@ export const BossMethods = {
       giantAim: v.giantAim || 'player',
       giantScale: v.giantScale || 2.15,
       orbCd: 0,
+      phase2Variant: v.phase2 || null, // ver updateTolcrapPhase
       spawnedAt: this.elapsedTime // para el logro "Desguace exprés"
     });
 
@@ -107,6 +112,37 @@ export const BossMethods = {
     AudioSys.hordeAlert();
     this.addFloatingText(this.player.x, this.player.y - 38, v.announce, '#facc15');
     return boss;
+  },
+
+  // Al bajar del 50 % de vida, el Tolcrap pasa a su 2º pesaje (TOLCRAP_VARIANTS[phase2]): nombre,
+  // daño, tinte rojizo, tamaño y ataques de esa variante. Se llama cada frame desde updateEnemies.
+  updateTolcrapPhase(boss, eData) {
+    if (!eData.phase2Variant || eData.hp > eData.maxHp * 0.5) return;
+    const v = TOLCRAP_VARIANTS[eData.phase2Variant];
+    eData.phase2Variant = null;
+    if (!v) return;
+    Object.assign(eData, {
+      name: v.name,
+      damage: v.damage,
+      tolcrapVariant: 'heavy',
+      baseTint: v.tint,
+      baseScale: v.scale,
+      sawInterval: v.sawInterval,
+      sawPattern: v.sawPattern || 'cone',
+      ringCount: v.ringCount || 12,
+      giantSaw: v.giantSaw,
+      giantCount: v.giantCount || 1,
+      giantAim: v.giantAim || 'player',
+      giantScale: v.giantScale || 2.15,
+      sawTimer: 0.6,
+      giantSawTimer: 1.2,
+      box: null // la caja de choque se recalcula con el nuevo tamaño
+    });
+    if (v.tint != null) boss.setTint(v.tint);
+    this.cameras.main.flash(220, 255, 90, 90, false);
+    this.cameras.main.shake(200, 0.008);
+    AudioSys.hordeAlert();
+    this.bossSay(boss, '⚖️ ¡SEGUNDO PESAJE!', '#f87171');
   },
 
   getTolcrapBaseTexture() {

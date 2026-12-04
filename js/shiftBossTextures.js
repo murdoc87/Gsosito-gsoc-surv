@@ -231,6 +231,18 @@ function scrapHubcap() {
   return outlined(c);
 }
 
+// Mandarina (partículas de ¡VITAMINA!): naranja con brillo y hojita verde.
+function mandarin() {
+  const { c, g } = canvas(12, 12);
+  circle(g, 6, 7, 5, '#ea580c');
+  circle(g, 6, 7, 4, '#f97316');
+  circle(g, 5, 6, 2, '#fdba74');
+  rect(g, 4, 5, 1, 1, '#fff7ed');
+  rect(g, 6, 1, 1, 2, '#3f6212');
+  rect(g, 7, 1, 3, 2, '#65a30d');
+  return outlined(c, '#7c2d12');
+}
+
 // Cubo de fregar azul con asa metálica y agua salpicando por arriba.
 function bucketPail() {
   const { c, g } = canvas(16, 18);
@@ -311,6 +323,7 @@ export function buildShiftBossTextures(scene) {
   add('scrap_hubcap', scrapHubcap);
   add('paella_pan', paella);
   add('bucket_pail', bucketPail);
+  add('mandarin', mandarin);
   add('tool_wrench', wrench);
   add('player_skeleton', skeleton);
 }

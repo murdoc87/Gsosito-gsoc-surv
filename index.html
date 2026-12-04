@@ -14,7 +14,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=95">
+		<link rel="stylesheet" href="css/style.css?v=98">
 	</head>
 	<body>
 
@@ -103,8 +103,8 @@
 
 				<!-- Pestañas de la Tienda (ui.js → setShopTab) -->
 				<div class="achv-tabs shop-tabs" role="tablist">
-					<button type="button" class="achv-tab is-active" data-shop-tab="upgrades" role="tab" aria-selected="true">🥤 Mejoras</button>
-					<button type="button" class="achv-tab" data-shop-tab="weapons" role="tab" aria-selected="false">🔫 Armas Chang Choo Yo</button>
+					<button type="button" class="achv-tab is-active" data-shop-tab="upgrades" role="tab" aria-selected="true"><span class="shop-tab-icon">🥤</span><span>MEJORAS</span></button>
+					<button type="button" class="achv-tab" data-shop-tab="weapons" role="tab" aria-selected="false"><span class="shop-tab-icon">🔫</span><span>ARMAS CHANG CHOO YO</span></button>
 				</div>
 
 				<div id="shop-tab-upgrades" class="vending-layout">
@@ -120,9 +120,23 @@
 				</div>
 
 				<div id="shop-tab-weapons" class="shop-coming-soon hidden">
-					<div class="shop-coming-soon-icon">🔫</div>
-					<div class="shop-coming-soon-title">ARMAS CHANG CHOO YO</div>
-					<div class="shop-coming-soon-text">Próximamente</div>
+					<div class="shop-cs-hero">
+						<div class="shop-coming-soon-icon">🔫</div>
+						<div class="shop-cs-heading">
+							<div class="shop-coming-soon-kicker">Importación directa</div>
+							<div class="shop-coming-soon-title">ARMAS CHANG CHOO YO</div>
+							<div class="shop-coming-soon-sub">Nuevo arsenal en camino. ¡Vuelve pronto, operador!</div>
+						</div>
+					</div>
+					<div class="shop-cs-grid" aria-hidden="true">
+						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
+						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
+						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
+						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
+						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
+						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
+					</div>
+					<div class="shop-coming-soon-text">PRÓXIMAMENTE</div>
 				</div>
 			</div>
 		</div>
@@ -350,6 +364,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=95"></script>
+		<script type="module" src="js/game.js?v=98"></script>
 	</body>
 </html>

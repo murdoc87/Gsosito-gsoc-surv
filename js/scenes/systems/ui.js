@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=95';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=95';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=95';
-import { LEVELS } from '../../data/levels.js?v=95';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=95';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=95';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=95';
+import { AudioSys } from '../../audio.js?v=98';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=98';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=98';
+import { LEVELS } from '../../data/levels.js?v=98';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=98';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=98';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=98';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 const RESET_TEXTS = {
@@ -632,7 +632,7 @@ export const UiMethods = {
         <span class="vending-slot-icon">${upg.icon || '⚙️'}</span>
         <span class="vending-slot-name">${upg.name}</span>
         <span class="vending-slot-price${isMax ? ' is-max' : ''}">
-          ${isMax ? 'MÁX' : `<img src="img/Items/chapa.png" alt="" width="11" height="11" style="image-rendering:pixelated;">${cost}`}
+          ${isMax ? 'MÁX' : `<img src="img/Items/chapa.png" alt="" width="14" height="14" style="image-rendering:pixelated;">${cost}`}
         </span>
       `;
 
@@ -665,18 +665,19 @@ export const UiMethods = {
           <div>
             <div class="vending-inspector-title">${selectedUpg.name}</div>
             <div class="vending-inspector-level">NIVEL ${selLvl} / ${selectedUpg.maxLevel}</div>
+            <div class="vending-level-pips" aria-hidden="true">${Array.from({ length: selectedUpg.maxLevel }, (_, i) => `<span class="${i < selLvl ? 'is-on' : ''}"></span>`).join('')}</div>
           </div>
         </div>
-        <p class="vending-inspector-desc" style="margin-top: 10px;">${selectedUpg.desc}</p>
-        <div class="vending-inspector-stat" style="margin-top: 8px;">
+        <p class="vending-inspector-desc">${selectedUpg.desc}</p>
+        <div class="vending-inspector-stat">
           <div>${selectedUpg.effectLabel(selectedUpg.perLevel)}</div>
-          <div style="color: #facc15; margin-top: 3px; font-size: 11.5px;">${selectedUpg.getCurrentBonusLabel(getShopBonus(meta.levels, selectedUpg.id))}</div>
+          <div class="vending-inspector-bonus">${selectedUpg.getCurrentBonusLabel(getShopBonus(meta.levels, selectedUpg.id))}</div>
         </div>
         <div class="vending-cost-banner">
           ${
             selIsMax
               ? '<span>MEJORA COMPLETADA</span>'
-              : `<img src="img/Items/chapa.png" alt="" width="15" height="15" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>${surchargePct > 0 ? `<small class="vending-surcharge">+${surchargePct} % por compras realizadas</small>` : ''}`
+              : `<img src="img/Items/chapa.png" alt="" width="20" height="20" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>${surchargePct > 0 ? `<small class="vending-surcharge">+${surchargePct} % por compras realizadas</small>` : ''}`
           }
         </div>
       </div>

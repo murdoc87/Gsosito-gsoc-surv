@@ -8,13 +8,13 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=95';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=95';
-import { isEvolved } from '../../data/evolutions.js?v=95';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=95';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=95';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=95';
-import { HORDES } from '../../data/hordes.js?v=95';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=98';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=98';
+import { isEvolved } from '../../data/evolutions.js?v=98';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=98';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=98';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=98';
+import { HORDES } from '../../data/hordes.js?v=98';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
@@ -48,7 +48,7 @@ const DEBUG_ACTIONS = [
     group: 'Cualquier jefe', label: SHIFT_BOSSES[id].name.replace('MINI BOSS · ', ''),
     run: (s) => s.spawnShiftBoss(id, ...near(s, 260, -40))
   })),
-  { group: 'Cualquier jefe', label: 'Inspector de OWLEN', run: (s) => s.spawnInspectorBoss(...near(s, 260, -40)) },
+  { group: 'Cualquier jefe', label: 'Chicote (jefe final del día)', run: (s) => s.spawnInspectorBoss(...near(s, 260, -40)) },
   {
     group: 'Cualquier jefe', key: 'O', label: 'Portal a la sala CRA (Operador Corrupto)',
     when: (s) => inRun(s) && !(s.dimensionPortalSprite && s.dimensionPortalSprite.active),

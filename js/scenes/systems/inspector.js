@@ -1,5 +1,6 @@
 // @ts-nocheck
-// Inspector de EULEN: jefe final del turno de día ("Auditoría sorpresa"). Ajustes en data/inspector.js.
+// CHICOTE: jefe final del turno de día ("Auditoría sorpresa"; antes el Inspector de OWLEN, con los
+// mismos ataques). Gráfico: img/Bosses/rrhh.png. Ajustes en data/inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 //
 // No pega mucho: te pone PARTES (penalizaciones temporales), te estampa sellos DENEGADO, te exige
@@ -9,10 +10,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=95';
-import { AudioSys } from '../../audio.js?v=95';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=95';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=95';
+import Phaser from '../../phaser.js?v=98';
+import { AudioSys } from '../../audio.js?v=98';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=98';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=98';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -22,6 +23,10 @@ const MAX_FX = 220;
 
 const pi = (eData) => (eData.ai.phase === 2 ? 1 : 0);
 
+// Mano con los papeles en cada pose de img/Bosses/rrhh.png [x, y], en px desde el centro del dibujo
+// (mirando a la derecha): de ahí salen las hojas de "Parte de incidencia".
+const CHICOTE_PAPER_HAND = { front: [-23, -10], side: [12, -12], back: [28, -13] };
+
 export const InspectorMethods = {
   // ---------------------------------------------------------------------------
   // APARICIÓN Y LIMPIEZA
@@ -30,13 +35,17 @@ export const InspectorMethods = {
   spawnInspectorBoss(x = null, y = null) {
     const pos = (typeof x === 'number' && typeof y === 'number') ? { x, y } : this.computeCutOffSpawnPosition(0, 1);
     const diff = 1 + this.elapsedTime / 270;
-    const hasPoses = this.hasValidTexture('inspector_img') && this.textures.get('inspector_img').has('front');
-    const texKey = hasPoses ? 'inspector_img' : 'inspector_boss';
+    // Chicote (rrhh.png); si no cargase, el dibujo del Inspector o el generado por código.
+    const posesOf = (k) => this.hasValidTexture(k) && this.textures.get(k).has('front');
+    const poseKey = posesOf('rrhh_img') ? 'rrhh_img' : (posesOf('inspector_img') ? 'inspector_img' : null);
+    const hasPoses = Boolean(poseKey);
+    const texKey = poseKey || 'inspector_boss';
     const boss = this.enemies.create(pos.x, pos.y, texKey, hasPoses ? 'front' : undefined)
       .setDepth(getEnemyDepth({ y: pos.y }, true));
     const maxHp = Math.round(INSPECTOR.baseHp * Math.max(1, diff));
     boss.setData('enemy', {
-      name: 'INSPECTOR DE OWLEN',
+      name: 'CHICOTE',
+      paperHand: poseKey === 'rrhh_img' ? CHICOTE_PAPER_HAND : null,
       hp: maxHp,
       maxHp,
       speed: INSPECTOR.speed[0],
@@ -68,7 +77,7 @@ export const InspectorMethods = {
 
     AudioSys.hordeAlert();
     this.cameras.main.shake(220, 0.01);
-    this.showHordeBanner('📋 ¡INSPECCIÓN TECNICA SORPRESA! 📋', '#facc15');
+    this.showHordeBanner('📋 ¡CHICOTE HA LLEGADO! 📋', '#facc15');
     this.bossSay(boss, '📋 «A ver ese checklist...»', '#fde047');
     this.inspectorPaperBurst(pos.x, pos.y, 18);
   },
@@ -247,10 +256,13 @@ export const InspectorMethods = {
     const spread = P.spread[p];
     const speed = P.speed[p];
     const dmg = Math.max(6, Math.round(INSPECTOR.contactDamage * P.damageMult));
-    const base = Phaser.Math.Angle.Between(boss.x, boss.y - 10, this.player.x, this.player.y);
+    // Salen de la mano con los papeles (si el dibujo la tiene medida) o del pecho.
+    const { x: hx, y: hy } = this.inspectorPaperOrigin(boss, eData);
+    const base = Phaser.Math.Angle.Between(hx, hy, this.player.x, this.player.y);
+    this.puppetPop(eData);
     for (let i = 0; i < count; i++) {
       const a = base - spread / 2 + (spread * i) / (count - 1);
-      const proj = this.spawnEnemyProjectile(boss.x + Math.cos(a) * 18, boss.y - 10 + Math.sin(a) * 18, 'paper_sheet', a, speed, dmg, P.lifeMs, {
+      const proj = this.spawnEnemyProjectile(hx + Math.cos(a) * 8, hy + Math.sin(a) * 8, 'paper_sheet', a, speed, dmg, P.lifeMs, {
         depth: getEnemyDepth(boss, true) + 2,
         bodyCircle: [6, 0, 1],
         angularVelocity: Phaser.Math.Between(260, 420) * (Math.random() < 0.5 ? -1 : 1)
@@ -259,8 +271,17 @@ export const InspectorMethods = {
       if (pd) pd.parte = true;
     }
     this.bossSay(boss, '📝 ¡PARTE DE INCIDENCIA!', '#f8fafc');
-    this.inspectorPaperBurst(boss.x + Math.cos(base) * 18, boss.y - 10 + Math.sin(base) * 18, 6, base);
+    this.inspectorPaperBurst(hx + Math.cos(base) * 8, hy + Math.sin(base) * 8, 6, base);
     AudioSys.paperThrow();
+  },
+
+  // Punto de donde salen las hojas: la mano con los papeles en la pose que se ve ahora.
+  inspectorPaperOrigin(boss, eData) {
+    const hand = eData.paperHand;
+    const pup = this._inspectorPuppet;
+    if (!hand || !pup) return { x: boss.x, y: boss.y - 10 };
+    const [dx, dy] = hand[eData.puppetState?.pose || 'front'] || hand.front;
+    return { x: boss.x + (pup.flipX ? -dx : dx), y: boss.y + dy };
   },
 
   fireInspectorStormStep(boss, eData, act) {
@@ -338,7 +359,7 @@ export const InspectorMethods = {
     const ai = eData.ai;
     ai.phase = 2;
     ai.index = 0;
-    eData.name = 'INSPECTOR DE OWLEN · INSPECCIÓN EXHAUSTIVA';
+    eData.name = 'CHICOTE · INSPECCIÓN EXHAUSTIVA';
     eData.baseTint = 0xffcfc4;
     eData.damageTakenMult = 0.3; // mientras se enfada
     if (!(eData.hitFlashTimer > 0)) this.restoreEnemyTint(boss);

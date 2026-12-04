@@ -23,17 +23,19 @@ export const DAY_SHIFT = {
   // Eventos fijos.
   timeline: [
     { at: 180,  type: 'horde', id: 'first' },
+    // 1er mini-jefe: Tolcrap (1º pesaje; al 50 % de vida pasa al 2º pesaje).
     { at: 300,  type: 'miniBoss', boss: 'tolcrap', variant: 'normal' },
-    // 2º mini-jefe: llega cuando suelen estar listas las evoluciones (su cofre las entrega).
-    { at: 510,  type: 'miniBoss', boss: 'tolcrap', variant: 'heavy' },
+    // 2º mini-jefe: Rabito (data/shiftBosses.js). Llega cuando suelen estar listas las evoluciones
+    // (su cofre las entrega).
+    { at: 510,  type: 'miniBoss', boss: 'rabito' },
     { at: 570,  type: 'horde', id: 'second' },
     { at: 720,  type: 'finalBoss', boss: 'inspector' },
-    // Si a los 15:00 el Inspector sigue vivo (3 min después de aparecer), horda mortal.
+    // Si a los 15:00 Chicote (jefe final) sigue vivo (3 min después de aparecer), horda mortal.
     { at: 900,  type: 'horde', id: 'deadly' }
   ],
 
-  // Eventos aleatorios. Las ventanas evitan las hordas (3:00, 9:30), los Tolcrap (5:00 y 8:30)
-  // y el Inspector (12:00).
+  // Eventos aleatorios. Las ventanas evitan las hordas (3:00, 9:30), los mini-jefes (Tolcrap 5:00 y
+  // Rabito 8:30) y a Chicote, el jefe final (12:00).
   mapEvents: [
     { id: 'evacuation', windows: [[110, 165], [370, 480], [630, 700]], chance: 1 },
     // ~1 pop-up por partida de media (0, 1 o 2)

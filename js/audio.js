@@ -305,6 +305,13 @@ export const AudioSys = {
       }, i * 38);
     }
   },
+  // Curación de un jefe (¡VITAMINA!): arpegio suave hacia arriba con brillo.
+  bossHeal() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 'sine', 0.22, 0.06, f * 1.08), i * 70);
+    });
+    setTimeout(() => this.playTone(2093, 'triangle', 0.3, 0.025, 2637), 380);
+  },
   levelUp() {
     [440, 554.37, 659.25, 880].forEach((f, i) => {
       setTimeout(() => this.playTone(f, 'triangle', 0.14, 0.07), i * 65);

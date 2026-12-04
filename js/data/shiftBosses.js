@@ -1,5 +1,5 @@
 // @ts-nocheck
-// JEFES DEL TURNO DE TARDE (código: scenes/systems/shiftBosses.js · gráficos provisionales:
+// JEFES CON GUION DE ATAQUES (código: scenes/systems/shiftBosses.js · gráficos provisionales:
 // js/shiftBossTextures.js). Se lanzan desde el guion del turno (js/data/shifts/afternoon.js) con
 //   { type: 'miniBoss', boss: 'cleanerTech' }   o   { type: 'finalBoss', boss: 'maintenance' }.
 //
@@ -32,7 +32,11 @@
 //   waterTrail      opcional: va dejando un rastro de charcos. true = como el personal de limpieza, o
 //                   { scale, every, length, life }: tamaño de cada charco, cada cuántos px deja uno,
 //                   largo máximo del rastro (px) y segundos que dura cada charco.
+//   rare            opcional: ataque raro fuera de la rotación: { type, first, every: [mín, máx] }
+//                   (segundos desde que aparece hasta el primero, y entre uno y el siguiente).
+//                   minMissing: solo si le falta al menos esa fracción de vida (si no, lo retrasa)
 //   quips           opcional: frases que suelta al empezar un ataque: { lines, chance, cooldown }
+//                   (con walking: true, las dice mientras camina entre ataques)
 //                   (probabilidad en cada ataque y segundos mínimos entre una frase y la siguiente).
 
 export const SHIFT_BOSSES = {
@@ -59,12 +63,17 @@ export const SHIFT_BOSSES = {
     drops: { charge: 0.45, count: [5, 8], spread: [0.85, 1.15], speed: 200, lifeMs: 1300, damageMult: 0.45, puddleChance: 0.6 },
     // Cubo al suelo: charcos marcados alrededor de ti (uno justo debajo).
     splash: { count: [4, 6], spread: 110, warn: [0.9, 0.75] },
+    // ¡VITAMINA! (raro): se come una mandarina y se cura healPct de su vida máxima. Solo si le falta
+    // al menos el 20 % de vida; la primera a los 30 s y luego cada 35-45 s (30-40 en la fase 2).
+    rare: { type: 'vitamin', first: 30, every: [[35, 45], [30, 40]], minMissing: 0.2 },
+    vitamin: { charge: 0.6, healPct: 0.2, particles: 16 },
     // Descarga ("Cargar móvil, ¿sí?"): avisa con chispas y te alcanza si estás a menos de `range`.
     // Con los pies en un charco, daño ×wetMult.
     shock: { charge: [1.2, 1.0], range: 310, damageMult: 0.8, wetMult: 2, skeleton: 0.9 }
   },
 
-  // RABITO, el chófer del Tolcrap: grande y lento. Chatarra, paella y embestida de toro.
+  // RABITO, el chófer del Tolcrap (2º mini-jefe del turno de DÍA, 8:30): grande y lento. Chatarra,
+  // paella y embestida de toro.
   rabito: {
     name: 'MINI BOSS · RABITO, CHÓFER DE TOLCRAP', announce: '⚠️ ¡RABITO HA APARCADO EL CAMIÓN!',
     report: 'Rabito', texture: 'boss_rabito', scale: 2,
@@ -88,6 +97,38 @@ export const SHIFT_BOSSES = {
     ole: { charge: 0.6, count: 14, pulses: 2, gap: 0.35, speed: 190, damageMult: 0.45 }
   },
 
+  // TÉCNICO OWLEN (2º mini-jefe del turno de tarde, 10:00): el técnico de la empresa de seguridad
+  // (img/Bosses/inspector.png). Tira cables electrificados, instala detectores que saltan, hace la
+  // prueba de megafonía (te empuja) y, rara vez, la "Asistencia técnica Nivel 3": el suelo se llena
+  // de círculos amarillos y si te pilla en uno te deja paralizado (sin moverte ni atacar).
+  owlenTech: {
+    name: 'MINI BOSS · TÉCNICO OWLEN', announce: '⚠️ ¡HA LLEGADO EL TÉCNICO DE OWLEN!',
+    report: 'Técnico Owlen', texture: 'inspector_boss', scale: 2,
+    sprite: { texture: 'inspector_img', bodyRadius: 0.2, fxScale: 1.4 },
+    // Sus ataques ya dicen su nombre: las frases sueltas las dice mientras camina (walking).
+    quips: { lines: ['¿Quién ha tocado la centralita?', 'Esto lo arreglo en un momento', 'Hay que resetear el panel'], chance: 0.35, cooldown: 7, walking: true },
+    baseHp: 2150, hpMult: 1.0, damage: 36, xp: 200, // ~6.900 de vida a los 10:00 (como Rabito)
+    speed: [60, 74], keepDistance: 150, attackGap: [1.5, 1.05],
+    bodyRadius: 15, footY: 34,
+    rotation: [
+      ['cable', 'sensors', 'megaphone', 'cable', 'sensors', 'megaphone'],
+      ['cable', 'sensors', 'cable', 'megaphone', 'sensors', 'cable', 'megaphone']
+    ],
+    // Asistencia técnica Nivel 3: la primera a los 20 s y luego cada 30-40 s (25-32 en la fase 2).
+    rare: { type: 'level3', first: 20, every: [[30, 40], [25, 32]] },
+    // ¡Tirando cable!: líneas electrificadas en abanico hacia ti.
+    cable: { count: [3, 5], spread: [0.75, 1.05], length: 420, width: 30, warn: [0.9, 0.75], damageMult: 0.9 },
+    // Instalando detectores: círculos alrededor de ti (uno a tus pies) que saltan con alarma.
+    sensors: { count: [3, 5], radius: 44, spread: 150, warn: [1.2, 1.0], stagger: 0.15, damageMult: 0.8 },
+    // ¡Prueba de megafonía!: círculo alrededor de él que se carga; al llenarse daña y te empuja
+    // (push px/s durante pushTime s: ~140 px).
+    megaphone: { radius: 150, warn: [1.1, 0.9], damageMult: 0.7, push: 560, pushTime: 0.25 },
+    // Asistencia técnica Nivel 3: rejilla de círculos amarillos (cols × rows, separados spacing px)
+    // con huecos (gapChance, y siempre 2 cerca de ti); si al acabar warn pisas uno, paralyze s
+    // paralizado.
+    level3: { radius: 42, spacing: 105, cols: 9, rows: 6, gapChance: 0.35, warn: 1.3, paralyze: 3 }
+  },
+
   // JEFE DE MANTENIMIENTO (jefe final): melena plateada, mono rojo y una barrera de aparcamiento
   // enorme. Casi todo son barrerazos: en arco delante de él o estirándola hacia ti desde lejos, con
   // un aviso corto. Rara vez llama a la empresa mantenedora: aparecen muchos de logística.
@@ -97,7 +138,7 @@ export const SHIFT_BOSSES = {
     // img/Bosses/mantenimiento_sin_barrera.png + la barrera dibujada aparte
     sprite: {
       texture: 'mantenimiento_img', bodyRadius: 0.2, fxScale: 1.4,
-      heldBarrier: { hands: { front: [30, -8], side: [28, -17], back: [22, 33] }, length: 120, thickness: 1.1, angle: -1.05, raised: -1.9 }
+      heldBarrier: { hands: { front: [41, -17], side: [31, -20], back: [28, 13] }, length: 120, thickness: 1.1, angle: -1.05, raised: -1.9 }
     },
     quips: { lines: ['¡Buenas, seguridad!', '¡Joder, aún no he comido!'], chance: 0.5, cooldown: 5 },
     final: true, victoryText: '🏆 ¡MANTENIMIENTO REPARADO! RECOGE EL COFRE Y CRUZA LA PUERTA',

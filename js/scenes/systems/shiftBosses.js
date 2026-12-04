@@ -9,11 +9,11 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, la paella bumerán, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=95';
-import { AudioSys } from '../../audio.js?v=95';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=95';
-import { getShiftToughness } from '../../data/shifts/index.js?v=95';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN } from '../../utils.js?v=95';
+import Phaser from '../../phaser.js?v=98';
+import { AudioSys } from '../../audio.js?v=98';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=98';
+import { getShiftToughness } from '../../data/shifts/index.js?v=98';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN } from '../../utils.js?v=98';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -105,7 +105,7 @@ export const ShiftBossMethods = {
 
   ensureShiftBossFx() {
     if (this._sb) return;
-    this._sb = { tele: [], bolts: [], paellas: [], drops: [], swings: [], tools: [], puppets: [], skel: null };
+    this._sb = { tele: [], bolts: [], paellas: [], drops: [], swings: [], tools: [], puppets: [], rings: [], skel: null };
     this._sbGround = this.add.graphics().setDepth(GROUND_DEPTH);
     this._sbAir = this.add.graphics().setDepth(AIR_DEPTH);
     this._sbOver = this.add.graphics().setDepth(OVER_DEPTH);
@@ -121,7 +121,7 @@ export const ShiftBossMethods = {
     sb.tele.forEach(t => t.bucket?.img && t.bucket.img.destroy());
     sb.puppets.forEach(p => { if (p.img) p.img.destroy(); if (p.held) p.held.destroy(); });
     sb.puppets.length = 0;
-    sb.tele.length = 0; sb.bolts.length = 0; sb.paellas.length = 0; sb.drops.length = 0;
+    sb.tele.length = 0; sb.bolts.length = 0; sb.paellas.length = 0; sb.drops.length = 0; sb.rings.length = 0;
     sb.swings.forEach(w => { if (w.hand) w.hand.owner.swinging = false; });
     sb.swings.length = 0; sb.tools.length = 0;
     this.endSkeletonShock();
@@ -178,13 +178,32 @@ export const ShiftBossMethods = {
         boss.setVelocity(0, 0);
       }
       if (Math.abs(vx) > 1) boss.setFlipX(vx < 0);
+      // Frases mientras camina (cfg.quips.walking): se prueba una vez por segundo.
+      if (cfg.quips?.walking) {
+        ai.quipT = (ai.quipT || 0) + dt;
+        if (ai.quipT >= 1) { ai.quipT = 0; this.shiftBossQuip(boss, eData, cfg); }
+      }
       ai.gap -= dt;
       if (ai.gap <= 0 && dist < 560) {
         const list = cfg.rotation[ph];
-        const type = list[ai.index++ % list.length];
+        let type;
+        // Ataque raro (cfg.rare) cuando le toca; si no, el siguiente de la rotación.
+        const rareDue = cfg.rare && this.elapsedTime >= (ai.rareAt ??= this.elapsedTime + cfg.rare.first);
+        // minMissing: si aún no le falta tanta vida, lo deja para dentro de unos segundos.
+        if (rareDue && cfg.rare.minMissing && eData.hp > eData.maxHp * (1 - cfg.rare.minMissing)) {
+          ai.rareAt = this.elapsedTime + 4;
+          type = list[ai.index++ % list.length];
+        } else if (rareDue) {
+          type = cfg.rare.type;
+          const [mn, mx] = pick(cfg.rare.every, ph);
+          ai.rareAt = this.elapsedTime + Phaser.Math.FloatBetween(mn, mx);
+        } else {
+          type = list[ai.index++ % list.length];
+        }
         ai.action = { type, t: 0, step: 0, aim: Math.atan2(dy, dx) };
         boss.setVelocity(0, 0);
-        if (type !== 'summon') this.shiftBossQuip(boss, eData, cfg);
+        // Frase antes del ataque (si sus ataques no dicen nada; si no, las dice mientras camina).
+        if (type !== 'summon' && !cfg.quips?.walking) this.shiftBossQuip(boss, eData, cfg);
       }
     }
 
@@ -294,6 +313,17 @@ export const ShiftBossMethods = {
         }
         if (eData.puppet) this.puppetPop(eData);
         AudioSys.sawShoot();
+        return end();
+      }
+      case 'vitamin': {
+        const c = cfg.vitamin;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, '🍊 ¡VITAMINA!', '#fb923c');
+        }
+        this.drawChargeRing(boss, a.t / c.charge, 0xf97316, sc);
+        if (a.t < c.charge) return;
+        this.healShiftBoss(boss, eData, c);
         return end();
       }
       case 'shock': {
@@ -412,6 +442,65 @@ export const ShiftBossMethods = {
         return;
       }
 
+      // --- TÉCNICO OWLEN ---------------------------------------------------------
+      case 'cable': {
+        const c = cfg.cable;
+        const warn = pick(c.warn, ph);
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, '🔌 ¡Tirando cable!', '#facc15');
+          const n = between(c.count, ph);
+          const spread = pick(c.spread, ph);
+          const base = toPlayer();
+          for (let i = 0; i < n; i++) {
+            const aim = base + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0);
+            this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y + 10, aim, length: c.length, width: c.width, warn, color: 0xfacc15, owner: boss, damage: dmg(c.damageMult), source: src, zap: true });
+          }
+        }
+        if (a.t < warn + 0.2) return;
+        return end();
+      }
+      case 'sensors': {
+        const c = cfg.sensors;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, '📡 Instalando detectores', '#f87171');
+          const n = between(c.count, ph);
+          const warn = pick(c.warn, ph);
+          for (let i = 0; i < n; i++) {
+            const ang = Math.random() * TAU;
+            const d = i === 0 ? 0 : 50 + Math.random() * c.spread;
+            this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d, radius: c.radius, warn: warn + i * c.stagger, color: 0xef4444, owner: null, damage: dmg(c.damageMult), source: src, alarm: true });
+          }
+          if (eData.puppet) this.puppetPop(eData);
+        }
+        if (a.t < 0.5) return;
+        return end();
+      }
+      case 'megaphone': {
+        const c = cfg.megaphone;
+        const warn = pick(c.warn, ph);
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, '📢 ¡Prueba de megafonía!', '#fb923c');
+          this.addShiftTelegraph({ kind: 'circle', x: boss.x, y: boss.y + 12, radius: c.radius, warn, color: 0xf97316, owner: boss, damage: dmg(c.damageMult), source: src, push: { speed: c.push, time: c.pushTime } });
+        }
+        if (a.t < warn + 0.25) return;
+        return end();
+      }
+      case 'level3': {
+        const c = cfg.level3;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, '🛠️ ¡ASISTENCIA TÉCNICA NIVEL 3!', '#facc15');
+          this.cameras.main.shake(220, 0.006);
+          AudioSys.hordeAlert();
+          this.spawnLevel3Grid(c);
+        }
+        if (a.t < c.warn + 0.3) return;
+        return end();
+      }
+
       // --- PERSONAL DE MANTENIMIENTO --------------------------------------------
       case 'sweep': {
         const c = cfg.sweep;
@@ -516,6 +605,30 @@ export const ShiftBossMethods = {
   },
 
   resolveShiftTelegraph(t) {
+    // Técnico Owlen
+    if (t.zap) {
+      this._sb.bolts.push({ x0: t.x, y0: t.y, x1: t.x + Math.cos(t.aim) * t.length, y1: t.y + Math.sin(t.aim) * t.length, t: 0, dur: 0.3 });
+      AudioSys.tamperZap();
+    }
+    if (t.alarm) {
+      this._sb.rings.push({ x: t.x, y: t.y, r0: t.radius * 0.4, r1: t.radius * 1.25, t: 0, dur: 0.3, color: 0xef4444 });
+      AudioSys.voceoPulse();
+    }
+    if (t.push) {
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 20, r1: t.radius * 1.15, t: 0, dur: 0.35, color: 0xf97316 });
+      AudioSys.voceoPulse();
+      if (this.isPlayerInTelegraph(t)) {
+        const dx = this.player.x - t.x;
+        const dy = this.player.y + 12 - t.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const st = this.player.getData('stats');
+        if (st) st.knockback = { vx: (dx / len) * t.push.speed, vy: (dy / len) * t.push.speed, t: t.push.time };
+      }
+    }
+    if (t.paralyze) {
+      if (this.isPlayerInTelegraph(t)) this.paralyzePlayer(t.paralyze);
+      return;
+    }
     if (t.bucket) {
       // Cubo de agua: cae, salpica, deja un charco grande y hace daño si estás dentro.
       if (t.bucket.img) { t.bucket.img.destroy(); t.bucket.img = null; }
@@ -659,8 +772,85 @@ export const ShiftBossMethods = {
       t.img.setAlpha(t.t < 0.8 ? 1 : 1 - (t.t - 0.8) / 0.4);
     }
 
+    // Ondas que se expanden (alarma de detector, megafonía)
+    for (let i = sb.rings.length - 1; i >= 0; i--) {
+      const r = sb.rings[i];
+      r.t += dt;
+      if (r.t >= r.dur) { sb.rings.splice(i, 1); continue; }
+      const k = r.t / r.dur;
+      gA.lineStyle(5 * (1 - k) + 1, r.color, 0.9 * (1 - k));
+      gA.strokeCircle(r.x, r.y, r.r0 + (r.r1 - r.r0) * k);
+      gA.lineStyle(2, 0xffffff, 0.7 * (1 - k));
+      gA.strokeCircle(r.x, r.y, (r.r0 + (r.r1 - r.r0) * k) * 0.8);
+    }
+
+    // Jugador paralizado: chispas amarillas a su alrededor
+    const pst = this.player?.getData('stats');
+    if (pst && pst.paralyzeTimer > 0) this.drawSparks(this.player.x, this.player.y, 24, 1);
+
     this.updateShiftBossPuppets(dt, now);
     this.updateSkeletonShock(dt, now);
+  },
+
+  // ¡VITAMINA!: se cura c.healPct de la vida máxima, con mandarinas saltando y sonido curativo.
+  healShiftBoss(boss, eData, c) {
+    const heal = Math.round(eData.maxHp * c.healPct);
+    eData.hp = Math.min(eData.maxHp, eData.hp + heal);
+    if (eData.puppet) this.puppetPop(eData, 0.25);
+    AudioSys.bossHeal();
+    this._sb.rings.push({ x: boss.x, y: boss.y, r0: 18, r1: 90, t: 0, dur: 0.45, color: 0x4ade80 });
+    this.addFloatingText(boss.x, boss.y - boss.displayHeight / 2 - 16, `+${heal} 💚`, '#4ade80');
+    // Mandarinas: saltan hacia arriba en abanico, caen girando y se desvanecen.
+    for (let i = 0; i < c.particles; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const d = 40 + Math.random() * 70;
+      const img = this.add.image(boss.x, boss.y - 10, 'mandarin').setDepth(AIR_DEPTH).setScale(1.4 + Math.random() * 0.6);
+      const tx = boss.x + Math.cos(ang) * d;
+      const peak = boss.y - 10 + Math.sin(ang) * d;
+      this.tweens.add({ targets: img, x: tx, duration: 700, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: img, y: peak, duration: 320, ease: 'Quad.easeOut', onComplete: () => {
+        this.tweens.add({ targets: img, y: peak + 50 + Math.random() * 30, alpha: 0, duration: 420, ease: 'Quad.easeIn', onComplete: () => img.destroy() });
+      } });
+      this.tweens.add({ targets: img, angle: (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 360), duration: 740 });
+    }
+  },
+
+  // Asistencia técnica Nivel 3: rejilla de círculos amarillos alrededor del jugador. El que tiene
+  // debajo siempre está; de los de alrededor quita algunos al azar (gapChance) y deja siempre 2
+  // huecos a un paso, para que se pueda escapar.
+  spawnLevel3Grid(c) {
+    const px = this.player.x;
+    const py = this.player.y + 12;
+    const ox = (Math.random() - 0.5) * c.spacing * 0.5;
+    const oy = (Math.random() - 0.5) * c.spacing * 0.5;
+    const cells = [];
+    for (let i = 0; i < c.cols; i++) {
+      for (let j = 0; j < c.rows; j++) {
+        const x = px + ox + (i - (c.cols - 1) / 2) * c.spacing;
+        const y = py + oy + (j - (c.rows - 1) / 2) * c.spacing * 0.8;
+        cells.push({ x, y, d: Math.hypot(x - px, y - py), gap: Math.random() < c.gapChance });
+      }
+    }
+    cells.sort((a, b) => a.d - b.d);
+    cells[0].gap = false;
+    const near = Phaser.Utils.Array.Shuffle(cells.filter(cell => cell.d > c.radius && cell.d < c.spacing * 1.6));
+    near.slice(0, 2).forEach(cell => { cell.gap = true; });
+    cells.forEach(cell => {
+      if (cell.gap) return;
+      this.addShiftTelegraph({ kind: 'circle', x: cell.x, y: cell.y, radius: c.radius, warn: c.warn, color: 0xfacc15, owner: null, damage: 0, paralyze: c.paralyze });
+    });
+  },
+
+  // El jugador se queda paralizado `secs` segundos (ver updatePlayer y updatePlayerWeapons).
+  paralyzePlayer(secs) {
+    const st = this.player.getData('stats');
+    if (!st || this._debugGod) return;
+    if (!(st.paralyzeTimer > 0)) {
+      this.addFloatingText(this.player.x, this.player.y - 36, '⚡ ¡PARALIZADO!', '#facc15');
+      this.cameras.main.shake(160, 0.008);
+      AudioSys.tamperZap();
+    }
+    st.paralyzeTimer = Math.max(st.paralyzeTimer || 0, secs);
   },
 
   drawTelegraph(g, t, fill, flashAlpha) {

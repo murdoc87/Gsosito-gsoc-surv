@@ -1,14 +1,14 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=95';
-import { AudioSys } from '../../audio.js?v=95';
-import { getXpValueByTier } from '../../data/enemies.js?v=95';
-import { ZDRINK } from '../../data/powerups.js?v=95';
-import { getParteMult } from '../../data/inspector.js?v=95';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=95';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=95';
-import { track } from '../../achievements.js?v=95';
+import Phaser from '../../phaser.js?v=98';
+import { AudioSys } from '../../audio.js?v=98';
+import { getXpValueByTier } from '../../data/enemies.js?v=98';
+import { ZDRINK } from '../../data/powerups.js?v=98';
+import { getParteMult } from '../../data/inspector.js?v=98';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=98';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=98';
+import { track } from '../../achievements.js?v=98';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -349,7 +349,7 @@ export const CombatMethods = {
     if (!st || !pData) return;
 
     this.releaseProjectile(saw);
-    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes del Inspector' : 'Proyectiles' });
+    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes de Chicote' : 'Proyectiles' });
     // Hojas del Inspector: además del daño, te ponen un parte.
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
   },

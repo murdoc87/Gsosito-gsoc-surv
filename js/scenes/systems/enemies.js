@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=95';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=95';
-import { HORDES } from '../../data/hordes.js?v=95';
-import Phaser from '../../phaser.js?v=95';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=95';
-import { getShiftToughness } from '../../data/shifts/index.js?v=95';
+import { AudioSys } from '../../audio.js?v=98';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=98';
+import { HORDES } from '../../data/hordes.js?v=98';
+import Phaser from '../../phaser.js?v=98';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=98';
+import { getShiftToughness } from '../../data/shifts/index.js?v=98';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 const GOLDEN_FIRST_MIN = 110;          // segundos de partida antes del primero
@@ -457,6 +457,7 @@ export const EnemyMethods = {
         const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
 
         if (eData.isTolcrap) {
+          this.updateTolcrapPhase(enemy, eData);
           this.applyTolcrapDirectionSprite(enemy, eData, vx, enemy.body.velocity.y, dt);
           eData.sawTimer = (eData.sawTimer ?? 1.4) - dt;
           if (eData.sawTimer <= 0) {
