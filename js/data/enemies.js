@@ -22,7 +22,7 @@ export const ENEMY_TYPES = {
   // Rata de la nave (turno de tarde): la misma rata que la del día, con su propio dibujo (rat_2.png).
   rat2:      { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },
   crow:      { speed: 92, hp: 18, damage: 7, xp: 6, radius: 10, facingLeftByDefault: true },  // la más rápida (y frágil)
-  thief:     { speed: 66, hp: 36, damage: 11, xp: 8, radius: 11, facingLeftByDefault: false }, // aguanta más
+  thief:     { speed: 66, hp: 36, damage: 9, xp: 8, radius: 11, facingLeftByDefault: false }, // aguanta más
   logistics: { speed: 52, hp: 58, damage: 14, xp: 10, radius: 12, facingLeftByDefault: false },// tanque lento
   forklift:  { speed: 88, hp: 100, damage: 18, xp: 17, radius: 14, scale: 2, facingLeftByDefault: true }, // rápida y dura
   foreman:   { speed: 44, hp: 120, damage: 19, xp: 17, radius: 15, facingLeftByDefault: false },// muy duro

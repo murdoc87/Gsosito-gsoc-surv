@@ -8,12 +8,12 @@
 //     hiredCharacters: { idPersonaje: true }, season, levelsCleared: { idTurno: veces } }
 // life cuenta para los logros y se pone a cero al empezar una temporada (ACHIEVEMENTS_SEASON).
 // levelsCleared son las victorias por turno que desbloquean turnos: no se borran nunca.
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=99';
-import { LEVELS } from './data/levels.js?v=99';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=99';
-import { SHOP_UPGRADES } from './data/shop.js?v=99';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=99';
-import { notifyLocalSaved } from './cloud/cloud.js?v=99';
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=104';
+import { LEVELS } from './data/levels.js?v=104';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=104';
+import { SHOP_UPGRADES } from './data/shop.js?v=104';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=104';
+import { notifyLocalSaved } from './cloud/cloud.js?v=104';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;

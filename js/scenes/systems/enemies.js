@@ -1,19 +1,21 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=99';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=99';
-import { HORDES } from '../../data/hordes.js?v=99';
-import Phaser from '../../phaser.js?v=99';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=99';
-import { getShiftToughness } from '../../data/shifts/index.js?v=99';
+import { AudioSys } from '../../audio.js?v=104';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=104';
+import { HORDES } from '../../data/hordes.js?v=104';
+import Phaser from '../../phaser.js?v=104';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=104';
+import { getShiftToughness } from '../../data/shifts/index.js?v=104';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
-const GOLDEN_FIRST_MIN = 110;          // segundos de partida antes del primero
-const GOLDEN_FIRST_MAX = 150;
+// El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
+const GOLDEN_FIRST_MIN = 240;          // segundos de partida antes del primero
+const GOLDEN_FIRST_MAX = 300;
 const GOLDEN_INTERVAL_MIN = 75;        // separación entre uno y el siguiente
 const GOLDEN_INTERVAL_MAX = 105;
 const GOLDEN_MAX_ALIVE = 2;            // como mucho 2 a la vez
+const GOLDEN_MAX_SPEED = 95;           // el extra del dorado no le hace más rápido que el jugador (100)
 const GOLDEN_TINT = 0xffd54a;
 const GOLDEN_SHINE_TINT = 0xfff7cc;    // destello breve
 // Más duros que su versión normal: x20 de vida, algo más rápidos (+12 %) y más grandes.
@@ -59,7 +61,7 @@ export const EnemyMethods = {
     }
   },
 
-  // ¿El siguiente enemigo normal sale dorado? Uno cada 75-105 s (el primero hacia el minuto 1:50-2:30),
+  // ¿El siguiente enemigo normal sale dorado? Uno cada 75-105 s (el primero hacia el minuto 4:00-5:00),
   // nunca más de GOLDEN_MAX_ALIVE vivos ni dentro de la sala CRA.
   shouldSpawnGolden() {
     if (this.forceNextGolden) {
@@ -104,7 +106,7 @@ export const EnemyMethods = {
     const baseCfg = eliteOpts?.forceType
       ? pickEnemySpawnConfig([{ until: Infinity, mix: { [eliteOpts.forceType]: 1 } }], 0, 0)
       : pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
-    // Dureza extra del turno (p. ej. la tarde a partir del minuto 1: data/shifts/afternoon.js).
+    // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
     const tough = getShiftToughness(this.shift, this.elapsedTime);
     const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
@@ -118,6 +120,7 @@ export const EnemyMethods = {
     }
 
     const isGolden = !eliteOpts?.noGolden && this.shouldSpawnGolden();
+    const speedBeforeGolden = cfg.speed * (eliteOpts?.speedMult || 1);
     if (isGolden) {
       // El dorado sustituye al tinte rojo de la 3ª horda, pero conserva su velocidad y daño extra.
       cfg.hp *= GOLDEN_MULT.hp;
@@ -131,7 +134,10 @@ export const EnemyMethods = {
 
     const speedMult = eliteOpts?.speedMult || 1;
     const dmgMult = eliteOpts?.dmgMult || 1;
-    const finalSpeed = Math.round(cfg.speed * speedMult);
+    let finalSpeed = Math.round(cfg.speed * speedMult);
+    // Un cuervo dorado (92 × 1,12) iba más rápido que el jugador. Solo se limita el extra del dorado:
+    // los de la horda mortal siguen siendo más rápidos.
+    if (isGolden) finalSpeed = Math.round(Math.max(Math.min(finalSpeed, GOLDEN_MAX_SPEED), speedBeforeGolden));
     const finalDamage = Math.round(cfg.damage * dmgMult);
 
     const spriteScale = (cfg.scale || 1) * (isGolden ? GOLDEN_MULT.scale : 1);
@@ -314,7 +320,7 @@ export const EnemyMethods = {
     const baseSpawnInterval = Math.max(0.45, 1.35 - this.elapsedTime / 280);
     const hordeIntervalMult = this.hordeTier === 3 ? 0.25 : (this.hordeTier === 2 ? 0.36 : (this.hordeTier === 1 ? 0.55 : 1));
     // A partir de la primera horda la presión no vuelve a ser la del principio: salen un 30 % más
-    // de enemigos (un 45 % tras la segunda) y caben más a la vez.
+    // de enemigos (un 60 % tras la segunda) y caben más a la vez.
     const postHordeMult = this.postHordeMult || 1;
     const spawnInterval = baseSpawnInterval * hordeIntervalMult / postHordeMult;
     const P = SPAWN_PRESSURE;

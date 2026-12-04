@@ -12,9 +12,9 @@ export const AFTERNOON_SHIFT = {
   map: 'factory',
 
   // Dureza extra de los enemigos de la tarde: a partir de `from` va subiendo poco a poco hasta
-  // llegar entera en `to` (segundos). El primer minuto queda igual (el principio ya cuesta).
+  // llegar entera en `to` (segundos). Los primeros 2:30 quedan igual (el principio ya cuesta).
   //   hpMult: vida · damageMult: daño (a los jefes solo se les aplica el daño).
-  toughness: { from: 60, to: 300, hpMult: 1.4, damageMult: 1.25 },
+  toughness: { from: 150, to: 300, hpMult: 1.4, damageMult: 1.25 },
 
   waves: [
     { until: 75,  mix: { mutantRat: 1 } },                                            // 0:00 solo ratas
@@ -45,7 +45,7 @@ export const AFTERNOON_SHIFT = {
   // Las ventanas evitan las hordas (3:00, 7:30), los mini-jefes (5:00, 10:00) y el jefe final (15:00),
   // dejando 1-2 minutos para pelear con cada uno.
   mapEvents: [
-    { id: 'evacuation', windows: [[100, 165], [510, 575], [760, 860]], chance: 1 },
+    { id: 'evacuation', windows: [[130, 170], [510, 575], [760, 860]], chance: 1 },
     { id: 'popup', windows: [[205, 280], [680, 750]], chance: 0.5 }
   ],
 

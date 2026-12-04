@@ -15,11 +15,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=99';
-import { AudioSys } from '../../audio.js?v=99';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=99';
-import { removeDomElement } from '../../dom.js?v=99';
-import { checkOrientation } from '../../orientation.js?v=99';
+import Phaser from '../../phaser.js?v=104';
+import { AudioSys } from '../../audio.js?v=104';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=104';
+import { removeDomElement } from '../../dom.js?v=104';
+import { checkOrientation } from '../../orientation.js?v=104';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -1240,20 +1240,24 @@ export const CorruptOperatorMethods = {
     st.maxHp += 25;
     st.hp = st.maxHp;
     rewards.push({ icon: '❤️', title: 'Curación total y +25 PS máximos', desc: 'Durante el resto del turno.' });
+    // Lo que dura el resto del turno se ve bajo el retrato como "BONUS CRA:" (hud.js → hudCraBonusText).
+    st.craBonuses = ['❤️+25'];
 
     this._corruptPendingLevelUps = 2;
     rewards.push({ icon: '🎟️', title: '2 tickets de mejora gratis', desc: 'Se imprimen al volver al perímetro.' });
 
     const pool = [
-      { icon: '☢️', title: 'Credenciales de administrador', desc: '+20 % de daño en todos tus ataques.', apply: () => { st.globalDamageMult = Number(((st.globalDamageMult || 1) * 1.2).toFixed(3)); } },
-      { icon: '☕', title: 'Overclock corrupto', desc: '+15 % de cadencia en todos tus ataques.', apply: () => { st.globalFirerateMult = Number(((st.globalFirerateMult || 1) * 1.15).toFixed(3)); } },
-      { icon: '💖', title: 'Copia de seguridad', desc: '+1 resurrección (Protocolo Lázaro) en este turno.', apply: () => { st.revives = (st.revives || 0) + 1; } },
-      { icon: '🥾', title: 'Ruta de escape', desc: '+12 % de velocidad de movimiento.', apply: () => { st.speed = Math.round(st.speed * 1.12); } },
-      { icon: '🍀', title: 'Suerte del operador', desc: '+8 % de probabilidad de golpe crítico.', apply: () => { st.critChance = Number(((st.critChance || 0) + 0.08).toFixed(3)); } },
-      { icon: '🧲', title: 'Señal amplificada', desc: '+40 % de radio de recogida.', apply: () => { st.pickupRange = Math.round(st.pickupRange * 1.4); } }
+      // hud: etiqueta corta del "BONUS CRA:" bajo el retrato.
+      { icon: '☢️', hud: '☢️+20%', title: 'Credenciales de administrador', desc: '+20 % de daño en todos tus ataques.', apply: () => { st.globalDamageMult = Number(((st.globalDamageMult || 1) * 1.2).toFixed(3)); } },
+      { icon: '☕', hud: '☕+15%', title: 'Overclock corrupto', desc: '+15 % de cadencia en todos tus ataques.', apply: () => { st.globalFirerateMult = Number(((st.globalFirerateMult || 1) * 1.15).toFixed(3)); } },
+      { icon: '💖', hud: '💖+1', title: 'Copia de seguridad', desc: '+1 resurrección (Protocolo Lázaro) en este turno.', apply: () => { st.revives = (st.revives || 0) + 1; } },
+      { icon: '🥾', hud: '🥾+12%', title: 'Ruta de escape', desc: '+12 % de velocidad de movimiento.', apply: () => { st.speed = Math.round(st.speed * 1.12); } },
+      { icon: '🍀', hud: '🍀+8%', title: 'Suerte del operador', desc: '+8 % de probabilidad de golpe crítico.', apply: () => { st.critChance = Number(((st.critChance || 0) + 0.08).toFixed(3)); } },
+      { icon: '🧲', hud: '🧲+40%', title: 'Señal amplificada', desc: '+40 % de radio de recogida.', apply: () => { st.pickupRange = Math.round(st.pickupRange * 1.4); } }
     ];
     Phaser.Utils.Array.Shuffle(pool).slice(0, 2).forEach(r => {
       r.apply();
+      st.craBonuses.push(r.hud);
       rewards.push({ icon: r.icon, title: r.title, desc: r.desc, special: true });
     });
 

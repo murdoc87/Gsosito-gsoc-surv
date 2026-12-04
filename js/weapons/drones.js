@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=99';
-import { AudioSys } from '../audio.js?v=99';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=99';
-import { getWeaponDamageMult } from './damage.js?v=99';
+import Phaser from '../phaser.js?v=104';
+import { AudioSys } from '../audio.js?v=104';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=104';
+import { getWeaponDamageMult } from './damage.js?v=104';
 
 const ICON = '🤖';
 
@@ -127,9 +127,9 @@ export const DRONES = {
       maxLevel: 4,
       icon: ICON,
       title: 'Propulsores de Dron',
-      desc: 'Aumenta la velocidad de giro de los drones orbitales',
+      desc: 'Los drones orbitales giran más rápido (+0,7)',
       requires: (p) => Boolean(p.dronesEnabled),
-      apply: (p) => { p.droneOrbitSpeed = Number((p.droneOrbitSpeed * 1.35).toFixed(3)); }
+      apply: (p) => { p.droneOrbitSpeed = Number(((p.droneOrbitSpeed || 2.1) + 0.7).toFixed(3)); }
     },
     {
       id: 'drone_area',

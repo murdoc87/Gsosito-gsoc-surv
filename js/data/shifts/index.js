@@ -30,9 +30,9 @@
 //  1. Copia day.js a miTurno.js y cámbialo.
 //  2. Impórtalo aquí y añádelo a SHIFTS con el mismo id que tiene en data/levels.js.
 //  3. Ejecuta `npm run bump`.
-import { DAY_SHIFT } from './day.js?v=99';
-import { AFTERNOON_SHIFT } from './afternoon.js?v=99';
-import { DEFAULT_LEVEL_ID } from '../levels.js?v=99';
+import { DAY_SHIFT } from './day.js?v=104';
+import { AFTERNOON_SHIFT } from './afternoon.js?v=104';
+import { DEFAULT_LEVEL_ID } from '../levels.js?v=104';
 
 export const SHIFTS = {
   day: DAY_SHIFT,

@@ -1,11 +1,11 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=99';
-import { AudioSys } from '../../audio.js?v=99';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=99';
-import { PARTES } from '../../data/inspector.js?v=99';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=99';
+import Phaser from '../../phaser.js?v=104';
+import { AudioSys } from '../../audio.js?v=104';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=104';
+import { PARTES } from '../../data/inspector.js?v=104';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=104';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -140,6 +140,14 @@ export const HudMethods = {
       ...hudInfoStyle,
       fontSize: '12px',
       color: '#e879f9'
+    }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+
+    // Bonus de la Sala CRA (cofre del Operador Corrupto, systems/corruptOperator.js → st.craBonuses):
+    // lo que dura el resto del turno, p. ej. "BONUS CRA: ❤️+25 ☢️+20% 🍀+8%".
+    this.hudCraBonusText = this.add.text(12, 101, '', {
+      ...hudInfoStyle,
+      fontSize: '11px',
+      color: '#c4b5fd'
     }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
     // Partes del Inspector activos (uno por línea), debajo de lo anterior.
@@ -610,6 +618,20 @@ export const HudMethods = {
       }
     }
 
+    if (this.hudCraBonusText) {
+      const bonuses = st.craBonuses || [];
+      const show = bonuses.length > 0 && this.isInActiveRun();
+      if (this.hudCraBonusText.visible !== show) this.hudCraBonusText.setVisible(show);
+      if (show) {
+        const text = `BONUS CRA: ${bonuses.join(' ')}`;
+        if (this.hudCraBonusText.text !== text) this.hudCraBonusText.setText(text);
+        let rowY = 101 + yo;
+        if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
+        if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudCraBonusText.y !== rowY) this.hudCraBonusText.setY(rowY);
+      }
+    }
+
     if (this.hudPartesText) {
       const partes = st.partes || {};
       const ids = Object.keys(partes).filter(id => partes[id] > 0 && PARTES[id]);
@@ -621,6 +643,7 @@ export const HudMethods = {
         let rowY = 101 + yo;
         if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
         if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudCraBonusText && this.hudCraBonusText.visible) rowY += 18;
         if (this.hudPartesText.y !== rowY) this.hudPartesText.setY(rowY);
       }
     }

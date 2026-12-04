@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=99';
-import { AudioSys } from '../../audio.js?v=99';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=99';
+import Phaser from '../../phaser.js?v=104';
+import { AudioSys } from '../../audio.js?v=104';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=104';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
@@ -57,10 +57,12 @@ const smoothstep = (k) => k * k * (3 - 2 * k);
 export const TOLCRAP_VARIANTS = {
   // Turno de día (5:00): un solo Tolcrap. Con más del 50 % de vida es el 1º pesaje; por debajo pasa
   // al 2º pesaje (los ataques, el tinte rojizo y el tamaño de 'heavy'). Antes eran dos combates
-  // (5:00 con vida 0.6 y 8:30 con 1.15); ahora uno solo con vida 1.0.
+  // (5:00 con vida 0.6 y 8:30 con 1.15); ahora uno solo con vida 0.55.
   normal: {
     name: 'MINI BOSS · TOLCRAP 1º PESAJE', announce: '⚠️ TOLCRAP HA APARECIDO!',
-    hpMult: 1.0, damage: 32, speed: 45, xp: 260, scale: 1, tint: null, phase2: 'heavy',
+    // Vida 0.55 (antes 1.0 y luego 0.75): casi nadie lo tumbaba, y su cofre es el primero que puede
+    // traer una evolución (simulaciones 4/12/2026).
+    hpMult: 0.55, damage: 32, speed: 45, xp: 260, scale: 1, tint: null, phase2: 'heavy',
     sawInterval: 3.2, sawPattern: 'cone', giantSaw: [3.0, 5.2], giantCount: 1, giantAim: 'player', giantScale: 2.15
   },
   // 2º pesaje (la fase 2 del Tolcrap del día; también se puede lanzar solo desde el menú de pruebas).

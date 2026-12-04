@@ -1,14 +1,28 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=99';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=99';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=104';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=104';
+
+// Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
+export const MAX_DAMAGE_REDUCTION = 0.5;
 
 export function applyVeterancyUpgrade(p) {
   p.veterancyLevel = (p.veterancyLevel || 0) + 1;
-  // NV.1-5: +5 %, +7 %, +9 %, +11 %, +13 % = 45 % al máximo (antes 6 % + 2,5 % por nivel = 55 %).
-  const stepGain = 0.05 + (p.veterancyLevel - 1) * 0.02;
-  p.damageReduction = Math.min(0.75, Number(((p.damageReduction || 0) + stepGain).toFixed(4)));
+  // NV.1-5: +3 %, +4 %, +5 %, +6 %, +7 % = 25 % al máximo (antes 45 %; ver Vampire Survivors: la
+  // Armadura quita 1 punto plano por nivel). Con la expendedora, 40 %.
+  const stepGain = 0.03 + (p.veterancyLevel - 1) * 0.01;
+  p.damageReduction = Math.min(MAX_DAMAGE_REDUCTION, Number(((p.damageReduction || 0) + stepGain).toFixed(4)));
+}
+
+// Pasivas que SUMAN por nivel (como en Vampire Survivors: Espinacas +10 % por nivel = +50 %), no
+// que multiplican sobre lo anterior (×1,18 cinco veces eran +129 %). Cada nivel multiplica por el
+// cociente entre el total nuevo y el anterior, así la pasiva aporta exactamente 1 + perLevel × nivel
+// y se respetan los demás multiplicadores (expendedora, Operador Corrupto...).
+// Se llama desde apply(): upgradeCounts ya lleva el nivel nuevo (applyUpgradePick lo cuenta antes).
+function additiveStep(p, id, perLevel) {
+  const n = Number(p.upgradeCounts?.[id]) || 1;
+  return (1 + perLevel * n) / (1 + perLevel * (n - 1));
 }
 
 // Pasivas: mejoran al jugador (no son armas). Varias son ingrediente de una evolución.
@@ -18,33 +32,33 @@ export const PASSIVE_UPGRADES = [
     maxLevel: 5,
     icon: '☢️',
     title: 'Operativa',
-    desc: 'Aumenta el daño de TODOS tus ataques y drones',
-    apply: (p) => { p.globalDamageMult = Number((p.globalDamageMult * 1.18).toFixed(3)); }
+    desc: '+12 % de daño en TODOS tus ataques y drones',
+    apply: (p) => { p.globalDamageMult = Number((p.globalDamageMult * additiveStep(p, 'global_damage', 0.12)).toFixed(4)); }
   },
   {
     id: 'global_firerate',
     maxLevel: 5,
     icon: '☕',
     title: 'Cafeína',
-    desc: 'Aumenta la cadencia de TODOS tus ataques',
-    apply: (p) => { p.globalFirerateMult = Number((p.globalFirerateMult * 1.15).toFixed(3)); }
+    desc: '+12 % de cadencia en TODOS tus ataques',
+    apply: (p) => { p.globalFirerateMult = Number((p.globalFirerateMult * additiveStep(p, 'global_firerate', 0.12)).toFixed(4)); }
   },
   {
     id: 'speed',
     maxLevel: 4,
     icon: '🥾',
     title: 'Botas de seguridad',
-    desc: 'Aumenta tu velocidad de movimiento',
-    apply: (p) => { p.speed *= 1.16; }
+    desc: '+10 % de velocidad de movimiento',
+    apply: (p) => { p.speed *= additiveStep(p, 'speed', 0.1); }
   },
   {
     id: 'maxhp',
     maxLevel: 5,
     icon: '❤️',
     title: 'Blindaje Reforzado',
-    desc: '+30 salud máxima y curación total',
-    // Cura por completo: pensada como salvavidas en situaciones críticas.
-    apply: (p) => { p.maxHp += 30; p.hp = p.maxHp; }
+    desc: '+25 salud máxima y recupera 25 de salud',
+    // Antes curaba por completo: con 5 niveles eran 5 botiquines gratis.
+    apply: (p) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }
   },
   {
     id: 'veterancy',
@@ -52,7 +66,7 @@ export const PASSIVE_UPGRADES = [
     icon: '🛡️',
     title: 'Veteranía',
     desc: 'Aumenta la reducción de daño recibido (cada nivel aporta más)',
-    requires: (p) => (p.damageReduction || 0) < 0.75,
+    requires: (p) => (p.damageReduction || 0) < MAX_DAMAGE_REDUCTION,
     apply: (p) => { applyVeterancyUpgrade(p); }
   },
   {
@@ -60,8 +74,8 @@ export const PASSIVE_UPGRADES = [
     maxLevel: 4,
     icon: '🧲',
     title: 'Imán de Suministros',
-    desc: 'Aumenta tu radio de recolección (+50%)',
-    apply: (p) => { p.pickupRange *= 1.5; }
+    desc: 'Aumenta tu radio de recolección (+30%)',
+    apply: (p) => { p.pickupRange *= 1.3; }
   },
   {
     id: 'senses',
@@ -76,9 +90,9 @@ export const PASSIVE_UPGRADES = [
     maxLevel: 5,
     icon: '🍀',
     title: 'Suerte',
-    desc: '+6% de golpe crítico (x2 daño) y más gemas raras y objetos',
+    desc: '+5% de golpe crítico (x2 daño) y más gemas raras y objetos',
     apply: (p) => {
-      p.critChance = Number(((p.critChance || 0) + 0.06).toFixed(3));
+      p.critChance = Number(((p.critChance || 0) + 0.05).toFixed(3));
       p.luck = Number(((p.luck || 1) + 0.1).toFixed(2));
     }
   }

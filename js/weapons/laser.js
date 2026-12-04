@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
 // Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish NV.5). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=99';
-import { AudioSys } from '../audio.js?v=99';
-import { getWorldEntityDepth } from '../utils.js?v=99';
-import { getWeaponDamageMult } from './damage.js?v=99';
+import Phaser from '../phaser.js?v=104';
+import { AudioSys } from '../audio.js?v=104';
+import { getWorldEntityDepth } from '../utils.js?v=104';
+import { getWeaponDamageMult } from './damage.js?v=104';
 
 const ICON = '🔴';
 
@@ -16,7 +16,9 @@ const ICON = '🔴';
 //   cdBase / cdMin  cadencia: cdBase × √(recarga del Láser) segundos, como mínimo cdMin (la
 //              Cafeína, el ZDRINK y el Frenesí la aceleran como al resto de armas)
 //   aimedMax    rayos apuntados al enemigo más cercano: tantos como disparos tenía el Láser (tope)
-const OMEGA = { ringMin: 6, ringMax: 16, laserMult: 0.8, domoMult: 0.8, pierce: 3, cdBase: 0.9, cdMin: 0.55, aimedMax: 5 };
+// laserMult/domoMult 1,05 (antes 0,8): las mejoras de Láser y Domo-Fish ahora suman en vez de
+// multiplicar, y el Rayo Omega debe seguir siendo el gran salto al evolucionar.
+const OMEGA = { ringMin: 6, ringMax: 16, laserMult: 1.05, domoMult: 1.05, pierce: 3, cdBase: 0.9, cdMin: 0.55, aimedMax: 5 };
 
 // Láser básico: un disparo hacia cada uno de los enemigos más cercanos (hasta projectileCount);
 // si hay menos enemigos que disparos, los sobrantes se abren en abanico.
@@ -126,18 +128,19 @@ export const LASER = {
       maxLevel: 5,
       icon: ICON,
       title: 'Overclocking',
-      desc: 'Aumenta cadencia de disparo del láser básico',
-      requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive,
-      apply: (p) => { p.weapon.cooldown *= 0.78; }
+      // Las mejoras de arma SUMAN una cantidad fija (como en Vampire Survivors), no multiplican lo anterior.
+      desc: '−0,1 s entre disparos del láser básico',
+      requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive && (p.weapon.cooldown || 1) > 0.5,
+      apply: (p) => { p.weapon.cooldown = Math.max(0.5, Number(((p.weapon.cooldown || 1) - 0.1).toFixed(3))); }
     },
     {
       id: 'damage',
       maxLevel: 5,
       icon: ICON,
       title: 'Alta Potencia',
-      desc: 'Aumenta daño base del láser básico',
+      desc: '+6 de daño al láser básico',
       requires: (p) => Boolean(p.weapon?.enabled) && !p.fusionActive,
-      apply: (p) => { p.weapon.damage = Math.round(p.weapon.damage * 1.32); }
+      apply: (p) => { p.weapon.damage += 6; }
     },
     {
       id: 'multishot',

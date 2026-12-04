@@ -48,17 +48,19 @@ export const SHIFT_BOSSES = {
     name: 'MINI BOSS · TÉCNICO DE LIMPIEZA', announce: '⚠️ ¡EL TÉCNICO DE LIMPIEZA HA APARECIDO!',
     report: 'Técnico de limpieza', texture: 'boss_cleaner_tech', scale: 2,
     sprite: { texture: 'limpiesa_img', bodyRadius: 0.2, fxScale: 1.4, footY: 66 }, // img/Bosses/limpiesa.png
-    baseHp: 2150, hpMult: 0.6, damage: 30, xp: 140,
-    speed: [72, 86], keepDistance: 0, attackGap: [1.5, 1.05],
+    // Vida 0.45 (antes 0.6) y más pausa entre ataques (antes [1.5, 1.05]): era un muro para todos y su
+    // cofre es el primero del turno que puede traer una evolución (simulaciones 4/12/2026).
+    baseHp: 2150, hpMult: 0.45, damage: 30, xp: 140,
+    speed: [72, 86], keepDistance: 0, attackGap: [1.8, 1.3],
     bodyRadius: 15, footY: 26,
-    waterTrail: { scale: 2.2, every: 20, length: 520, life: 9 },
+    waterTrail: { scale: 1.6, every: 20, length: 520, life: 6 },
     rotation: [
       ['bucket', 'drops', 'bucket', 'shock', 'bucket', 'bucket', 'shock'],
       ['bucket', 'bucket', 'shock', 'bucket', 'drops', 'bucket', 'shock']
     ],
     // Cubo de agua ("¡LIMPIESA!"): vuela hasta donde estás (y en la fase 2 otro cerca); donde cae
     // hace daño y deja un charco grande (puddleScale) que dura puddleLife segundos.
-    bucket: { charge: 0.45, count: [1, 2], warn: [1.0, 0.85], radius: 66, spread: [90, 150], damageMult: 0.9, puddleScale: 5, puddleLife: 12 },
+    bucket: { charge: 0.45, count: [1, 2], warn: [1.0, 0.85], radius: 66, spread: [90, 150], damageMult: 0.9, puddleScale: 5, puddleLife: 8 },
     // Fregonazo: abanico de gotas; donde caen queda un charco (puddleChance).
     drops: { charge: 0.45, count: [5, 8], spread: [0.85, 1.15], speed: 200, lifeMs: 1300, damageMult: 0.45, puddleChance: 0.6 },
     // Cubo al suelo: charcos marcados alrededor de ti (uno justo debajo).
@@ -69,7 +71,8 @@ export const SHIFT_BOSSES = {
     vitamin: { charge: 0.6, healPct: 0.2, particles: 16 },
     // Descarga ("Cargar móvil, ¿sí?"): avisa con chispas y te alcanza si estás a menos de `range`.
     // Con los pies en un charco, daño ×wetMult.
-    shock: { charge: [1.2, 1.0], range: 310, damageMult: 0.8, wetMult: 2, skeleton: 0.9 }
+    // wetMult 1.4 (antes 2): con el rastro de agua era una trampa casi sin salida (simulaciones 4/12/2026).
+    shock: { charge: [1.2, 1.0], range: 310, damageMult: 0.8, wetMult: 1.4, skeleton: 0.9 }
   },
 
   // RABITO, el chófer del Tolcrap (2º mini-jefe del turno de DÍA, 8:30): grande y lento. Chatarra,

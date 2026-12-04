@@ -10,11 +10,11 @@
 //      sin cortes.
 //   2. Coloca sus detalles (grietas, papeles...) con una semilla sacada de sus coordenadas y de la
 //      semilla de la partida, respetando las zonas de cada tipo (nada de manchas de aceite en las aceras).
-import { FLOOR } from '../../data/floor.js?v=99';
-import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=99';
-import { getCityArt } from '../../cityTextures.js?v=99';
-import { FACTORY } from '../../data/factory.js?v=99';
-import { buildFactoryDecalTexture } from '../../factoryTextures.js?v=99';
+import { FLOOR } from '../../data/floor.js?v=104';
+import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=104';
+import { getCityArt } from '../../cityTextures.js?v=104';
+import { FACTORY } from '../../data/factory.js?v=104';
+import { buildFactoryDecalTexture } from '../../factoryTextures.js?v=104';
 
 const CITY_DEPTH = 0;   // dentro de la capa: la ciudad debajo...
 const DECAL_DEPTH = 5;  // ...y los detalles encima

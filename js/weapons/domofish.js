@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Domo-Fish 360: anillo de láseres alrededor del jugador.
 // No tiene evolución propia: es el ingrediente del Rayo Omega Solar (evolución del láser), que lo consume.
-import { AudioSys } from '../audio.js?v=99';
-import { getWorldEntityDepth } from '../utils.js?v=99';
-import { getWeaponDamageMult } from './damage.js?v=99';
+import { AudioSys } from '../audio.js?v=104';
+import { getWorldEntityDepth } from '../utils.js?v=104';
+import { getWeaponDamageMult } from './damage.js?v=104';
 
 const ICON = '🌐';
 
@@ -80,10 +80,10 @@ export const DOMOFISH = {
       maxLevel: 5,
       icon: ICON,
       title: 'Cadencia Domo',
-      desc: 'Aumenta la velocidad de disparo de Domo-Fish',
+      desc: '−0,35 s entre anillos de Domo-Fish',
       requires: (p) => Boolean(p.domoFish?.enabled) && !p.fusionActive && (p.domoFish.baseCooldown || 3.2) > 1.1,
       apply: (p) => {
-        p.domoFish.baseCooldown = Math.max(1.1, Number((p.domoFish.baseCooldown / 1.2).toFixed(3)));
+        p.domoFish.baseCooldown = Math.max(1.1, Number(((p.domoFish.baseCooldown || 3.2) - 0.35).toFixed(3)));
         registerPickup(p);
       }
     },
@@ -92,10 +92,10 @@ export const DOMOFISH = {
       maxLevel: 5,
       icon: ICON,
       title: 'Potencia Domo',
-      desc: 'Aumenta el daño de los láseres de Domo-Fish',
+      desc: '+5 de daño a los láseres de Domo-Fish',
       requires: (p) => Boolean(p.domoFish?.enabled) && !p.fusionActive,
       apply: (p) => {
-        p.domoFish.baseDamage = Math.round(p.domoFish.baseDamage * 1.3);
+        p.domoFish.baseDamage = (p.domoFish.baseDamage || 16) + 5;
         registerPickup(p);
       }
     }

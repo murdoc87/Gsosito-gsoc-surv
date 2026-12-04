@@ -27,7 +27,7 @@ export const SHOP_UPGRADES = [
     icon: '🥾',
     name: 'Zapatos de seguridad',
     desc: 'Incrementa tu velocidad base de desplazamiento por el perímetro.',
-    perLevel: 0.05, // +5 % de velocidad
+    perLevel: 0.03, // +3 % de velocidad (antes 5 %: +25 % al máximo; Vampire Survivors da +10 %)
     effectLabel: (v) => `+${pct(v)} velocidad inicial por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} velocidad inicial`,
     baseCost: 30,
@@ -87,7 +87,7 @@ export const SHOP_UPGRADES = [
     icon: '🕒',
     name: 'Tiempo de Descanso',
     desc: 'Regenera tu salud poco a poco durante el turno.',
-    perLevel: 0.15, // PS por segundo
+    perLevel: 0.12, // PS por segundo (antes 0,15; Vampire Survivors: 0,1)
     effectLabel: (v) => `+${num(v)} PS por segundo por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${num(total)} PS/s`,
     baseCost: 40,

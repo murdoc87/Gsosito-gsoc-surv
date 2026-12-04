@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=99';
-import { AudioSys } from '../audio.js?v=99';
-import { HUD_BASE_DEPTH } from '../utils.js?v=99';
+import Phaser from '../phaser.js?v=104';
+import { AudioSys } from '../audio.js?v=104';
+import { HUD_BASE_DEPTH } from '../utils.js?v=104';
 
 const ICON = '📡';
 
@@ -104,9 +104,9 @@ export const COMM_LOSS = {
       maxLevel: 5,
       icon: ICON,
       title: 'Interferencia Continua',
-      desc: 'Reduce el tiempo de recarga de Pérdida de comunicación parcial',
+      desc: '−0,9 s de recarga de Pérdida de comunicación parcial',
       requires: (p) => Boolean(p.commLoss?.enabled) && (p.commLoss.cooldown || 8) > 3.2,
-      apply: (p) => { p.commLoss.cooldown = Math.max(3.2, Number((p.commLoss.cooldown * 0.82).toFixed(2))); }
+      apply: (p) => { p.commLoss.cooldown = Math.max(3.2, Number(((p.commLoss.cooldown || 8) - 0.9).toFixed(2))); }
     },
     {
       id: 'comm_loss_targets',

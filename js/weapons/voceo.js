@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Voceo: ondas de sonido alrededor del jugador que dañan y ralentizan.
 // Evolución: Megafonía de Intrusión (Voceo MAX + Veteranía): las ondas además empujan y curan.
-import { AudioSys } from '../audio.js?v=99';
-import { WORLD_BASE_DEPTH } from '../utils.js?v=99';
-import { getWeaponDamageMult } from './damage.js?v=99';
+import { AudioSys } from '../audio.js?v=104';
+import { WORLD_BASE_DEPTH } from '../utils.js?v=104';
+import { getWeaponDamageMult } from './damage.js?v=104';
 
 const ICON = '📢';
 
@@ -113,18 +113,18 @@ export const VOCEO = {
       maxLevel: 5,
       icon: ICON,
       title: 'Volumen',
-      desc: 'Aumenta el daño de las ondas de Voceo',
+      desc: '+3 de daño a las ondas de Voceo',
       requires: (p) => Boolean(p.voceo?.enabled),
-      apply: (p) => { p.voceo.damage = Math.round(p.voceo.damage * 1.3); }
+      apply: (p) => { p.voceo.damage = (p.voceo.damage || 8) + 3; }
     },
     {
       id: 'voceo_area',
       maxLevel: 5,
       icon: ICON,
       title: 'Megáfono',
-      desc: 'Aumenta el alcance de las ondas de Voceo (+15%)',
+      desc: '+11 de alcance a las ondas de Voceo',
       requires: (p) => Boolean(p.voceo?.enabled),
-      apply: (p) => { p.voceo.radius = Math.round(p.voceo.radius * 1.15); }
+      apply: (p) => { p.voceo.radius = (p.voceo.radius || 70) + 11; }
     }
   ],
 

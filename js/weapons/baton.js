@@ -5,11 +5,11 @@
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
 // Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper NV.5, que se consume): cada porrazo
 // electrifica a los enemigos golpeados y de ellos saltan rayos en cadena a los de alrededor.
-import Phaser from '../phaser.js?v=99';
-import { AudioSys } from '../audio.js?v=99';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=99';
-import { getWeaponDamageMult } from './damage.js?v=99';
-import { drawBolt } from './tamper.js?v=99';
+import Phaser from '../phaser.js?v=104';
+import { AudioSys } from '../audio.js?v=104';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=104';
+import { getWeaponDamageMult } from './damage.js?v=104';
+import { drawBolt } from './tamper.js?v=104';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.
@@ -32,8 +32,9 @@ const BATON = { push: 12, maxArcDeg: 150, maxArcs: 4, swingTime: 0.12, fadeTime:
 //   swingMult   el propio porrazo electrificado pega más (× daño de la Defensa)
 //   fxTime      segundos que se ven los rayos
 // Medido en el navegador (70 enemigos duros alrededor, 40 s): Defensa + Tamper ~79.000 de daño;
-// Porra de Alta Tensión ~1,7× eso.
-const SHOCK = { sources: 4, jumps: 3, jumpsStorm: 5, range: 130, hitMult: 1.0, chainMult: 0.9, swingMult: 1.4, fxTime: 0.16 };
+// Porra de Alta Tensión ~1,7× eso. hitMult/chainMult subidos (antes 1,0 y 0,9) al pasar las mejoras
+// del Tamper a sumas: así la evolución sigue siendo el gran salto.
+const SHOCK = { sources: 4, jumps: 3, jumpsStorm: 5, range: 130, hitMult: 1.3, chainMult: 1.15, swingMult: 1.4, fxTime: 0.16 };
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -222,7 +223,7 @@ export const BATON_WEAPON = {
   iconImage: ICON_IMAGE, // el HUD de la partida no muestra HTML: usa la imagen directamente
 
   initStats: () => ({
-    baton: { enabled: false, damage: 20, cooldown: 1.1, radius: 52, arcDeg: 100, arcs: 1, timer: 0, fx: null, swingReverse: false }
+    baton: { enabled: false, damage: 25, cooldown: 1.1, radius: 52, arcDeg: 100, arcs: 1, timer: 0, fx: null, swingReverse: false }
   }),
   isActive: (p) => Boolean(p.baton?.enabled),
 
@@ -245,19 +246,19 @@ export const BATON_WEAPON = {
       maxLevel: 4,
       icon: ICON,
       title: 'Golpe seco',
-      desc: 'Aumenta el daño de la Defensa (+30%)',
+      desc: '+8 de daño a la Defensa',
       requires: (p) => Boolean(p.baton?.enabled),
-      apply: (p) => { p.baton.damage = Math.round(p.baton.damage * 1.3); }
+      apply: (p) => { p.baton.damage = (p.baton.damage || 25) + 8; }
     },
     {
       id: 'baton_area',
       maxLevel: 4,
       icon: ICON,
       title: 'Barrido amplio',
-      desc: 'La Defensa llega más lejos (+15%) y abarca más ángulo',
+      desc: 'La Defensa llega más lejos (+8) y abarca más ángulo',
       requires: (p) => Boolean(p.baton?.enabled),
       apply: (p) => {
-        p.baton.radius = Math.round(p.baton.radius * 1.15);
+        p.baton.radius = (p.baton.radius || 52) + 8;
         p.baton.arcDeg = Math.min(BATON.maxArcDeg, p.baton.arcDeg + 15);
       }
     },
@@ -275,9 +276,9 @@ export const BATON_WEAPON = {
       maxLevel: 3,
       icon: ICON,
       title: 'Reflejos',
-      desc: 'La Defensa golpea más a menudo',
+      desc: 'La Defensa golpea más a menudo (−0,17 s)',
       requires: (p) => Boolean(p.baton?.enabled),
-      apply: (p) => { p.baton.cooldown = Math.max(0.5, Number((p.baton.cooldown * 0.85).toFixed(3))); }
+      apply: (p) => { p.baton.cooldown = Math.max(0.5, Number(((p.baton.cooldown || 1.1) - 0.17).toFixed(3))); }
     }
   ],
 

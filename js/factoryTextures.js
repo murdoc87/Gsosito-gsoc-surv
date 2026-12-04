@@ -8,8 +8,8 @@
 //   · buildFactoryDecalTexture 'factory_decals': detalles sueltos (cartones, film, flejes...).
 //   · buildFactoryPropTextures obstáculos (estanterías, cintas, carretillas...) como texturas de
 //                              Phaser. Su caja de colisión está en FACTORY_PROPS.
-import { FACTORY } from './data/factory.js?v=99';
-import { makeRng } from './floorTextures.js?v=99';
+import { FACTORY } from './data/factory.js?v=104';
+import { makeRng } from './floorTextures.js?v=104';
 
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 const between = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));

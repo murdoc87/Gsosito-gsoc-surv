@@ -3,9 +3,9 @@
 // getFactoryModule() (systems/factoryFloor.js), la misma que usa el suelo, así cada estantería cae
 // sobre su huella pintada y cada palé sobre su hueco. Aquí solo se crean los cuerpos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { FACTORY } from '../../data/factory.js?v=99';
-import { FACTORY_PROPS } from '../../factoryTextures.js?v=99';
-import { getWorldEntityDepth } from '../../utils.js?v=99';
+import { FACTORY } from '../../data/factory.js?v=104';
+import { FACTORY_PROPS } from '../../factoryTextures.js?v=104';
+import { getWorldEntityDepth } from '../../utils.js?v=104';
 
 export const FactoryPropMethods = {
   generateFactoryProps() {

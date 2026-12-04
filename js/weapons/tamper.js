@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
 // Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=99';
-import { AudioSys } from '../audio.js?v=99';
-import { getWeaponDamageMult } from './damage.js?v=99';
+import Phaser from '../phaser.js?v=104';
+import { AudioSys } from '../audio.js?v=104';
+import { getWeaponDamageMult } from './damage.js?v=104';
 
 const ICON = '🌩️';
 
@@ -107,9 +107,9 @@ export const TAMPER = {
       maxLevel: 5,
       icon: ICON,
       title: 'Pulso Tamper',
-      desc: 'Reduce el tiempo entre rayos de Ataque Tamper',
+      desc: '−0,35 s entre rayos de Ataque Tamper',
       requires: (p) => Boolean(p.tamper?.enabled) && (p.tamper.cooldown || 3.0) > 1.0,
-      apply: (p) => { p.tamper.cooldown = Math.max(1.0, Number((p.tamper.cooldown * 0.82).toFixed(3))); }
+      apply: (p) => { p.tamper.cooldown = Math.max(1.0, Number(((p.tamper.cooldown || 3.0) - 0.35).toFixed(3))); }
     },
     {
       id: 'tamper_targets',
@@ -125,9 +125,9 @@ export const TAMPER = {
       maxLevel: 5,
       icon: ICON,
       title: 'Voltaje Tamper',
-      desc: 'Aumenta el daño de los rayos de Ataque Tamper',
+      desc: '+10 de daño a los rayos de Ataque Tamper',
       requires: (p) => Boolean(p.tamper?.enabled),
-      apply: (p) => { p.tamper.damage = Math.round(p.tamper.damage * 1.3); }
+      apply: (p) => { p.tamper.damage = (p.tamper.damage || 32) + 10; }
     }
   ],
 

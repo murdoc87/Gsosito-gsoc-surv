@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=99';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=99';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=99';
-import { checkOrientation } from '../../orientation.js?v=99';
-import { formatTime } from '../../utils.js?v=99';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=99';
-import { getShift } from '../../data/shifts/index.js?v=99';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=99';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=99';
+import { AudioSys } from '../../audio.js?v=104';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=104';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=104';
+import { checkOrientation } from '../../orientation.js?v=104';
+import { formatTime } from '../../utils.js?v=104';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=104';
+import { getShift } from '../../data/shifts/index.js?v=104';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=104';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=104';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {

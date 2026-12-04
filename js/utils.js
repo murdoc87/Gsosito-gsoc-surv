@@ -23,7 +23,8 @@ export function applyEnemyFacing(enemy, vx, facingLeftByDefault) {
 }
 
 export function getReducedDamage(stats, rawDamage) {
-  const reduction = Math.max(0, Math.min(0.75, stats?.damageReduction || 0));
+  // Tope 50 % (antes 75 %): igual que MAX_DAMAGE_REDUCTION en data/upgrades.js.
+  const reduction = Math.max(0, Math.min(0.5, stats?.damageReduction || 0));
   return Math.max(1, Math.round(rawDamage * (1 - reduction)));
 }
 
