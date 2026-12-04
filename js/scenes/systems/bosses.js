@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=98';
-import { AudioSys } from '../../audio.js?v=98';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=98';
+import Phaser from '../../phaser.js?v=99';
+import { AudioSys } from '../../audio.js?v=99';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=99';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
@@ -19,14 +19,22 @@ import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=98'
 //   tiltSide      inclinación máxima (radianes, ~8°) del morro hacia arriba/abajo yendo de lado
 //   tiltVertical  ladeo máximo (~5°) en las vistas de frente y espaldas
 //   tiltLerp      rapidez con la que se acerca a la inclinación objetivo
+//   spaceMargin   el giro de EJE solo empieza si la caja de la nueva vista (más este margen, px)
+//                 no te toca: así no te "atropella" al pasar de vertical (estrecho) a horizontal
+//                 (largo). Mientras no haya sitio sigue como está y lo vuelve a intentar cada retryHold s
+//   graceAfter    durante un giro de eje y estos segundos después, tocarlo NO quita vida: te aparta
+//                 con un empujón (push px/s durante pushTime s, ~75 px). Ver onPlayerHit (combat.js)
 // La caja de choque NO salta al girar: pasa suavemente de la de una vista a la de la otra durante
 // todo el giro (antes crecía ~120 px por lado de golpe y golpeaba a quien estaba al lado, y junto a
-// un obstáculo el empuje lo teletransportaba).
+// un obstáculo el empuje lo teletransportaba). Aun así crece más rápido de lo que corres (~69 → ~307
+// px de ancho en 0,5 s), de ahí spaceMargin y graceAfter.
 const TOLCRAP_TURN = {
   duration: 0.24, minScale: 0.15,
   axisDuration: 0.5, axisAngle: Math.PI / 4,
-  axisMargin: 1.3, hold: 0.3, tiltSide: 0.14, tiltVertical: 0.09, tiltLerp: 6
+  axisMargin: 1.3, hold: 0.3, tiltSide: 0.14, tiltVertical: 0.09, tiltLerp: 6,
+  spaceMargin: 12, retryHold: 0.15, graceAfter: 0.4, push: 420, pushTime: 0.18
 };
+export const TOLCRAP_PUSH = { speed: TOLCRAP_TURN.push, time: TOLCRAP_TURN.pushTime };
 // Caja de choque de cada vista, en proporción a su imagen (ancho, alto).
 const TOLCRAP_BOX = { side: [0.82, 0.65], vertical: [0.55, 0.72] };
 // Rumbo de cada vista (radianes; y hacia abajo): da el sentido del giro de eje.
@@ -222,6 +230,8 @@ export const BossMethods = {
     const toSize = this.getTolcrapFrameSize(to);
     // En el giro de eje, a mitad las dos imágenes se ven igual de anchas (así no "salta" el ancho).
     const midW = Math.sqrt(fromSize.w * toSize.w);
+    // Giro de eje: un rato sin daño por contacto (te aparta en vez de golpearte).
+    if (axis) eData.turnGrace = T.axisDuration + T.graceAfter;
     eData.turn = {
       t: 0, from, to, axis, swapped: false, queued: null,
       duration: axis ? T.axisDuration : T.duration,
@@ -233,12 +243,31 @@ export const BossMethods = {
     };
   },
 
+  // ¿La caja de la vista `facing`, en su posición actual y con spaceMargin, toca los pies del jugador?
+  tolcrapTurnWouldHitPlayer(boss, eData, facing) {
+    if (!this.player) return false;
+    const box = this.getTolcrapBoxSize(facing, eData.baseScale || 1);
+    const m = TOLCRAP_TURN.spaceMargin;
+    const hw = box.w / 2 + m;
+    const hh = box.h / 2 + m;
+    const cx = boss.x;
+    const cy = boss.y + 4 * (eData.baseScale || 1);
+    const px = this.player.x;
+    const py = this.player.y + 12; // círculo de los pies (setCircle(12, 10, 24))
+    const nx = Math.max(cx - hw, Math.min(px, cx + hw));
+    const ny = Math.max(cy - hh, Math.min(py, cy + hh));
+    return (px - nx) ** 2 + (py - ny) ** 2 <= 12 * 12;
+  },
+
   // Orientación del Tolcrap según su velocidad, con giro animado e inclinación hacia la diagonal
   // (ver TOLCRAP_TURN). Se llama cada frame mientras se mueve.
   applyTolcrapDirectionSprite(boss, eData, vx, vy, dt) {
     const T = TOLCRAP_TURN;
     if (!eData.facing) eData.facing = 'right';
     eData.facingHold = Math.max(0, (eData.facingHold || 0) - dt);
+    if (eData.turnGrace > 0) eData.turnGrace = Math.max(0, eData.turnGrace - dt);
+    // Cambio de eje sin sitio (la nueva forma te tocaría): de momento, no.
+    const blockedAxis = (from, to) => isVerticalFacing(from) !== isVerticalFacing(to) && this.tolcrapTurnWouldHitPlayer(boss, eData, to);
     const base = eData.baseScale || 1;
 
     // Orientación deseada: el eje solo cambia si el otro domina con margen.
@@ -251,10 +280,14 @@ export const BossMethods = {
       wanted = vertical ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
     }
     if (wanted !== current && eData.facingHold <= 0) {
-      // Si ya está girando, el giro termina y después encadena otro hacia el nuevo destino.
-      if (eData.turn) eData.turn.queued = wanted === eData.turn.to ? null : wanted;
-      else this.startTolcrapTurn(eData, wanted);
-      eData.facingHold = T.hold;
+      if (!eData.turn && blockedAxis(eData.facing, wanted)) {
+        eData.facingHold = T.retryHold; // lo vuelve a intentar enseguida
+      } else {
+        // Si ya está girando, el giro termina y después encadena otro hacia el nuevo destino.
+        if (eData.turn) eData.turn.queued = wanted === eData.turn.to ? null : wanted;
+        else this.startTolcrapTurn(eData, wanted);
+        eData.facingHold = T.hold;
+      }
     }
 
     let scaleX = 1;
@@ -286,7 +319,7 @@ export const BossMethods = {
       if (p >= 1) {
         eData.turn = null;
         box = tr.boxTo;
-        if (tr.queued && tr.queued !== eData.facing) this.startTolcrapTurn(eData, tr.queued);
+        if (tr.queued && tr.queued !== eData.facing && !blockedAxis(eData.facing, tr.queued)) this.startTolcrapTurn(eData, tr.queued);
       }
     }
     if (boss.scaleX !== scaleX * base || boss.scaleY !== base) boss.setScale(scaleX * base, base);
@@ -313,6 +346,7 @@ export const BossMethods = {
   // ni torcido. La caja pasa a la de la orientación final.
   finishTolcrapTurn(boss, eData) {
     if (!eData.turn) return;
+    if (eData.turn.axis) eData.turnGrace = Math.max(eData.turnGrace || 0, TOLCRAP_TURN.graceAfter);
     eData.facing = eData.turn.to;
     eData.turn = null;
     this.setTolcrapFacing(boss, eData.facing);

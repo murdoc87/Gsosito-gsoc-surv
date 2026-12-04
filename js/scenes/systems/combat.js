@@ -1,14 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=98';
-import { AudioSys } from '../../audio.js?v=98';
-import { getXpValueByTier } from '../../data/enemies.js?v=98';
-import { ZDRINK } from '../../data/powerups.js?v=98';
-import { getParteMult } from '../../data/inspector.js?v=98';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=98';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=98';
-import { track } from '../../achievements.js?v=98';
+import Phaser from '../../phaser.js?v=99';
+import { AudioSys } from '../../audio.js?v=99';
+import { getXpValueByTier } from '../../data/enemies.js?v=99';
+import { ZDRINK } from '../../data/powerups.js?v=99';
+import { getParteMult } from '../../data/inspector.js?v=99';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=99';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=99';
+import { track } from '../../achievements.js?v=99';
+import { TOLCRAP_PUSH } from './bosses.js?v=99';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -337,6 +338,17 @@ export const CombatMethods = {
   onPlayerHit(player, enemy) {
     const eData = enemy.getData('enemy');
     if (!eData) return;
+    // Tolcrap girando de eje (o recién girado): no quita vida, te aparta (ver TOLCRAP_TURN en bosses.js).
+    if (eData.isTolcrap && eData.turnGrace > 0) {
+      const st = player.getData('stats');
+      if (st && !(st.knockback && st.knockback.t > 0)) {
+        const dx = player.x - enemy.x;
+        const dy = player.y - enemy.y;
+        const len = Math.hypot(dx, dy) || 1;
+        st.knockback = { vx: (dx / len) * TOLCRAP_PUSH.speed, vy: (dy / len) * TOLCRAP_PUSH.speed, t: TOLCRAP_PUSH.time };
+      }
+      return;
+    }
     const hit = this.damagePlayer(eData.damage, { source: this.getDamageSourceLabel(eData) });
     // Logro "Simulacro superado": la estampida de ¡EVACUACIÓN! te ha tocado.
     if (hit && eData.isStampede) track('stampede_hit');

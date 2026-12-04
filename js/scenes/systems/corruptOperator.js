@@ -15,11 +15,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=98';
-import { AudioSys } from '../../audio.js?v=98';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=98';
-import { removeDomElement } from '../../dom.js?v=98';
-import { checkOrientation } from '../../orientation.js?v=98';
+import Phaser from '../../phaser.js?v=99';
+import { AudioSys } from '../../audio.js?v=99';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=99';
+import { removeDomElement } from '../../dom.js?v=99';
+import { checkOrientation } from '../../orientation.js?v=99';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).

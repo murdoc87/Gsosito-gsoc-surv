@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=98';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=98';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=98';
-import { LEVELS } from '../../data/levels.js?v=98';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=98';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=98';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=98';
+import { AudioSys } from '../../audio.js?v=99';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=99';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=99';
+import { LEVELS } from '../../data/levels.js?v=99';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=99';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=99';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=99';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 const RESET_TEXTS = {

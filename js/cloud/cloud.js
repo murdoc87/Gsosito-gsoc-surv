@@ -13,7 +13,7 @@
 //     · Si la cuenta es nueva, se sube lo que haya en el navegador (no se pierde lo jugado
 //       antes de iniciar sesión), salvo que ese progreso sea de OTRA cuenta: entonces empieza de cero.
 //   Al descargar, se avisa con el evento 'gsosito:progress-replaced' para refrescar el menú.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=98';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=99';
 
 // Versión fijada de la librería de Supabase (como Phaser en js/phaser.js).
 const SUPABASE_JS_URL = 'https://esm.sh/@supabase/supabase-js@2.120.0';
