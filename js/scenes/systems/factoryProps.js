@@ -9,9 +9,9 @@
 // que el enemigo, este se mete y queda encajado. Por eso, en cada módulo, los huecos de menos de
 // FACTORY.minPassage px entre dos obstáculos se tapan con un bloque invisible (y los bloques de palés
 // chocan enteros: layout.blockers).
-import { FACTORY } from '../../data/factory.js?v=122';
-import { FACTORY_PROPS } from '../../factoryTextures.js?v=122';
-import { getWorldEntityDepth } from '../../utils.js?v=122';
+import { FACTORY } from '../../data/factory.js?v=123';
+import { FACTORY_PROPS } from '../../factoryTextures.js?v=123';
+import { getWorldEntityDepth } from '../../utils.js?v=123';
 
 export const FactoryPropMethods = {
   generateFactoryProps() {

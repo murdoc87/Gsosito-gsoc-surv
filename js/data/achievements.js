@@ -17,7 +17,7 @@
 //   hidden    opcional: true = sale como "???" en el menú hasta conseguirlo.
 //
 // Estadísticas de s.life disponibles:
-//   runs, wins, kills, killsByType.<tipo> (catOrange, catGray, mutantRat, crow, thief, logistics,
+//   runs, wins, kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, logistics,
 //   foreman, execSuit, forklift), goldenKills, bossKills, revives, goldenTickets, popupsClosed,
 //   popupFastest (segundos, null si ninguno), evacClean, tolcrapFast, corruptDefeated,
 //   evolutions.<id> (rayo_omega, tormenta, apagon, enjambre, megafonia), winsLowHp, winsLaserOnly,
@@ -60,8 +60,8 @@ export const ACHIEVEMENTS = [
   {
     id: 'plagas', category: 'combate', icon: '🐀',
     name: 'Control de plagas', desc: 'Elimina 500 ratas mutantes.',
-    // Cuentan las del día (mutantRat) y las de la nave de la tarde (rat2).
-    target: 500, progress: (s) => (s.life.killsByType.mutantRat || 0) + (s.life.killsByType.rat2 || 0),
+    // Cuentan las del día (mutantRat) y las de la nave de la tarde (rat1, rat2).
+    target: 500, progress: (s) => (s.life.killsByType.mutantRat || 0) + (s.life.killsByType.rat1 || 0) + (s.life.killsByType.rat2 || 0),
     reward: { chapas: 40 }
   },
   {

@@ -35,8 +35,9 @@ export function registerCanvasTexture(scene, key, w, h, drawFn) {
 }
 
 export function buildAllTextures(scene) {
-  [0, 1].forEach(frame => {
-    registerCanvasTexture(scene, `crow_${frame}`, 32, 28, (g) => {
+  // El águila de la tarde (eagle) usa este mismo dibujo si no carga img/Enemies/eagle.png.
+  ['crow', 'eagle'].forEach(prefix => [0, 1].forEach(frame => {
+    registerCanvasTexture(scene, `${prefix}_${frame}`, 32, 28, (g) => {
       const flap = frame === 1 ? -3 : 3;
       pxRect(g, 8, 12, 16, 10, '#090d16');
       pxRect(g, 9, 13, 14, 8, '#1e293b');
@@ -54,7 +55,7 @@ export function buildAllTextures(scene) {
       pxRect(g, 7, 10, 2, 2, '#ef4444');
       pxRect(g, 7, 10, 1, 1, '#ffffff');
     });
-  });
+  }));
 
   ['orange', 'gray'].forEach(variant => {
     const cMain = variant === 'orange' ? '#ea580c' : '#64748b';
@@ -128,8 +129,8 @@ export function buildAllTextures(scene) {
     });
   });
 
-  // La rata de la nave (rat2, turno de tarde) usa este mismo dibujo si no carga img/Enemies/rat_2.png.
-  ['mutantRat', 'rat2'].forEach(prefix => [0, 1].forEach(frame => {
+  // Las ratas de la tarde (rat2, rat1) usan este mismo dibujo si no cargan img/Enemies/rat_2.png / rat_1.png.
+  ['mutantRat', 'rat2', 'rat1'].forEach(prefix => [0, 1].forEach(frame => {
     registerCanvasTexture(scene, `${prefix}_${frame}`, 32, 24, (g) => {
       const step = frame === 1 ? 1 : -1;
       pxRect(g, 20, 13 - step, 6, 2, '#090d14');

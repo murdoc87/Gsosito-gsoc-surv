@@ -21,7 +21,11 @@ export const ENEMY_TYPES = {
   mutantRat: { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },  // rápida y frágil
   // Rata de la nave (turno de tarde): la misma rata que la del día, con su propio dibujo (rat_2.png).
   rat2:      { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },
+  // Otra rata del turno de tarde (rat_1.png): sale junto a la de siempre para dar variedad. Igual de dura.
+  rat1:      { speed: 86, hp: 13, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },
   crow:      { speed: 92, hp: 18, damage: 7, xp: 6, radius: 10, facingLeftByDefault: true },  // la más rápida (y frágil)
+  // Águila (turno de tarde, eagle.png): sustituye al cuervo en la nave. Mismas estadísticas.
+  eagle:     { speed: 92, hp: 18, damage: 7, xp: 6, radius: 10, facingLeftByDefault: true },
   thief:     { speed: 66, hp: 36, damage: 9, xp: 8, radius: 11, facingLeftByDefault: false }, // aguanta más
   logistics: { speed: 52, hp: 58, damage: 14, xp: 10, radius: 12, facingLeftByDefault: false },// tanque lento
   forklift:  { speed: 88, hp: 100, damage: 18, xp: 17, radius: 14, scale: 2, facingLeftByDefault: true }, // rápida y dura
@@ -129,18 +133,44 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 9,
     bodyOffset: [9, 1]
   },
-  // Rata de la nave (turno de tarde). img/Enemies/rat_2.png mide 97x26: dibujos en x 0-46 y x 52-95.
-  // Se alinean por el borde derecho (la cabeza): frames de 48x26 en x 0 y x 49.
+  // Rata de la nave (turno de tarde). img/Enemies/rat_2.png mide 144x40 (antes 97x26): dibujos en
+  // x 0-68 y x 78-143. Se alinean por el borde derecho (la cabeza): frames de 69x40 en x 0 y x 75.
   rat2: {
     sheetKey: 'rat2_sheet',
     path: 'img/Enemies/rat_2.png',
-    frameRects: [[0, 0, 48, 26], [49, 0, 48, 26]],
+    frameRects: [[0, 0, 69, 40], [75, 0, 69, 40]],
     frames: 2,
     frameRate: 10,
     scale: 1,
     facingLeftByDefault: false,
-    radius: 11,
-    bodyOffset: [13, 3]
+    radius: 15,
+    bodyOffset: [19, 9]
+  },
+  // Otra rata del turno de tarde. img/Enemies/rat_1.png mide 90x25: dibujos en x 0-42 y x 48-89.
+  // Se alinean por el borde derecho (la cabeza): frames de 43x25 en x 0 y x 47.
+  rat1: {
+    sheetKey: 'rat1_sheet',
+    path: 'img/Enemies/rat_1.png',
+    frameRects: [[0, 0, 43, 25], [47, 0, 43, 25]],
+    frames: 2,
+    frameRate: 10,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 10,
+    bodyOffset: [11, 5]
+  },
+  // Águila (turno de tarde, en lugar del cuervo). img/Enemies/eagle.png mide 80x40: dibujos en
+  // x 1-32 y x 45-79, mirando a la derecha. Se alinean por el pico: frames de 34x40 en x 0 y x 46.
+  eagle: {
+    sheetKey: 'eagle_sheet',
+    path: 'img/Enemies/eagle.png',
+    frameRects: [[0, 0, 34, 40], [46, 0, 34, 40]],
+    frames: 2,
+    frameRate: 10,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 12,
+    bodyOffset: [7, 14]
   },
   // Personal de limpieza. img/Enemies/limpieza.png mide 87x46: dibujos en x 3-40 y x 48-84; el
   // cuerpo está 44 px más a la derecha en el segundo, así que los frames de 43x46 empiezan en x 0 y x 44.

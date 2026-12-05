@@ -35,6 +35,9 @@ export const LEVELS = [
     hours: '14:00 – 22:00',
     icon: '🌇',
     img: 'img/Menu/turno_tarde.jpg',
+    // Bajada 16 dB respecto al original (sonaba mucho más alta que la de día y tapaba los efectos);
+    // el original está en backup/audio/tarde_original.mp3 (no se sube a git).
+    music: 'audio/tarde.mp3',
     gradient: 'linear-gradient(160deg, #fdba74 0%, #ea580c 50%, #7c2d12 100%)',
     desc: 'La nave logística por dentro. Sobrevive 15 minutos y derrota al Jefe Supremo.',
     badge: 'BETA',

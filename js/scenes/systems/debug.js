@@ -8,13 +8,13 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=122';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=122';
-import { isEvolved } from '../../data/evolutions.js?v=122';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=122';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=122';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=122';
-import { HORDES } from '../../data/hordes.js?v=122';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=123';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=123';
+import { isEvolved } from '../../data/evolutions.js?v=123';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=123';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=123';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=123';
+import { HORDES } from '../../data/hordes.js?v=123';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
@@ -22,11 +22,11 @@ const near = (s, dx = 240, dy = -30) => [s.player.x + dx, s.player.y + dy];
 
 // Nombres para el menú de los enemigos normales.
 const ENEMY_NAMES = {
-  cat: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', crow: 'Cuervos', thief: 'Ladrones',
+  cat: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas grises', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones',
   logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados', cleaner: 'Limpieza'
 };
 
-const HORDE_NAMES = { first: '1ª horda', second: '2ª horda', deadly: 'horda mortal' };
+const HORDE_NAMES = { first: '1ª horda', second: '2ª horda', third: '3ª horda (tarde)', deadly: 'horda mortal' };
 
 // ACCIONES DE PRUEBA: { group, label, key (opcional), when (opcional: si se puede ahora), run(scene) }.
 // Salen en el menú de la tecla M, agrupadas; las que tienen key también funcionan con su tecla.
