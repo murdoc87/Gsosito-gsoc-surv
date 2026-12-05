@@ -73,7 +73,8 @@ export const SHIFT_BOSSES = {
     // Descarga ("Cargar móvil, ¿sí?"): avisa con chispas y te alcanza si estás a menos de `range`.
     // Con los pies en un charco, daño ×wetMult.
     // wetMult 1.4 (antes 2): con el rastro de agua era una trampa casi sin salida (simulaciones 4/12/2026).
-    shock: { charge: [1.2, 1.0], range: 310, damageMult: 0.8, wetMult: 1.4, skeleton: 0.9 }
+    // charge 1,6 / 1,35 s (antes 1,2 / 1,0): el círculo se llenaba tan rápido que casi no daba tiempo a salir.
+    shock: { charge: [1.6, 1.35], range: 310, damageMult: 0.8, wetMult: 1.4, skeleton: 0.9 }
   },
 
   // RABITO, el chófer del Tolcrap (2º mini-jefe del turno de DÍA, 8:30): grande y lento. Chatarra,

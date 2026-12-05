@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=121';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=121';
-import { isShopWeapon } from './weaponShop.js?v=121';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=122';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=122';
+import { isShopWeapon } from './weaponShop.js?v=122';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;

@@ -4,10 +4,10 @@
 // toca a la ida (el mismo retroceso que la Defensa: eData.knockT en systems/enemies.js; los jefes
 // no se mueven). Es un arma de "quitarte gente de encima", no la que mata. Sin evolución, de momento.
 // Gráfico: textura 'fist' generada en js/textures.js.
-import Phaser from '../phaser.js?v=121';
-import { AudioSys } from '../audio.js?v=121';
-import { getWorldEntityDepth } from '../utils.js?v=121';
-import { getWeaponDamageMult } from './damage.js?v=121';
+import Phaser from '../phaser.js?v=122';
+import { AudioSys } from '../audio.js?v=122';
+import { getWorldEntityDepth } from '../utils.js?v=122';
+import { getWeaponDamageMult } from './damage.js?v=122';
 
 const ICON = '👊';
 

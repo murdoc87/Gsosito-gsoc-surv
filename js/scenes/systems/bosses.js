@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=121';
-import { AudioSys } from '../../audio.js?v=121';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=121';
+import Phaser from '../../phaser.js?v=122';
+import { AudioSys } from '../../audio.js?v=122';
+import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=122';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se

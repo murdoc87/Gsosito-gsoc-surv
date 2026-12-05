@@ -9,13 +9,14 @@
 // que el enemigo, este se mete y queda encajado. Por eso, en cada módulo, los huecos de menos de
 // FACTORY.minPassage px entre dos obstáculos se tapan con un bloque invisible (y los bloques de palés
 // chocan enteros: layout.blockers).
-import { FACTORY } from '../../data/factory.js?v=121';
-import { FACTORY_PROPS } from '../../factoryTextures.js?v=121';
-import { getWorldEntityDepth } from '../../utils.js?v=121';
+import { FACTORY } from '../../data/factory.js?v=122';
+import { FACTORY_PROPS } from '../../factoryTextures.js?v=122';
+import { getWorldEntityDepth } from '../../utils.js?v=122';
 
 export const FactoryPropMethods = {
   generateFactoryProps() {
     const F = FACTORY;
+    this.decorProps = this.decorProps || [];
     const M = F.mapSize;
     const kMin = Math.floor((-M - F.originX) / F.block) - 1;
     const kMax = Math.ceil((M - F.originX) / F.block) + 1;
@@ -31,6 +32,13 @@ export const FactoryPropMethods = {
           if (Math.abs(p.x) > M || Math.abs(p.y) > M) continue;
           // Zona libre alrededor del punto de inicio
           if (Math.hypot(p.x, p.y) < F.startClearRadius + Math.max(size.w, size.h) / 2) continue;
+          // Solo dibujo, sin colisión (FACTORY.decorProps): ni chocan ni cuentan para tapar huecos.
+          if ((F.decorProps || []).includes(p.key)) {
+            const img = this.add.image(p.x, p.y, p.key).setDepth(getWorldEntityDepth(p.y));
+            img.setOrigin(size.w / 2 / img.width, size.h / 2 / img.height);
+            this.decorProps.push(img);
+            continue;
+          }
           const obj = this.solidProps.create(p.x, p.y, p.key);
           obj.setDepth(getWorldEntityDepth(p.y));
           // Ojo: refreshBody() devuelve la caja al tamaño de la imagen entera, así que va PRIMERO y
