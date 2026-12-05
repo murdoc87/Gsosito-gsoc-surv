@@ -1,19 +1,22 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=104';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=104';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=104';
-import { LEVELS } from '../../data/levels.js?v=104';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=104';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=104';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=104';
+import { AudioSys } from '../../audio.js?v=116';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=116';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=116';
+import { LEVELS } from '../../data/levels.js?v=116';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=116';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=116';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=116';
+import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=116';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=116';
+import { CHARACTERS } from '../../data/characters.js?v=116';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 const RESET_TEXTS = {
   meta: {
     title: '¿BORRAR CHATARRA Y MEJORAS?',
-    text: 'Se eliminarán toda tu <strong>chatarra acumulada</strong> y todas las <strong>mejoras permanentes</strong> compradas. Los logros se conservan. Esta acción no se puede deshacer.',
+    text: 'Se eliminarán toda tu <strong>chatarra acumulada</strong>, todas las <strong>mejoras permanentes</strong> compradas y las <strong>armas</strong> de Armas Chang Choo Yo. Los logros se conservan. Esta acción no se puede deshacer.',
     done: '✓ Datos borrados. Chatarra y mejoras reiniciadas a 0.'
   },
   progress: {
@@ -286,6 +289,23 @@ export const UiMethods = {
       };
     }
 
+    // La Biblia por Excelencia (systems/bible.js).
+    const bibleBtn = document.getElementById('bible-btn');
+    if (bibleBtn) {
+      bibleBtn.onclick = (e) => {
+        e.stopPropagation();
+        AudioSys.pickup();
+        this.openBibleModal();
+      };
+    }
+    const closeBibleBtn = document.getElementById('close-bible-btn');
+    if (closeBibleBtn) {
+      closeBibleBtn.onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById('bible-modal')?.classList.add('hidden');
+      };
+    }
+
     const closeAchievementsBtn = document.getElementById('close-achievements-btn');
     if (closeAchievementsBtn) {
       closeAchievementsBtn.onclick = (e) => {
@@ -552,9 +572,10 @@ export const UiMethods = {
     document.body.classList.add('shop-modal-open');
   },
 
-  // Pestañas de la Tienda: 'upgrades' (máquina de mejoras) o 'weapons' (Armas Chang Choo Yo, de
-  // momento "Próximamente"). El interruptor MEJORAS ON/OFF solo se ve en la de mejoras.
+  // Pestañas de la Tienda: 'upgrades' (máquina de mejoras) o 'weapons' (Armas Chang Choo Yo).
+  // El interruptor MEJORAS ON/OFF solo se ve en la de mejoras (no afecta a las armas compradas).
   setShopTab(tab) {
+    if (tab === 'weapons') this.renderShopWeapons();
     document.querySelectorAll('#upgrades-modal [data-shop-tab]').forEach(btn => {
       const active = btn.dataset.shopTab === tab;
       btn.classList.toggle('is-active', active);
@@ -567,6 +588,77 @@ export const UiMethods = {
     document.getElementById('shop-tab-upgrades')?.classList.toggle('hidden', tab !== 'upgrades');
     document.getElementById('shop-tab-weapons')?.classList.toggle('hidden', tab !== 'weapons');
     document.getElementById('shop-toggle-btn')?.classList.toggle('hidden', tab !== 'upgrades');
+  },
+
+  // Armas Chang Choo Yo (data/weaponShop.js): un hueco por arma a la venta, los demás "Próximamente",
+  // y debajo la ficha de la elegida con su botón de compra. Lo comprado va a meta.weapons.
+  renderShopWeapons() {
+    const list = document.getElementById('shop-weapons-list');
+    const detail = document.getElementById('shop-weapon-detail');
+    if (!list || !detail) return;
+    const meta = loadMeta();
+    refreshMenuChatarraUI();
+    const items = SHOP_WEAPONS.filter(sw => WEAPON_BY_ID.has(sw.id));
+    if (!items.some(sw => sw.id === this.selectedShopWeaponId)) this.selectedShopWeaponId = items[0]?.id;
+    const iconHtml = (w, cls) => w.iconImage
+      ? `<img class="${cls}" src="${w.iconImage}" alt="">`
+      : `<span class="${cls}" style="font-size: 40px;">${w.icon}</span>`;
+    const chapa = '<img src="img/Items/chapa.png" alt="" width="14" height="14" style="image-rendering:pixelated;">';
+
+    list.innerHTML = '';
+    items.forEach(sw => {
+      const w = WEAPON_BY_ID.get(sw.id);
+      const owned = Boolean(meta.weapons?.[sw.id]);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `shop-cs-slot is-weapon${owned ? ' is-owned' : ''}${sw.id === this.selectedShopWeaponId ? ' is-selected' : ''}`;
+      btn.innerHTML = `${iconHtml(w, 'shop-cs-icon')}<span class="shop-cs-price">${owned ? '✓ TUYA' : `${chapa}${sw.price}`}</span>`;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        this.selectedShopWeaponId = sw.id;
+        AudioSys.pickup();
+        this.renderShopWeapons();
+      };
+      list.appendChild(btn);
+    });
+    for (let i = items.length; i < SHOP_WEAPON_SLOTS; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'shop-cs-slot';
+      slot.setAttribute('aria-hidden', 'true');
+      slot.innerHTML = '<span>🔒</span><small>PRONTO</small>';
+      list.appendChild(slot);
+    }
+
+    const sel = items.find(sw => sw.id === this.selectedShopWeaponId);
+    if (!sel) { detail.innerHTML = ''; return; }
+    const w = WEAPON_BY_ID.get(sel.id);
+    const owned = Boolean(meta.weapons?.[sel.id]);
+    const canAfford = !owned && meta.chapas >= sel.price;
+    const starters = CHARACTERS.filter(c => c.playable && c.startingWeapon === sel.id).map(c => c.name);
+    detail.innerHTML = `
+      ${iconHtml(w, 'shop-weapon-detail-icon')}
+      <div class="shop-weapon-detail-text">
+        <div class="shop-weapon-detail-name">${w.name}</div>
+        <p class="shop-weapon-detail-desc">${sel.blurb}</p>
+        ${starters.length ? `<div class="shop-weapon-detail-note">De serie con: ${starters.join(', ')}</div>` : ''}
+      </div>
+      <button id="shop-weapon-buy-btn" type="button" class="action-btn vending-buy-btn" ${canAfford ? '' : 'disabled'}>
+        ${owned ? 'EN TU ARSENAL' : (canAfford ? `COMPRAR · ${sel.price}` : `FALTA CHATARRA · ${sel.price}`)}
+      </button>
+    `;
+    const buyBtn = document.getElementById('shop-weapon-buy-btn');
+    if (buyBtn && canAfford) {
+      buyBtn.onclick = (e) => {
+        e.stopPropagation();
+        const latest = loadMeta();
+        if (latest.weapons?.[sel.id] || latest.chapas < sel.price) return;
+        latest.chapas -= sel.price;
+        latest.weapons = { ...(latest.weapons || {}), [sel.id]: true };
+        saveMeta(latest);
+        AudioSys.pickup();
+        this.renderShopWeapons();
+      };
+    }
   },
 
   // Interruptor "Jugar sin mejoras": con OFF, las partidas se juegan como si no se hubiera
@@ -624,10 +716,13 @@ export const UiMethods = {
       const isMax = currentLvl >= upg.maxLevel;
       const cost = getUpgradeCost(upg, currentLvl, meta.levels);
       const isSelected = selectedUpg && upg.id === selectedUpg.id;
+      // Desactivada a mano (meta.off): X roja sobre el icono (CSS .vending-slot.is-off).
+      const isOff = currentLvl > 0 && Boolean(meta.off?.[upg.id]);
 
       const slotBtn = document.createElement('button');
       slotBtn.type = 'button';
-      slotBtn.className = `vending-slot${isSelected ? ' is-selected' : ''}`;
+      slotBtn.className = `vending-slot${isSelected ? ' is-selected' : ''}${isOff ? ' is-off' : ''}`;
+      if (isOff) slotBtn.title = `${upg.name} (desactivada)`;
       slotBtn.innerHTML = `
         <span class="vending-slot-icon">${upg.icon || '⚙️'}</span>
         <span class="vending-slot-name">${upg.name}</span>
@@ -657,6 +752,12 @@ export const UiMethods = {
     // Recargo global por las compras ya hechas (meta.js → PURCHASE_SURCHARGE).
     const surchargePct = Math.round(PURCHASE_SURCHARGE * getTotalPurchases(meta.levels) * 100);
     const canAfford = !selIsMax && meta.chapas >= selCost;
+    // Activar o desactivar esta mejora por separado (solo si ya tiene algún nivel).
+    const selOff = Boolean(meta.off?.[selectedUpg.id]);
+    const toggleHtml = selLvl > 0
+      ? `<button id="vending-item-toggle-btn" type="button" class="vending-item-toggle${selOff ? ' is-off' : ''}" aria-pressed="${!selOff}">${selOff ? '❌ DESACTIVADA' : '✅ ACTIVA'}</button>
+         ${selOff ? '<div class="vending-off-note">❌ <strong>Desactivada:</strong> juegas como si no la tuvieras. No pierdes los niveles.</div>' : ''}`
+      : '';
 
     inspectorEl.innerHTML = `
       <div>
@@ -682,13 +783,28 @@ export const UiMethods = {
         </div>
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 8px;">
+      <div class="vending-actions">
         ${meta.disabled ? '<div class="vending-off-note">🔌 <strong>Mejoras desactivadas:</strong> jugarás sin ninguna, como al principio. No pierdes nada: puedes seguir comprando y vuelven al ponerlas en ON.</div>' : ''}
+        ${toggleHtml}
         <button id="vending-confirm-buy-btn" type="button" class="action-btn vending-buy-btn" ${canAfford ? '' : 'disabled'}>
           ${selIsMax ? 'MÁXIMO ALCANZADO' : (canAfford ? 'COMPRAR' : 'CHATARRA INSUFICIENTE')}
         </button>
       </div>
     `;
+
+    const toggleBtn = document.getElementById('vending-item-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.onclick = (e) => {
+        e.stopPropagation();
+        const latest = loadMeta();
+        latest.off = latest.off || {};
+        if (latest.off[selectedUpg.id]) delete latest.off[selectedUpg.id];
+        else latest.off[selectedUpg.id] = true;
+        saveMeta(latest);
+        AudioSys.pickup();
+        this.renderShopUpgrades();
+      };
+    }
 
     const confirmBtn = document.getElementById('vending-confirm-buy-btn');
     if (confirmBtn && canAfford) {

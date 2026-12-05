@@ -3,7 +3,7 @@
 // Cada personaje:
 //   id          identificador único (no cambiarlo una vez publicado: se guarda el elegido y los contratados).
 //   name, title nombre y cargo que se ven en el menú Personajes.
-//   portrait    imagen del retrato (48x48 recomendado).
+//   portrait    imagen del retrato (48x48). Si no se pone y tiene sprites: <folder>/retrato.png.
 //   desc        descripción (arma inicial, estilo de juego...).
 //   unlockedBy  id del logro que lo desbloquea (data/achievements.js); null = disponible desde el principio.
 //   cost        chatarra para contratarlo una vez desbloqueado (0 = gratis al desbloquearlo).
@@ -21,13 +21,30 @@
 //                 base               puntos para llenarla la primera vez
 //                 growPerUse, max    cada vez cuesta growPerUse puntos más, hasta max
 //                 damageMult, fireRateMult   daño y cadencia mientras dura
-//   sprites     gráficos del personaje en partida (sin sprites usa los de Gsosito). En `folder` van:
-//                 idle_front.png, idle_back.png, idle_side.png (quieto de frente, de espaldas y de lado)
-//                 walk_down_sheet.png, walk_up_sheet.png, walk_side_sheet.png (andando)
-//               down / up / side: ancho de cada fotograma de la hoja (frameWidth, alto 48 px), cuántos
-//               fotogramas tiene (frames) y a qué velocidad se anima (rate, fotogramas por segundo).
+//   sprites     gráficos del personaje en partida (sin sprites usa los de Gsosito):
+//                 folder  carpeta con personaje.png (la hoja, ver abajo) y retrato.png
+//                 rate    opcional: fotogramas por segundo al andar { down, up, side } (por defecto
+//                         4, 4 y 6)
+//
+// HOJA DEL PERSONAJE (personaje.png): 160x144, celdas de 32x48 (CHARACTER_SHEET).
+//   Fila 1: de frente · fila 2: de espaldas · fila 3: de lado, mirando a la DERECHA (la izquierda
+//   se hace volteándolo). Columna 1: quieto · columnas 2 a 5: andar (de 1 a 4 fotogramas; las celdas
+//   vacías no cuentan). En cada celda, el dibujo centrado y con los pies en la última fila de píxeles.
+//   No hay que medir nada: el juego cuenta solo los fotogramas de cada fila.
+//
+// CÓMO AÑADIR UN PERSONAJE
+//   1. node tools/personajes/plantilla.mjs → pon tools/personajes/plantilla.png como capa de fondo
+//      en tu programa de dibujo, dibuja encima en una capa nueva y guárdala (sin la plantilla) como
+//      img/Player/<carpeta>/personaje.png.
+//   2. Dibuja su retrato de 48x48 en img/Player/<carpeta>/retrato.png.
+//   3. Añade su ficha aquí abajo con sprites: { folder: 'img/Player/<carpeta>' } y playable: true.
+//   4. npm run bump.
+//   (Si te pasan un personaje en el formato antiguo de 6 PNG: node tools/personajes/convertir.mjs.)
 //
 // Los nombres de los personajes bloqueados son provisionales: cámbialos a tu gusto.
+
+// Formato de la hoja (las herramientas de tools/personajes/formato.mjs usan los mismos números).
+export const CHARACTER_SHEET = { cellW: 32, cellH: 48, cols: 5, rows: { down: 0, up: 1, side: 2 }, rate: { down: 4, up: 4, side: 6 } };
 
 export const DEFAULT_CHARACTER_ID = 'gsosito';
 
@@ -39,25 +56,17 @@ export const CHARACTERS = [
     id: 'gsosito',
     name: 'Gsosito',
     title: 'Operador CRA',
-    portrait: 'img/Player/gsosito/retrato_1.png',
     desc: 'Arma inicial: Láser Táctico · Equilibrio entre velocidad y daño.',
     startingWeapon: 'laser',
     unlockedBy: null,
     cost: 0,
     playable: true,
-    sprites: {
-      key: 'gsosito',
-      folder: 'img/Player/gsosito',
-      down: { frameWidth: 32, frames: 2, rate: 4 },
-      up: { frameWidth: 33, frames: 2, rate: 4 },
-      side: { frameWidth: 31, frames: 4, rate: 6 }
-    }
+    sprites: { folder: 'img/Player/gsosito' }
   },
   {
     id: 'vigilante',
     name: 'Vigilante',
     title: 'Vigilante de seguridad',
-    portrait: 'img/Player/vs/retrato_vs.png',
     desc: 'Arma inicial: Defensa · Daño cuerpo a cuerpo +50 % · armas a distancia −15 % · Frenesí: las bajas y los golpes llenan su barra.',
     startingWeapon: 'baton',
     unlockedBy: 'inspeccion',
@@ -65,19 +74,13 @@ export const CHARACTERS = [
     playable: true,
     mods: { meleeDamageMult: 1.5, rangedDamageMult: 0.85 },
     frenzy: { perKill: 1, perHit: 5, base: 60, growPerUse: 20, max: 160, duration: 15, damageMult: 1.35, fireRateMult: 1.4 },
-    sprites: {
-      key: 'vs',
-      folder: 'img/Player/vs',
-      down: { frameWidth: 32, frames: 2, rate: 4 },
-      up: { frameWidth: 33, frames: 2, rate: 4 },
-      side: { frameWidth: 24, frames: 4, rate: 6 }
-    }
+    sprites: { folder: 'img/Player/vs' }
   },
   {
     id: 'tecnico',
     name: 'Técnico',
     title: 'Laboratorio CRA',
-    portrait: 'img/Player/gsosito/retrato_1.png',
+    portrait: 'img/Player/gsosito/retrato.png',
     desc: 'Experto en prototipos de armamento.',
     unlockedBy: 'laboratorio',
     cost: 1200,
@@ -87,7 +90,7 @@ export const CHARACTERS = [
     id: 'francotirador',
     name: 'Francotirador CRA',
     title: 'Tirador de precisión',
-    portrait: 'img/Player/gsosito/retrato_1.png',
+    portrait: 'img/Player/gsosito/retrato.png',
     desc: 'Un solo láser, pero bien afinado.',
     unlockedBy: 'especialista',
     cost: 0, // premio completo de un logro muy difícil
@@ -97,7 +100,7 @@ export const CHARACTERS = [
     id: 'reponedora',
     name: 'Reponedora',
     title: 'Técnica de máquinas expendedoras',
-    portrait: 'img/Player/gsosito/retrato_1.png',
+    portrait: 'img/Player/gsosito/retrato.png',
     desc: 'Conoce cada tornillo de la CRA-VEND 3000.',
     // Personaje SECRETO: logro oculto "Cliente VIP" (expendedora al máximo + los 4 turnos completados).
     unlockedBy: 'cliente_vip',
@@ -105,6 +108,13 @@ export const CHARACTERS = [
     playable: false
   }
 ];
+
+// Datos que salen solos de la carpeta: clave de los gráficos (el nombre de la carpeta) y retrato.
+CHARACTERS.forEach(c => {
+  if (!c.sprites) return;
+  c.sprites.key = c.sprites.key || c.sprites.folder.split('/').filter(Boolean).pop();
+  if (!c.portrait) c.portrait = `${c.sprites.folder}/retrato.png`;
+});
 
 // Juegos de gráficos distintos (sin repetir), para cargarlos y crear sus animaciones.
 export function getCharacterSpriteSets() {

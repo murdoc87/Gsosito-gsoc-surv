@@ -1,15 +1,16 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=104';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=104';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases } from '../../meta.js?v=104';
-import { checkOrientation } from '../../orientation.js?v=104';
-import { formatTime } from '../../utils.js?v=104';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=104';
-import { getShift } from '../../data/shifts/index.js?v=104';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=104';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=104';
+import { AudioSys } from '../../audio.js?v=116';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=116';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=116';
+import { checkOrientation } from '../../orientation.js?v=116';
+import { formatTime } from '../../utils.js?v=116';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=116';
+import { getShift } from '../../data/shifts/index.js?v=116';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=116';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=116';
+import { clearPunchFists } from '../../weapons/punch.js?v=116';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -166,6 +167,7 @@ export const RunMethods = {
     this.resetMapEvents();
     this.resetFrenzy(); // barra de Frenesí del personaje elegido (systems/frenzy.js)
     this.resetWaterTrails(); // charcos del personal de limpieza (systems/waterTrail.js)
+    clearPunchFists(this); // puños del Puñito que quedaran en el aire (weapons/punch.js)
   },
 
   // Muestra/oculta los props del mapa exterior y activa/desactiva sus colisiones.
@@ -220,13 +222,15 @@ export const RunMethods = {
     this.clearRunEntities();
     this.resetRunState();
     const runMeta = loadMeta();
-    startRun(runMeta.levels, runMeta.disabled); // estadísticas de logros de este turno
+    // Solo cuentan las mejoras activas (sin el interruptor en OFF ni las desactivadas una a una).
+    const activeLevels = getActiveLevels(runMeta);
+    startRun(activeLevels, false); // estadísticas de logros de este turno
     // Nóminas: ticket de partida del servidor (null sin sesión: la partida no cuenta) y con qué se
-    // juega: personaje y si lleva mejoras de la expendedora (encendida y con alguna comprada).
+    // juega: personaje y si lleva alguna mejora de la expendedora activa.
     this.cloudRunTicket = startCloudRun(this.currentLevelId);
     this.payrollRunInfo = {
       characterId: getSelectedCharacter(),
-      shopOn: !runMeta.disabled && getTotalPurchases(runMeta.levels) > 0
+      shopOn: getTotalPurchases(activeLevels) > 0
     };
     // Mapa del turno (ciudad o nave logística: js/data/shifts/) y reparto nuevo del suelo.
     this.setMapTheme(this.shift.map);
@@ -238,6 +242,8 @@ export const RunMethods = {
     this.player.setPosition(0, 0);
     this.player.setVelocity(0, 0);
     this.player.setData('stats', this.getDefaultStats());
+    // El arma inicial del personaje cuenta como descubierta (La Biblia por Excelencia).
+    track('weapon_start', { id: this.player.getData('stats').weaponOrder?.[0] });
     this.applySelectedCharacterLook();
 
     startScreen.classList.add('hidden');

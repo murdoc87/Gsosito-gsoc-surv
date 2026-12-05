@@ -15,11 +15,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=104';
-import { AudioSys } from '../../audio.js?v=104';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=104';
-import { removeDomElement } from '../../dom.js?v=104';
-import { checkOrientation } from '../../orientation.js?v=104';
+import Phaser from '../../phaser.js?v=116';
+import { AudioSys } from '../../audio.js?v=116';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=116';
+import { removeDomElement } from '../../dom.js?v=116';
+import { checkOrientation } from '../../orientation.js?v=116';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -43,7 +43,7 @@ const STUN_DURATION = 1.2;
 // Gráfico: img/Bosses/corrupt_operator.png con 3 poses (frente, lado, espaldas; ver
 // registerCorruptOperatorFrames en SurvivorScene.js). La pose de lado del dibujo mira a la derecha.
 const CORRUPT_SIDE_FACES_LEFT = false;
-const CORRUPT_TARGET_HEIGHT = 82;   // alto aproximado en pantalla (se usa escala entera: pixel art nítido)
+const CORRUPT_TARGET_HEIGHT = 120;  // alto aproximado en pantalla (se usa escala entera: pixel art nítido)
 const CHARGE_TYPES = new Set(['fan', 'nova', 'dash', 'sweep']);
 const STUN_IMMUNITY = 6;
 

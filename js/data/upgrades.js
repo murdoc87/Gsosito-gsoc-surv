@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=104';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=104';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=116';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=116';
+import { isShopWeapon } from './weaponShop.js?v=116';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -218,6 +219,8 @@ export function isUpgradeAvailable(upg, stats) {
   if (upg.weapon) {
     if (stats?.consumed?.[upg.weapon]) return false;
     const owned = isWeaponOwned(upg.weapon, stats);
+    // Armas de la tienda (Armas Chang Choo Yo): solo salen si las has comprado o empiezas con ella.
+    if (!owned && isShopWeapon(upg.weapon) && !stats?.shopWeapons?.[upg.weapon]) return false;
     if (!owned && countOwnedWeapons(stats) >= MAX_WEAPON_SLOTS) return false;
     if (owned && !upg.activator && isWeaponMaxed(upg.weapon, stats)) return false;
   }

@@ -36,6 +36,27 @@ export const CrowdMethods = {
     this.propGrid = grid;
   },
 
+  // ¿Toca un círculo (x, y, r) alguna caja de obstáculo? Consulta rápida en la rejilla de props
+  // (la usa el "rodeo" de los enemigos atascados: systems/enemies.js → checkEnemyStuck).
+  isTouchingProp(x, y, r) {
+    const grid = this.propGrid;
+    if (!grid || this.inCraDimension) return false;
+    const x0 = Math.floor((x - r) / PROP_CELL), x1 = Math.floor((x + r) / PROP_CELL);
+    const y0 = Math.floor((y - r) / PROP_CELL), y1 = Math.floor((y + r) / PROP_CELL);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gy = y0; gy <= y1; gy++) {
+        const cell = grid.get(gx * 100003 + gy);
+        if (!cell) continue;
+        for (let c = 0; c < cell.length; c++) {
+          const pb = cell[c];
+          if (!pb.enable) continue;
+          if (x + r > pb.position.x && x - r < pb.position.x + pb.width && y + r > pb.position.y && y - r < pb.position.y + pb.height) return true;
+        }
+      }
+    }
+    return false;
+  },
+
   // Forma de colisión de cada enemigo en este frame, calculada desde el sprite (no desde el
   // cuerpo, que puede ir un frame por detrás si el sprite se acaba de teletransportar).
   readCrowdShapes(enemies) {

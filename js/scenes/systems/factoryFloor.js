@@ -6,10 +6,10 @@
 // getFactoryModule(k, j) decide (con la semilla de la partida) qué hay en cada módulo: las marcas
 // pintadas en el suelo y los obstáculos. El suelo (este archivo) pinta las marcas y
 // systems/factoryProps.js coloca los obstáculos con la MISMA distribución, así encajan siempre.
-import { FACTORY } from '../../data/factory.js?v=104';
-import { makeRng } from '../../floorTextures.js?v=104';
-import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=104';
-import { hash2, hashFloat } from './floor.js?v=104';
+import { FACTORY } from '../../data/factory.js?v=116';
+import { makeRng } from '../../floorTextures.js?v=116';
+import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=116';
+import { hash2, hashFloat } from './floor.js?v=116';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
@@ -99,6 +99,9 @@ export const FactoryFloorMethods = {
     const marks = [];
     const props = [];
     const clear = []; // zonas que el relleno suelto debe dejar libres
+    // Bloques macizos sin dibujo (solo colisión; scenes/systems/factoryProps.js): los bloques de
+    // palés chocan enteros, así los huecos de palé que faltan no hacen de bolsillo para los enemigos.
+    const blockers = [];
     const vertical = rng() < 0.5;
     const moduleNo = mod(k * 7 + j * 13, 89) + 10;
 
@@ -132,6 +135,7 @@ export const FactoryFloorMethods = {
       }
       if (label) text(label, 2, cx, by0 + rows * ch + 30);
       clear.push({ x0: bx0 - 30, y0: by0 - 30, x1: bx0 + cols * cw + 30, y1: by0 + rows * ch + 50 });
+      blockers.push({ x0: bx0, y0: by0, x1: bx0 + cols * cw, y1: by0 + rows * ch });
     };
 
     if (kind === 'racks') {
@@ -274,12 +278,13 @@ export const FactoryFloorMethods = {
         marks.push({ t: 'rect', col: '#cfd3d8', x0: lx0 + i * laneW, y0: b.y0 + 70, x1: lx0 + i * laneW + 3, y1: b.y0 + 70 + laneLen });
         if (i === lanes - 1) marks.push({ t: 'rect', col: '#cfd3d8', x0: lx0 + lanes * laneW - 3, y0: b.y0 + 70, x1: lx0 + lanes * laneW, y1: b.y0 + 70 + laneLen });
         text(String(first + i), 4, cx, b.y0 + 104);
-        // Carga en la calle: palés en fila o una carretilla
+        // Carga en la calle: palés en fila (centrados y pegados: antes iban a ±30 px y entre calles
+        // dejaban huecos de 10-40 px donde se encajaban los enemigos) o una carretilla
         const r = rng();
         if (r < 0.18) addPropXY('f_forklift_v', cx, b.y0 + 220);
         else if (r < 0.75) {
           const n = 1 + Math.floor(rng() * 4);
-          for (let p = 0; p < n; p++) addPropXY(pick(rng, ['f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_boxes', 'f_pallet_stack']), cx + (rng() < 0.5 ? -30 : 30), b.y0 + 170 + p * 66);
+          for (let p = 0; p < n; p++) addPropXY(pick(rng, ['f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_boxes', 'f_pallet_stack']), cx, b.y0 + 170 + p * 44);
         }
       }
       text(MODULE_NAMES.docks, 3, b.x0 + W / 2, b.y0 + 70 + laneLen + 50);
@@ -348,7 +353,7 @@ export const FactoryFloorMethods = {
     // Relleno suelto: palés, jaulas, bidones... donde quede sitio.
     this.scatterFactoryProps(rng, b, props, clear);
 
-    const layout = { kind, ...b, marks, props };
+    const layout = { kind, ...b, marks, props, blockers };
     this._factoryModules.set(id, layout);
     return layout;
   },

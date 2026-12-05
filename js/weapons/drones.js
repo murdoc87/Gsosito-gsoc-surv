@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=104';
-import { AudioSys } from '../audio.js?v=104';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=104';
-import { getWeaponDamageMult } from './damage.js?v=104';
+import Phaser from '../phaser.js?v=116';
+import { AudioSys } from '../audio.js?v=116';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=116';
+import { getWeaponDamageMult } from './damage.js?v=116';
 
 const ICON = '🤖';
 
@@ -74,7 +74,7 @@ function updateSwarmShots(scene, st, dt, rate, enemies, droneDmg) {
   st.droneShotTimer = SWARM.shotInterval / count;
   st.droneShotIdx = ((st.droneShotIdx || 0) + 1) % count;
   const drone = scene.drones[st.droneShotIdx];
-  const { targets } = scene.findNearestEnemies(enemies, 1, SWARM.range, drone.x, drone.y);
+  const { targets } = scene.pickAimTargets(enemies, 1, SWARM.range, drone.x, drone.y);
   if (targets.length === 0) return;
   const angle = Phaser.Math.Angle.Between(drone.x, drone.y, targets[0].x, targets[0].y);
   scene.spawnPlayerProjectile('swarm_laser', angle, SWARM.speed, getWorldEntityDepth(drone.y, 6020),

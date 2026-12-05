@@ -622,6 +622,21 @@ export function buildAllTextures(scene) {
     pxRect(g, 5, 13, 2, 2, '#475569');
   });
 
+  // Puñito (weapons/punch.js): puño cerrado mirando a la derecha (se gira hacia el objetivo), con el
+  // puño de la manga a la izquierda.
+  registerCanvasTexture(scene, 'fist', 16, 12, (g) => {
+    pxRect(g, 0, 3, 4, 6, '#1e3a5f');      // manga
+    pxRect(g, 1, 4, 2, 4, '#2f5d8a');
+    pxRect(g, 4, 1, 11, 10, '#3b2418');    // contorno
+    pxRect(g, 5, 2, 9, 8, '#f2c09a');      // puño
+    pxRect(g, 13, 2, 1, 8, '#d99a70');     // nudillos (sombra)
+    pxRect(g, 10, 4, 3, 1, '#c98b62');     // separación de los dedos
+    pxRect(g, 10, 6, 3, 1, '#c98b62');
+    pxRect(g, 10, 8, 3, 1, '#c98b62');
+    pxRect(g, 6, 7, 4, 2, '#e0a77f');      // pulgar
+    pxRect(g, 6, 3, 3, 1, '#fde2c8');      // brillo
+  });
+
   registerCanvasTexture(scene, 'laser', 22, 6, (g) => {
     pxRect(g, 0, 0, 22, 6, 'rgba(239, 68, 68, 0.45)');
     pxRect(g, 2, 1, 18, 4, '#ef4444');

@@ -10,10 +10,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=104';
-import { AudioSys } from '../../audio.js?v=104';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=104';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=104';
+import Phaser from '../../phaser.js?v=116';
+import { AudioSys } from '../../audio.js?v=116';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=116';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=116';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -24,8 +24,9 @@ const MAX_FX = 220;
 const pi = (eData) => (eData.ai.phase === 2 ? 1 : 0);
 
 // Mano con los papeles en cada pose de img/Bosses/rrhh.png [x, y], en px desde el centro del dibujo
-// (mirando a la derecha): de ahí salen las hojas de "Parte de incidencia".
-const CHICOTE_PAPER_HAND = { front: [-23, -10], side: [12, -12], back: [28, -13] };
+// (mirando a la derecha): de ahí salen las hojas de "Parte de incidencia". Medidas sobre el dibujo
+// de 320x200 (5/12/2026); si se vuelve a cambiar rrhh.png, hay que volver a medirlas.
+const CHICOTE_PAPER_HAND = { front: [-27, -12], side: [5, -11], back: [37, -14] };
 
 export const InspectorMethods = {
   // ---------------------------------------------------------------------------

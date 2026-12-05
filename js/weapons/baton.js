@@ -3,13 +3,13 @@
 // jugador. Arma inicial del Vigilante (data/characters.js → startingWeapon: 'baton').
 // Con "Molinete" golpea en varias direcciones a la vez (2 arcos: delante y detrás; 4: todo alrededor).
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
-// Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper NV.5, que se consume): cada porrazo
+// Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper MAX, que se consume): cada porrazo
 // electrifica a los enemigos golpeados y de ellos saltan rayos en cadena a los de alrededor.
-import Phaser from '../phaser.js?v=104';
-import { AudioSys } from '../audio.js?v=104';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=104';
-import { getWeaponDamageMult } from './damage.js?v=104';
-import { drawBolt } from './tamper.js?v=104';
+import Phaser from '../phaser.js?v=116';
+import { AudioSys } from '../audio.js?v=116';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=116';
+import { getWeaponDamageMult } from './damage.js?v=116';
+import { drawBolt } from './tamper.js?v=116';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.
@@ -17,11 +17,15 @@ const ICON_IMAGE = 'img/Items/icon_baton.png';
 const ICON = pixelIconHtml(ICON_IMAGE);
 
 // Ajustes del golpe:
-//   push        empujón a los enemigos normales (px; los jefes no se mueven)
+//   knockback   retroceso de los enemigos normales (los jefes no se mueven): durante `time` segundos
+//               salen despedidos a `speed` px/s (≈23 px), +perLevel por cada nivel de Golpe seco
+//               (al máximo ≈40 px). Lo aplica updateEnemies() (systems/enemies.js) con velocidad, así
+//               respeta los obstáculos (antes se movía al enemigo 12 px de golpe y podía quedar dentro
+//               de uno).
 //   maxArcDeg   ángulo máximo de cada arco (con Barrido amplio)
 //   maxArcs     arcos como máximo (con Molinete)
 //   swingTime   segundos que tarda en dibujarse el barrido · fadeTime: segundos que tarda en desaparecer
-const BATON = { push: 12, maxArcDeg: 150, maxArcs: 4, swingTime: 0.12, fadeTime: 0.14 };
+const BATON = { knockback: { speed: 190, time: 0.12, perLevel: 35 }, maxArcDeg: 150, maxArcs: 4, swingTime: 0.12, fadeTime: 0.14 };
 
 // Porra de Alta Tensión (usa los valores que tenía el Tamper al fusionarse: daño y nº de objetivos):
 //   sources     enemigos golpeados de los que salta la cadena: max(este mínimo, objetivos del Tamper)
@@ -32,9 +36,9 @@ const BATON = { push: 12, maxArcDeg: 150, maxArcs: 4, swingTime: 0.12, fadeTime:
 //   swingMult   el propio porrazo electrificado pega más (× daño de la Defensa)
 //   fxTime      segundos que se ven los rayos
 // Medido en el navegador (70 enemigos duros alrededor, 40 s): Defensa + Tamper ~79.000 de daño;
-// Porra de Alta Tensión ~1,7× eso. hitMult/chainMult subidos (antes 1,0 y 0,9) al pasar las mejoras
-// del Tamper a sumas: así la evolución sigue siendo el gran salto.
-const SHOCK = { sources: 4, jumps: 3, jumpsStorm: 5, range: 130, hitMult: 1.3, chainMult: 1.15, swingMult: 1.4, fxTime: 0.16 };
+// Porra de Alta Tensión ~1,7× eso. (El 4/12/2026 se subieron hitMult/chainMult a 1,3/1,15 y el
+// 5/12/2026 se devolvieron a 1,0/0,9: ahora pide el Tamper a NV.8, que ya trae más daño.)
+const SHOCK = { sources: 4, jumps: 3, jumpsStorm: 5, range: 130, hitMult: 1.0, chainMult: 0.9, swingMult: 1.4, fxTime: 0.16 };
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -71,6 +75,8 @@ function swingBaton(scene, st, enemies) {
   const charged = Boolean(st.evolved?.baton);
   const dmg = Math.max(1, Math.round((bt.damage || 20) * getWeaponDamageMult(st, 'melee') * (charged ? SHOCK.swingMult : 1)));
   const hitList = charged ? [] : null;
+  const KB = BATON.knockback;
+  const knockSpeed = KB.speed + KB.perLevel * (Number(st.upgradeCounts?.baton_dmg) || 0);
   let hits = 0;
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -97,8 +103,9 @@ function swingBaton(scene, st, enemies) {
     if (hitList) hitList.push(enemy);
     scene.damageEnemy(enemy, dmg);
     if (enemy.active && !eData.isBoss && dist > 0) {
-      enemy.x += (dx / dist) * BATON.push;
-      enemy.y += (dy / dist) * BATON.push;
+      eData.knockT = KB.time;
+      eData.knockVx = (dx / dist) * knockSpeed;
+      eData.knockVy = (dy / dist) * knockSpeed;
     }
   }
 
@@ -234,7 +241,7 @@ export const BATON_WEAPON = {
       maxLevel: 1,
       icon: ICON,
       title: 'Defensa',
-      desc: 'Porra reglamentaria: golpea a los enemigos que tienes delante y los aparta',
+      desc: 'Porra reglamentaria: golpea a los enemigos que tienes delante y los hace retroceder',
       requires: (p) => !p.baton?.enabled,
       apply: (p) => {
         p.baton.enabled = true;
@@ -246,7 +253,7 @@ export const BATON_WEAPON = {
       maxLevel: 4,
       icon: ICON,
       title: 'Golpe seco',
-      desc: '+8 de daño a la Defensa',
+      desc: '+8 de daño a la Defensa y golpea con más fuerza (más retroceso)',
       requires: (p) => Boolean(p.baton?.enabled),
       apply: (p) => { p.baton.damage = (p.baton.damage || 25) + 8; }
     },
@@ -298,8 +305,9 @@ export const BATON_WEAPON = {
     name: 'Porra de Alta Tensión',
     icon: '⚡',
     desc: `El Tamper se enchufa a tu Defensa: cada porrazo <strong>electrifica a los golpeados</strong> y de ellos <strong>saltan rayos en cadena</strong> a los enemigos cercanos (más saltos si tenías la Tormenta Eléctrica). La Defensa sigue mejorando. Libera el hueco del Tamper.`,
-    // Receta de arma + arma: pide el Ataque Tamper a NV.5 y lo consume.
-    requiresWeapons: { tamper: 5 },
+    // Receta de arma + arma (como las uniones de Vampire Survivors): pide el Ataque Tamper al máximo
+    // (NV.8) y lo consume.
+    requiresWeapons: { tamper: 8 },
     consumes: ['tamper'],
     apply: () => {}
   }

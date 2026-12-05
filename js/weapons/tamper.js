@@ -1,9 +1,10 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
 // Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=104';
-import { AudioSys } from '../audio.js?v=104';
-import { getWeaponDamageMult } from './damage.js?v=104';
+import Phaser from '../phaser.js?v=116';
+import { AudioSys } from '../audio.js?v=116';
+import { getWeaponDamageMult } from './damage.js?v=116';
+import { AUTO_AIM } from '../scenes/systems/enemies.js?v=116';
 
 const ICON = '🌩️';
 
@@ -40,7 +41,17 @@ function fireTamperAttack(scene, st, enemies) {
 
   const evolved = Boolean(st.evolved?.tamper);
   const targetCount = Math.min(alive.length, Math.max(1, tp.targets || 1));
-  const chosen = Phaser.Utils.Array.Shuffle(alive).slice(0, targetCount);
+  // Cada rayo, con probabilidad AUTO_AIM.priorityChance, cae sobre un jefe o dorado en pantalla
+  // (systems/enemies.js); el resto, al azar como siempre (sin repetir objetivo).
+  const priority = scene.findPriorityTargets(enemies, AUTO_AIM.tamperRange, scene.player.x, scene.player.y);
+  const pool = Phaser.Utils.Array.Shuffle(alive);
+  const chosen = [];
+  for (let i = 0; i < targetCount; i++) {
+    const free = priority.filter(e => !chosen.includes(e));
+    if (free.length && Math.random() < AUTO_AIM.priorityChance) { chosen.push(free[0]); continue; }
+    const next = pool.find(e => !chosen.includes(e));
+    if (next) chosen.push(next);
+  }
   const finalDmg = Math.max(1, Math.round((tp.damage || 32) * getWeaponDamageMult(st, 'ranged')));
   const halo = evolved ? 0x7c3aed : 0x0284c7;
   const core = evolved ? 0xede9fe : 0x38bdf8;

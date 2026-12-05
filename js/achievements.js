@@ -8,12 +8,15 @@
 //     hiredCharacters: { idPersonaje: true }, season, levelsCleared: { idTurno: veces } }
 // life cuenta para los logros y se pone a cero al empezar una temporada (ACHIEVEMENTS_SEASON).
 // levelsCleared son las victorias por turno que desbloquean turnos: no se borran nunca.
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=104';
-import { LEVELS } from './data/levels.js?v=104';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=104';
-import { SHOP_UPGRADES } from './data/shop.js?v=104';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=104';
-import { notifyLocalSaved } from './cloud/cloud.js?v=104';
+// codex: armas y evoluciones descubiertas, para La Biblia por Excelencia (scenes/systems/bible.js):
+//   { weapons: { idArma: true }, evolutions: { idEvolución: true } }. No se borra al cambiar de
+//   temporada de logros (solo con "Borrar logros y estadísticas").
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=116';
+import { LEVELS } from './data/levels.js?v=116';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=116';
+import { SHOP_UPGRADES } from './data/shop.js?v=116';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=116';
+import { notifyLocalSaved } from './cloud/cloud.js?v=116';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;
@@ -36,7 +39,7 @@ function emptyProgress() {
   // claimed: logros cuya recompensa ya se ha recogido en la Bitácora ({ idLogro: fecha }).
   return {
     version: PROGRESS_VERSION, unlocked: {}, claimed: {}, life: emptyLife(), selectedCharacter: DEFAULT_CHARACTER_ID, hiredCharacters: {},
-    season: 0, levelsCleared: {}
+    season: 0, levelsCleared: {}, codex: { weapons: {}, evolutions: {} }
   };
 }
 
@@ -72,6 +75,8 @@ export function loadProgress() {
     // Turnos completados (para desbloquear turnos). Guardados antiguos: los de life.levelsWon.
     p.levelsCleared = { ...(parsed.levelsCleared || p.life.levelsWon) };
     p.season = Number(parsed.season) || 0;
+    const cx = parsed.codex || {};
+    p.codex = { weapons: { ...(cx.weapons || {}) }, evolutions: { ...(cx.evolutions || {}) } };
   }
   // Logros recién activados (o temporada nueva): todo el mundo empieza de cero.
   if (ACHIEVEMENTS_ENABLED && p.season !== ACHIEVEMENTS_SEASON) {
@@ -164,9 +169,16 @@ export function track(type, d = {}) {
     case 'pick':
       if (d.newWeapon) run.newWeapons++;
       if (d.passive) run.passivesPicked++;
+      if (d.weapon) getData().codex.weapons[d.weapon] = true;
+      break;
+    case 'weapon_start':
+      if (d.id) getData().codex.weapons[d.id] = true;
       break;
     case 'evolution':
-      if (d.id) life.evolutions[d.id] = true;
+      if (d.id) {
+        life.evolutions[d.id] = true;
+        getData().codex.evolutions[d.id] = true;
+      }
       break;
     case 'popup_closed':
       life.popupsClosed++;
@@ -198,6 +210,13 @@ export function track(type, d = {}) {
     default:
       break;
   }
+}
+
+// Lo descubierto para La Biblia por Excelencia: { weapons, evolutions } y, para guardados de antes
+// del codex, las evoluciones que ya constaban en las estadísticas (lifeEvolutions).
+export function getCodex() {
+  const d = getData();
+  return { weapons: d.codex.weapons, evolutions: d.codex.evolutions, lifeEvolutions: d.life.evolutions || {} };
 }
 
 // Cada frame jugando: tiempo seguido sin daño y nivel máximo alcanzado.

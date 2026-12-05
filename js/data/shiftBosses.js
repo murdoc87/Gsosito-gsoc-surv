@@ -47,7 +47,8 @@ export const SHIFT_BOSSES = {
   cleanerTech: {
     name: 'MINI BOSS · TÉCNICO DE LIMPIEZA', announce: '⚠️ ¡EL TÉCNICO DE LIMPIEZA HA APARECIDO!',
     report: 'Técnico de limpieza', texture: 'boss_cleaner_tech', scale: 2,
-    sprite: { texture: 'limpiesa_img', bodyRadius: 0.2, fxScale: 1.4, footY: 66 }, // img/Bosses/limpiesa.png
+    // footY medido sobre el dibujo de 356x200 (5/12/2026; antes 66 con el de 150 de alto).
+    sprite: { texture: 'limpiesa_img', bodyRadius: 0.2, fxScale: 1.4, footY: 88 }, // img/Bosses/limpiesa.png
     // Vida 0.45 (antes 0.6) y más pausa entre ataques (antes [1.5, 1.05]): era un muro para todos y su
     // cofre es el primero del turno que puede traer una evolución (simulaciones 4/12/2026).
     baseHp: 2150, hpMult: 0.45, damage: 30, xp: 140,
@@ -141,7 +142,8 @@ export const SHIFT_BOSSES = {
     // img/Bosses/mantenimiento_sin_barrera.png + la barrera dibujada aparte
     sprite: {
       texture: 'mantenimiento_img', bodyRadius: 0.2, fxScale: 1.4,
-      heldBarrier: { hands: { front: [41, -17], side: [31, -20], back: [28, 13] }, length: 120, thickness: 1.1, angle: -1.05, raised: -1.9 }
+      // Manos medidas sobre el dibujo de 358x200 (5/12/2026); la barrera, proporcional (antes 120).
+      heldBarrier: { hands: { front: [51, -18], side: [39, -23], back: [40, 20] }, length: 160, thickness: 1.1, angle: -1.05, raised: -1.9 }
     },
     quips: { lines: ['¡Buenas, seguridad!', '¡Joder, aún no he comido!'], chance: 0.5, cooldown: 5 },
     final: true, victoryText: '🏆 ¡MANTENIMIENTO REPARADO! RECOGE EL COFRE Y CRUZA LA PUERTA',

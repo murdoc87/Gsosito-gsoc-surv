@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Progreso permanente (chatarra y mejoras compradas) guardado en localStorage.
 
-import { SHOP_UPGRADES } from './data/shop.js?v=104';
-import { notifyLocalSaved } from './cloud/cloud.js?v=104';
+import { SHOP_UPGRADES } from './data/shop.js?v=116';
+import { notifyLocalSaved } from './cloud/cloud.js?v=116';
 
 export const META_STORAGE_KEY = 'gsosito_survivor_meta_v1';
 
@@ -10,10 +10,24 @@ export const META_STORAGE_KEY = 'gsosito_survivor_meta_v1';
 // sola, sin tocar este archivo. Las mejoras que no estén en el guardado empiezan en 0.
 // disabled: interruptor de la expendedora ("Jugar sin mejoras"). Con true, las partidas se juegan
 // como si no se hubiera comprado nada (no se pierde nada: al volver a false, todo vuelve).
+// weapons: armas compradas en Armas Chang Choo Yo ({ idArma: true }, data/weaponShop.js). No les
+// afecta el interruptor ni cuentan para el recargo de la expendedora.
+// off: mejoras desactivadas una a una ({ idMejora: true }): no se pierden los niveles, pero la
+// partida se juega como si no las tuvieras (ver getActiveLevels). En la tienda salen con una X roja.
 export function getEmptyMeta() {
   const levels = {};
   SHOP_UPGRADES.forEach(upg => { levels[upg.id] = 0; });
-  return { chapas: 0, levels, disabled: false };
+  return { chapas: 0, levels, disabled: false, weapons: {}, off: {} };
+}
+
+// Niveles que cuentan en la partida: 0 si la expendedora está apagada ("MEJORAS: OFF") o si esa
+// mejora está desactivada; si no, lo comprado. (Los precios siguen contando todo lo comprado.)
+export function getActiveLevels(meta) {
+  const active = {};
+  SHOP_UPGRADES.forEach(upg => {
+    active[upg.id] = meta?.disabled || meta?.off?.[upg.id] ? 0 : (Number(meta?.levels?.[upg.id]) || 0);
+  });
+  return active;
 }
 
 export function loadMeta() {
@@ -25,7 +39,9 @@ export function loadMeta() {
     meta.disabled = Boolean(parsed?.disabled);
     SHOP_UPGRADES.forEach(upg => {
       meta.levels[upg.id] = Number(parsed?.levels?.[upg.id]) || 0;
+      if (parsed?.off?.[upg.id] === true) meta.off[upg.id] = true;
     });
+    Object.entries(parsed?.weapons || {}).forEach(([id, owned]) => { if (owned === true) meta.weapons[id] = true; });
     return meta;
   } catch (e) {
     return getEmptyMeta();

@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
-// Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish NV.5). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=104';
-import { AudioSys } from '../audio.js?v=104';
-import { getWorldEntityDepth } from '../utils.js?v=104';
-import { getWeaponDamageMult } from './damage.js?v=104';
+// Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish MAX). Consume el Domo-Fish.
+import Phaser from '../phaser.js?v=116';
+import { AudioSys } from '../audio.js?v=116';
+import { getWorldEntityDepth } from '../utils.js?v=116';
+import { getWeaponDamageMult } from './damage.js?v=116';
 
 const ICON = '🔴';
 
@@ -16,9 +16,12 @@ const ICON = '🔴';
 //   cdBase / cdMin  cadencia: cdBase × √(recarga del Láser) segundos, como mínimo cdMin (la
 //              Cafeína, el ZDRINK y el Frenesí la aceleran como al resto de armas)
 //   aimedMax    rayos apuntados al enemigo más cercano: tantos como disparos tenía el Láser (tope)
-// laserMult/domoMult 1,05 (antes 0,8): las mejoras de Láser y Domo-Fish ahora suman en vez de
-// multiplicar, y el Rayo Omega debe seguir siendo el gran salto al evolucionar.
-const OMEGA = { ringMin: 6, ringMax: 16, laserMult: 1.05, domoMult: 1.05, pierce: 3, cdBase: 0.9, cdMin: 0.55, aimedMax: 5 };
+// Ajustado 5/12/2026. Objetivo: ~×2 del daño de Láser + Domo por separado (como una evolución de
+// Vampire Survivors). Medido en el navegador con Láser NV.8 (3 Bi-Spectrum, 2 Alta Potencia,
+// 2 Overclocking) + Domo NV.8 contra 60 enemigos quietos durante 20 s:
+//   por separado ~348 de daño/s · Omega con estos valores ~700/s (×2,0)
+//   (con los de antes, ×1,05 / atraviesa 3 / cada 0,9 s / 16 rayos / 5 apuntados: ~2.600/s, ×7,5)
+const OMEGA = { ringMin: 6, ringMax: 12, laserMult: 0.5, domoMult: 0.5, pierce: 2, cdBase: 1.1, cdMin: 0.7, aimedMax: 3 };
 
 // Láser básico: un disparo hacia cada uno de los enemigos más cercanos (hasta projectileCount);
 // si hay menos enemigos que disparos, los sobrantes se abren en abanico.
@@ -26,7 +29,8 @@ function fireBasicLaser(scene, st, enemies) {
   const player = scene.player;
   const maxLaserRange = 285;
   const count = st.weapon.projectileCount;
-  const { targets } = scene.findNearestEnemies(enemies, count, maxLaserRange, player.x, player.y);
+  // Los más cercanos, pero con prioridad a jefes y dorados (systems/enemies.js → pickAimTargets).
+  const { targets } = scene.pickAimTargets(enemies, count, maxLaserRange, player.x, player.y);
   if (targets.length === 0) return;
 
   const globalDmg = getWeaponDamageMult(st, 'ranged');
@@ -73,8 +77,8 @@ function fireFusedLasers(scene, st, enemies) {
   }
   st.fusionRingOffset = ringOffset + step * 0.5;
 
-  // Solo hace falta el más cercano: se busca sin filtrar ni ordenar la lista entera.
-  const { targets } = scene.findNearestEnemies(enemies, 1, 295, player.x, player.y);
+  // Objetivo de la ráfaga: el más cercano, o un jefe o dorado a tiro (pickAimTargets).
+  const { targets } = scene.pickAimTargets(enemies, 1, 295, player.x, player.y);
   if (targets.length > 0) {
     const primary = targets[0];
     const baseAngle = Phaser.Math.Angle.Between(player.x, player.y - 8, primary.x, primary.y);
@@ -183,9 +187,10 @@ export const LASER = {
     id: 'rayo_omega',
     name: 'Rayo Omega Solar',
     icon: '☀️',
-    desc: 'Tras revisión de OWLEN, tus dos sistemas láser se funden en un único plasma dorado: un <strong>anillo giratorio de 360°</strong> con todos los rayos del Domo-Fish y <strong>una ráfaga por cada disparo del láser</strong> contra el objetivo más cercano, más fuertes, rápidos y perforantes. Libera el hueco del Domo-Fish.',
-    // Receta de arma + arma: en lugar de una pasiva pide el Domo-Fish a NV.5 y lo consume.
-    requiresWeapons: { domofish: 5 },
+    desc: 'Tras revisión de OWLEN, tus dos sistemas láser se funden en un único plasma dorado: un <strong>anillo giratorio de 360°</strong> con todos los rayos del Domo-Fish y <strong>una ráfaga apuntada (hasta 3 rayos)</strong> contra el objetivo más cercano, todos perforantes. Libera el hueco del Domo-Fish.',
+    // Receta de arma + arma (como las uniones de Vampire Survivors): en lugar de una pasiva pide el
+    // Domo-Fish al máximo (NV.8) y lo consume.
+    requiresWeapons: { domofish: 8 },
     consumes: ['domofish'],
     apply: (p) => {
       p.fusionActive = true;

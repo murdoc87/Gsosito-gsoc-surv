@@ -663,6 +663,78 @@ h1.game-title {
   font-size: 12px;
 }
 
+/* Huecos de armas a la venta (ui.js → renderShopWeapons) */
+.shop-cs-slot.is-weapon {
+  cursor: pointer;
+  border-color: #facc15;
+  color: #f8fafc;
+  background: radial-gradient(circle at 35% 30%, #334155, #090d16);
+  font: inherit;
+  padding: 4px;
+}
+
+.shop-cs-slot.is-weapon:hover { filter: brightness(1.15); }
+.shop-cs-slot.is-weapon.is-selected { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.4); }
+.shop-cs-slot.is-weapon.is-owned { border-color: #4ade80; }
+
+.shop-cs-slot .shop-cs-icon {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.shop-cs-slot .shop-cs-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 12px;
+  color: #fde047;
+}
+
+.shop-cs-slot.is-owned .shop-cs-price { color: #4ade80; }
+
+.shop-weapon-detail {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 640px;
+  text-align: left;
+  background: rgba(2, 6, 23, 0.6);
+  border: 2px solid #475569;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.shop-weapon-detail-icon {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.shop-weapon-detail-text { flex: 1 1 auto; min-width: 0; }
+
+.shop-weapon-detail-name {
+  font: 700 20px "Chakra Petch", sans-serif;
+  color: #facc15;
+}
+
+.shop-weapon-detail-desc {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+.shop-weapon-detail-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #4ade80;
+}
+
+.shop-weapon-detail .vending-buy-btn { flex: 0 0 auto; width: auto; min-width: 170px; white-space: nowrap; }
+
 .shop-coming-soon-text {
   font-family: 'Silkscreen', monospace;
   font-size: 24px;
@@ -987,6 +1059,27 @@ h1.game-title {
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
 }
 
+/* Mejora desactivada a mano (meta.off): icono apagado con una X roja encima. Con opacity y no con
+   filter: grayscale, por lo mismo que arriba (Safari en iPhone). */
+.vending-slot.is-off .vending-slot-icon {
+  position: relative;
+}
+.vending-slot.is-off .vending-slot-icon,
+.vending-slot.is-off .vending-slot-name {
+  opacity: 0.45;
+}
+.vending-slot.is-off .vending-slot-icon::after {
+  content: '✕';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 900 1.6em/1 'Chakra Petch', sans-serif;
+  color: #ef4444;
+  text-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, 0.9);
+  opacity: 1;
+}
+
 .vending-slot-name {
   font-size: 11px;
   font-weight: 700;
@@ -1110,6 +1203,16 @@ body.shop-modal-open #top-right-controls {
     font-size: 9px;
   }
 
+  .shop-cs-slot .shop-cs-icon { width: 24px; height: 24px; }
+  .shop-cs-slot .shop-cs-price { font-size: 8px; }
+
+  .shop-weapon-detail { gap: 8px; padding: 6px 8px; }
+  .shop-weapon-detail-icon { width: 36px; height: 36px; }
+  .shop-weapon-detail-name { font-size: 14px; }
+  .shop-weapon-detail-desc { font-size: 10.5px; }
+  .shop-weapon-detail-note { font-size: 10px; }
+  .shop-weapon-detail .vending-buy-btn { min-width: 110px; }
+
   .shop-coming-soon-text {
     font-size: 15px;
     padding: 4px 14px;
@@ -1201,6 +1304,24 @@ body.shop-modal-open #top-right-controls {
     padding: 9px 12px !important;
     font-size: 13px !important;
   }
+
+  /* Móvil: activa/desactivada y comprar en la misma fila; el aviso de "desactivada" sobra (ya lo
+     dice el botón) y empujaba COMPRAR fuera de la pantalla. */
+  .vending-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .vending-actions .vending-off-note,
+  .vending-actions .vending-buy-btn { flex: 1 1 100%; }
+  .vending-actions .vending-item-toggle + .vending-off-note { display: none; }
+  .vending-actions .vending-item-toggle {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .vending-actions .vending-item-toggle ~ .vending-buy-btn { flex: 1 1 0; min-width: 0; }
 
   /* Ocupa todo el alto disponible manteniendo la proporción exacta 375/500 de la imagen */
   .vending-machine {
@@ -2382,6 +2503,47 @@ body.shop-modal-open #top-right-controls {
   color: #fde047;
 }
 
+/* La Biblia por Excelencia (scenes/systems/bible.js): usa las tarjetas de la Bitácora */
+/* .achv-list.bible-list: gana a la regla de móvil de la Bitácora (allí, columnas más estrechas) */
+.achv-list.bible-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+.bible-card .achv-card-icon img { width: 28px; height: 28px; image-rendering: pixelated; }
+.bible-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  font: 600 10px "Chakra Petch", sans-serif;
+  vertical-align: middle;
+}
+.bible-sub {
+  margin-top: 6px;
+  font: 700 10.5px "Chakra Petch", sans-serif;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.bible-upgrades {
+  margin: 3px 0 0;
+  padding-left: 14px;
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+.bible-upgrades small { color: #facc15; }
+.bible-recipe {
+  margin-top: 3px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  font-size: 11.5px;
+  color: #e9d5ff;
+}
+.bible-note { margin-top: 4px; font-size: 10.5px; color: #a7f3d0; }
+
 /* Aviso "LOGRO DESBLOQUEADO" (arriba, sin parar la partida) */
 #achievement-toast {
   position: fixed;
@@ -3077,6 +3239,32 @@ body.shop-modal-open #top-right-controls {
 #upgrades-modal.shop-is-off .vending-machine {
   filter: grayscale(0.75) brightness(0.8);
 }
+
+/* Pie del inspector de la tienda: avisos, activa/desactivada y comprar */
+.vending-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Botón ACTIVA / DESACTIVADA de cada mejora (inspector de la tienda) */
+.vending-item-toggle {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(74, 222, 128, 0.7);
+  background: rgba(20, 83, 45, 0.55);
+  color: #bbf7d0;
+  font: 700 13px 'Chakra Petch', sans-serif;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.vending-item-toggle.is-off {
+  border-color: rgba(248, 113, 113, 0.8);
+  background: rgba(127, 29, 29, 0.55);
+  color: #fecaca;
+}
+.vending-item-toggle:active { transform: translateY(1px); }
 
 .vending-off-note {
   padding: 8px 10px;

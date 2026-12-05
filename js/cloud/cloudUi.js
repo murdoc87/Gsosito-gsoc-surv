@@ -4,12 +4,12 @@
 import {
   initCloud, onCloudChange, getCloudState, signInWithGoogle, signOut,
   saveNickname, fetchPayroll, NICKNAME_RE
-} from './cloud.js?v=104';
-import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=104';
-import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=104';
-import { refreshMenuChatarraUI } from '../meta.js?v=104';
-import { formatTime } from '../utils.js?v=104';
-import { CHARACTERS } from '../data/characters.js?v=104';
+} from './cloud.js?v=116';
+import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=116';
+import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=116';
+import { refreshMenuChatarraUI } from '../meta.js?v=116';
+import { formatTime } from '../utils.js?v=116';
+import { CHARACTERS } from '../data/characters.js?v=116';
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,7 +18,7 @@ let payrollPeriod = 'week';   // pestaña abierta: 'day', 'week' o 'total'
 
 // Pestañas de periodo de las Nóminas (días y semanas en hora de España; ver 003_nominas.sql).
 const PAYROLL_PERIODS = [
-  { id: 'day', label: '📅 Día', empty: 'Hoy nadie ha cobrado todavía este turno. ¡Sé el primero!' },
+  { id: 'day', label: '📅 Hoy', empty: 'Hoy nadie ha cobrado todavía este turno. ¡Sé el primero!' },
   { id: 'week', label: '🗓️ Semana', empty: 'Esta semana nadie ha cobrado todavía este turno. ¡Sé el primero!' },
   { id: 'total', label: '🏦 Total', empty: 'Nadie ha cobrado todavía este turno. ¡Sé el primero!' }
 ];

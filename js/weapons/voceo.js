@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Voceo: ondas de sonido alrededor del jugador que dañan y ralentizan.
 // Evolución: Megafonía de Intrusión (Voceo MAX + Veteranía): las ondas además empujan y curan.
-import { AudioSys } from '../audio.js?v=104';
-import { WORLD_BASE_DEPTH } from '../utils.js?v=104';
-import { getWeaponDamageMult } from './damage.js?v=104';
+import { AudioSys } from '../audio.js?v=116';
+import { WORLD_BASE_DEPTH } from '../utils.js?v=116';
+import { getWeaponDamageMult } from './damage.js?v=116';
 
 const ICON = '📢';
 

@@ -37,7 +37,10 @@ export const FACTORY = {
   // Obstáculos: solo dentro de ±mapSize alrededor del inicio (como en la ciudad).
   mapSize: 2600,
   startClearRadius: 190,
-  minSpacing: 26,      // hueco mínimo entre obstáculos del relleno
+  // Hueco mínimo entre obstáculos del relleno (antes 26: los enemigos se encajaban en esos huecos).
+  // Los huecos más estrechos que minPassage se tapan con bloques invisibles (factoryProps.js).
+  minSpacing: 64,
+  minPassage: 64,
   // Relleno suelto dentro de cada módulo (además de su disposición fija): intentos por módulo y
   // tipos (peso relativo).
   scatterTries: 9,

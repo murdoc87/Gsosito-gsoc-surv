@@ -1,54 +1,55 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=104';
-import { AudioSys } from '../audio.js?v=104';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=104';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=104';
-import { loadMeta } from '../meta.js?v=104';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=104';
-import { buildAllTextures } from '../textures.js?v=104';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=104';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=104';
-import { buildShiftBossTextures } from '../shiftBossTextures.js?v=104';
-import { getParteMult } from '../data/inspector.js?v=104';
-import { FLOOR } from '../data/floor.js?v=104';
-import { ZDRINK } from '../data/powerups.js?v=104';
-import { installFrameLimiter } from '../frameLimiter.js?v=104';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=104';
-import { RunMethods } from './systems/run.js?v=104';
-import { UiMethods } from './systems/ui.js?v=104';
-import { HudMethods } from './systems/hud.js?v=104';
-import { InputMethods } from './systems/input.js?v=104';
-import { LevelUpMethods } from './systems/levelup.js?v=104';
-import { WeaponMethods } from './systems/weapons.js?v=104';
-import { CombatMethods } from './systems/combat.js?v=104';
-import { EnemyMethods } from './systems/enemies.js?v=104';
-import { BossMethods } from './systems/bosses.js?v=104';
-import { DimensionMethods } from './systems/dimension.js?v=104';
-import { CrowdMethods } from './systems/crowd.js?v=104';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=104';
-import { DebugMethods } from './systems/debug.js?v=104';
-import { FloorMethods } from './systems/floor.js?v=104';
-import { FactoryFloorMethods } from './systems/factoryFloor.js?v=104';
-import { FactoryPropMethods } from './systems/factoryProps.js?v=104';
-import { FrenzyMethods } from './systems/frenzy.js?v=104';
-import { WaterTrailMethods } from './systems/waterTrail.js?v=104';
-import { ShiftBossMethods } from './systems/shiftBosses.js?v=104';
-import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=104';
-import { PropMethods } from './systems/props.js?v=104';
-import { PuppetMethods } from './systems/puppet.js?v=104';
-import { InspectorMethods } from './systems/inspector.js?v=104';
-import { MapEventMethods } from './systems/mapEvents.js?v=104';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=104';
-import { PopupEventMethods } from './systems/eventPopup.js?v=104';
-import { BossSpeechMethods } from './systems/bossSpeech.js?v=104';
-import { POPUP } from '../data/mapEvents.js?v=104';
-import { AchievementMethods } from './systems/achievements.js?v=104';
-import { RunReportMethods } from './systems/runReport.js?v=104';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=104';
-import { applyStartingWeapon } from '../data/upgrades.js?v=104';
-import { CHARACTERS, getCharacterSpriteSets } from '../data/characters.js?v=104';
-import { getSelectedCharacter } from '../achievements.js?v=104';
+import Phaser from '../phaser.js?v=116';
+import { AudioSys } from '../audio.js?v=116';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=116';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=116';
+import { loadMeta, getActiveLevels } from '../meta.js?v=116';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=116';
+import { buildAllTextures } from '../textures.js?v=116';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=116';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=116';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=116';
+import { getParteMult } from '../data/inspector.js?v=116';
+import { FLOOR } from '../data/floor.js?v=116';
+import { ZDRINK } from '../data/powerups.js?v=116';
+import { installFrameLimiter } from '../frameLimiter.js?v=116';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=116';
+import { RunMethods } from './systems/run.js?v=116';
+import { UiMethods } from './systems/ui.js?v=116';
+import { HudMethods } from './systems/hud.js?v=116';
+import { InputMethods } from './systems/input.js?v=116';
+import { LevelUpMethods } from './systems/levelup.js?v=116';
+import { WeaponMethods } from './systems/weapons.js?v=116';
+import { CombatMethods } from './systems/combat.js?v=116';
+import { EnemyMethods } from './systems/enemies.js?v=116';
+import { BossMethods } from './systems/bosses.js?v=116';
+import { DimensionMethods } from './systems/dimension.js?v=116';
+import { CrowdMethods } from './systems/crowd.js?v=116';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=116';
+import { DebugMethods } from './systems/debug.js?v=116';
+import { FloorMethods } from './systems/floor.js?v=116';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=116';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=116';
+import { FrenzyMethods } from './systems/frenzy.js?v=116';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=116';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=116';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=116';
+import { PropMethods } from './systems/props.js?v=116';
+import { PuppetMethods } from './systems/puppet.js?v=116';
+import { InspectorMethods } from './systems/inspector.js?v=116';
+import { MapEventMethods } from './systems/mapEvents.js?v=116';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=116';
+import { PopupEventMethods } from './systems/eventPopup.js?v=116';
+import { BossSpeechMethods } from './systems/bossSpeech.js?v=116';
+import { POPUP } from '../data/mapEvents.js?v=116';
+import { AchievementMethods } from './systems/achievements.js?v=116';
+import { BibleMethods } from './systems/bible.js?v=116';
+import { RunReportMethods } from './systems/runReport.js?v=116';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=116';
+import { applyStartingWeapon } from '../data/upgrades.js?v=116';
+import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=116';
+import { getSelectedCharacter } from '../achievements.js?v=116';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -89,15 +90,12 @@ export class SurvivorScene extends Phaser.Scene {
     // Gráficos del pop-up GILI-VISION (sale uno al azar; si no hay ninguno, la ventana provisional).
     POPUP.images.forEach((src, i) => this.load.image(`pop_up_img_${i}`, src));
 
-    // Personajes (data/characters.js): retrato para el HUD y gráficos de cada uno
-    // (<key>_idle_front/back/side y las hojas <key>_walk_down/up/side).
+    // Personajes (data/characters.js): retrato para el HUD y la hoja de cada uno (<key>_sheet,
+    // personaje.png: celdas iguales; ver CHARACTER_SHEET y registerCharacterSheets).
     CHARACTERS.forEach(c => { if (c.portrait) this.load.image(`portrait_${c.id}`, c.portrait); });
     getCharacterSpriteSets().forEach(sp => {
-      ['front', 'back', 'side'].forEach(v => this.load.image(`${sp.key}_idle_${v}`, `${sp.folder}/idle_${v}.png`));
-      ['down', 'up', 'side'].forEach(dir => {
-        this.load.spritesheet(`${sp.key}_walk_${dir}`, `${sp.folder}/walk_${dir}_sheet.png`, {
-          frameWidth: sp[dir].frameWidth, frameHeight: 48
-        });
+      this.load.spritesheet(`${sp.key}_sheet`, `${sp.folder}/personaje.png`, {
+        frameWidth: CHARACTER_SHEET.cellW, frameHeight: CHARACTER_SHEET.cellH
       });
     });
     this.load.image('end_bg', 'img/Menu/end.jpg');
@@ -196,9 +194,12 @@ export class SurvivorScene extends Phaser.Scene {
     this.generateWastelandProps();
     this.buildPropGrid();
 
-    this.player = this.physics.add.sprite(0, 0, 'gsosito_idle_front');
+    this.player = this.physics.add.sprite(0, 0, 'gsosito_sheet', 0);
     this.player.setDepth(getWorldEntityDepth(this.player.y));
-    this.player.body.setCircle(12, 10, 24);
+    // Colisión: círculo de radio 12 centrado en la celda (32 px de ancho) y a la altura de las
+    // piernas. Todas las celdas de la hoja miden igual, así que no se mueve al cambiar de dibujo
+    // (antes se medía desde la esquina de cada imagen, de anchos distintos, y quedaba descentrado).
+    this.player.body.setCircle(12, CHARACTER_SHEET.cellW / 2 - 12, 24);
     this.player.setData('stats', this.getDefaultStats());
 
     // Cámara: sigue al jugador con un desplazamiento ENTERO, fijado justo después de la física
@@ -238,7 +239,9 @@ export class SurvivorScene extends Phaser.Scene {
     // Mejoras de la expendedora: lo que da cada nivel está en data/shop.js (perLevel).
     const meta = loadMeta();
     // Con la expendedora apagada ("Jugar sin mejoras") no se aplica ninguna.
-    const bonus = (id) => (meta.disabled ? 0 : getShopBonus(meta.levels, id));
+    // Solo lo activo: sin el interruptor general en OFF ni la mejora desactivada (meta.js).
+    const activeLevels = getActiveLevels(meta);
+    const bonus = (id) => getShopBonus(activeLevels, id);
     const hpBonus = Math.round(bonus('perm_hp'));
     const speedMult = 1 + bonus('perm_speed');
     const dmgMult = 1 + bonus('perm_dmg');
@@ -288,6 +291,9 @@ export class SurvivorScene extends Phaser.Scene {
     stats.rangedDamageMult = mods.rangedDamageMult || 1;
     stats.frenzyTimer = 0;
     stats.frenzyDamageMult = 1;
+    // Armas compradas en Armas Chang Choo Yo (data/weaponShop.js): pueden salir en el ticket. Siguen
+    // valiendo con la expendedora apagada (son contenido desbloqueado, no mejoras).
+    stats.shopWeapons = { ...(meta.weapons || {}) };
     return stats;
   }
 
@@ -402,6 +408,56 @@ export class SurvivorScene extends Phaser.Scene {
       console.info(`[${texKey}] frames frente/lado/espaldas:`, JSON.stringify(rects));
     }
     if (opts.walk) this.buildWalkFrames(texKey, sheet, rects);
+  }
+
+  // Hojas de los personajes (personaje.png, data/characters.js → CHARACTER_SHEET): por cada fila
+  // (de frente, de espaldas, de lado) la columna 0 es "quieto" y las siguientes con dibujo son los
+  // fotogramas de andar. Se cuentan mirando qué celdas tienen píxeles, así no hay que configurar
+  // nada. Guarda en this.characterFrames[key] = { idle: { down, up, side } } (nº de fotograma).
+  registerCharacterSheets() {
+    const S = CHARACTER_SHEET;
+    this.characterFrames = {};
+    getCharacterSpriteSets().forEach(sp => {
+      const texKey = `${sp.key}_sheet`;
+      if (!this.hasValidTexture(texKey)) return;
+      const src = this.textures.get(texKey).getSourceImage();
+      let data = null;
+      try {
+        const c = document.createElement('canvas');
+        c.width = src.width;
+        c.height = src.height;
+        const g = c.getContext('2d');
+        g.drawImage(src, 0, 0);
+        data = g.getImageData(0, 0, src.width, src.height).data;
+      } catch (e) {
+        data = null;
+      }
+      const cellHasPixels = (col, row) => {
+        if (!data) return col <= 2; // sin lienzo: quieto + 2 fotogramas
+        for (let y = row * S.cellH; y < (row + 1) * S.cellH; y++) {
+          for (let x = col * S.cellW; x < (col + 1) * S.cellW; x++) {
+            if (data[(y * src.width + x) * 4 + 3] > 20) return true;
+          }
+        }
+        return false;
+      };
+      const idle = {};
+      Object.entries(S.rows).forEach(([dir, row]) => {
+        idle[dir] = row * S.cols;
+        const walk = [];
+        for (let col = 1; col < S.cols; col++) if (cellHasPixels(col, row)) walk.push(row * S.cols + col);
+        if (!walk.length) walk.push(idle[dir]); // sin fotogramas de andar: se queda en "quieto"
+        const key = `${sp.key}_${dir}`;
+        if (this.anims.exists(key)) this.anims.remove(key);
+        this.anims.create({
+          key,
+          frames: walk.map(frame => ({ key: texKey, frame })),
+          frameRate: sp.rate?.[dir] ?? S.rate[dir],
+          repeat: -1
+        });
+      });
+      this.characterFrames[sp.key] = { idle };
+    });
   }
 
   // Separa 3 poses por manchas de píxeles conectados (ver registerThreePoseFrames). Devuelve las
@@ -604,18 +660,8 @@ export class SurvivorScene extends Phaser.Scene {
     this.registerThreePoseFrames('rabito_img', { walk: true }); // Rabito (mini-jefe de la tarde)
     this.registerThreePoseFrames('limpiesa_img', { walk: true }); // Técnico de limpieza (mini-jefe de la tarde)
     this.registerThreePoseFrames('mantenimiento_img', { walk: true }); // Jefe de mantenimiento (final de la tarde)
-    // Andar de cada personaje: <key>_down, <key>_up y <key>_side (data/characters.js → sprites).
-    getCharacterSpriteSets().forEach(sp => {
-      ['down', 'up', 'side'].forEach(dir => {
-        if (!this.hasValidTexture(`${sp.key}_walk_${dir}`)) return;
-        this.anims.create({
-          key: `${sp.key}_${dir}`,
-          frames: this.anims.generateFrameNumbers(`${sp.key}_walk_${dir}`, { start: 0, end: sp[dir].frames - 1 }),
-          frameRate: sp[dir].rate,
-          repeat: -1
-        });
-      });
-    });
+    // Personajes: animaciones de andar <key>_down/_up/_side y fotogramas de "quieto".
+    this.registerCharacterSheets();
 
     const animsList = [
       { key: 'catOrange_walk', prefix: 'catOrange', rate: 10 },
@@ -856,11 +902,11 @@ export class SurvivorScene extends Phaser.Scene {
       }
     } else {
       if (this.player.anims.isPlaying) this.player.anims.stop();
-      const idleKey = this.lastDirection === 'side'
-        ? `${sk}_idle_side`
-        : (this.lastDirection === 'up' ? `${sk}_idle_back` : `${sk}_idle_front`);
-      // Solo se cambia la textura si hace falta (antes se reasignaba en cada frame).
-      if (this.player.texture.key !== idleKey) this.player.setTexture(idleKey);
+      // Fotograma de "quieto" de la dirección en la que mira (columna 1 de su fila de la hoja).
+      const idleFrame = this.characterFrames?.[sk]?.idle?.[this.lastDirection] ?? 0;
+      const sheetKey = `${sk}_sheet`;
+      // Solo se cambia si hace falta (antes se reasignaba en cada frame).
+      if (this.player.texture.key !== sheetKey || this.player.frame.name != idleFrame) this.player.setTexture(sheetKey, idleFrame);
       this.player.setFlipX(this.lastDirection === 'side' ? this.isLookingLeft : false);
     }
     return true;
@@ -870,11 +916,11 @@ export class SurvivorScene extends Phaser.Scene {
   applySelectedCharacterLook() {
     const character = CHARACTERS.find(c => c.id === getSelectedCharacter());
     const sp = character?.sprites;
-    this.playerSpriteKey = sp && this.hasValidTexture(`${sp.key}_idle_front`) ? sp.key : 'gsosito';
+    this.playerSpriteKey = sp && this.characterFrames?.[sp.key] ? sp.key : 'gsosito';
     if (this.player.anims.isPlaying) this.player.anims.stop();
     this.lastDirection = 'down';
     this.player.setFlipX(false);
-    this.player.setTexture(`${this.playerSpriteKey}_idle_front`);
+    this.player.setTexture(`${this.playerSpriteKey}_sheet`, this.characterFrames?.[this.playerSpriteKey]?.idle?.down ?? 0);
     const portraitKey = `portrait_${character?.id}`;
     if (this.hudPortrait && this.hasValidTexture(portraitKey)) this.hudPortrait.setTexture(portraitKey);
   }
@@ -922,5 +968,6 @@ Object.assign(
   PopupEventMethods,
   BossSpeechMethods,
   AchievementMethods,
+  BibleMethods,
   RunReportMethods
 );

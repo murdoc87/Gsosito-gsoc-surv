@@ -8,13 +8,13 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<meta name="mobile-web-app-capable" content="yes">
 		<meta name="theme-color" content="#0b0f17">
-		<link rel="apple-touch-icon" href="img/Player/gsosito/retrato_1.png">
+		<link rel="apple-touch-icon" href="img/Player/gsosito/retrato.png">
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=104">
+		<link rel="stylesheet" href="css/style.css?v=116">
 	</head>
 	<body>
 
@@ -55,6 +55,7 @@
 		      <button id="account-btn" type="button" class="account-chip hidden"></button>
 		      <div class="menu-icon-row">
 		        <button id="payroll-btn" type="button" class="menu-icon-btn menu-icon-btn-wide" title="Nominatron (puntuaciones)" aria-label="Nominatron">💼 Nominatron</button>
+		        <button id="bible-btn" type="button" class="menu-icon-btn" title="La Biblia por Excelencia" aria-label="La Biblia por Excelencia">📖</button>
 		        <button id="options-btn" type="button" class="menu-icon-btn" title="Opciones" aria-label="Opciones">⚙️</button>
 		      </div>
 		    </div>
@@ -119,24 +120,19 @@
 					</div>
 				</div>
 
+				<!-- Armas Chang Choo Yo: armas que solo salen en el ticket si las compras (data/weaponShop.js,
+				     ui.js → renderShopWeapons). Huecos de armas a la venta y, detrás, los "Próximamente". -->
 				<div id="shop-tab-weapons" class="shop-coming-soon hidden">
 					<div class="shop-cs-hero">
 						<div class="shop-coming-soon-icon">🔫</div>
 						<div class="shop-cs-heading">
 							<div class="shop-coming-soon-kicker">Importación directa</div>
 							<div class="shop-coming-soon-title">ARMAS CHANG CHOO YO</div>
-							<div class="shop-coming-soon-sub">Nuevo arsenal en camino. ¡Vuelve pronto, operador!</div>
+							<div class="shop-coming-soon-sub">Se compran una vez y te pueden salir en el ticket con cualquier personaje.</div>
 						</div>
 					</div>
-					<div class="shop-cs-grid" aria-hidden="true">
-						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
-						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
-						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
-						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
-						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
-						<div class="shop-cs-slot"><span>🔒</span><small>???</small></div>
-					</div>
-					<div class="shop-coming-soon-text">PRÓXIMAMENTE</div>
+					<div id="shop-weapons-list" class="shop-cs-grid"></div>
+					<div id="shop-weapon-detail" class="shop-weapon-detail"></div>
 				</div>
 			</div>
 		</div>
@@ -194,6 +190,21 @@
 				<div id="achievements-claim-feedback" class="achv-claim-feedback" aria-live="polite"></div>
 				<div id="achievements-tabs" class="achv-tabs"></div>
 				<div id="achievements-list" class="achv-list"></div>
+			</div>
+		</div>
+
+		<!-- La Biblia por Excelencia: armas y evoluciones descubiertas (js/scenes/systems/bible.js) -->
+		<div id="bible-modal" class="overlay hidden" style="z-index: 66;">
+			<div class="modern-panel achievements-panel bible-panel">
+				<div class="achievements-topbar">
+					<div>
+						<div class="title-badge">Compendio de armamento</div>
+						<h2 style="font-size: 18px; color: #facc15;">📖 LA BIBLIA POR EXCELENCIA <span id="bible-counter" class="achievements-counter"></span></h2>
+					</div>
+					<button id="close-bible-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
+				</div>
+				<div id="bible-tabs" class="achv-tabs"></div>
+				<div id="bible-list" class="achv-list bible-list"></div>
 			</div>
 		</div>
 
@@ -364,6 +375,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=104"></script>
+		<script type="module" src="js/game.js?v=116"></script>
 	</body>
 </html>

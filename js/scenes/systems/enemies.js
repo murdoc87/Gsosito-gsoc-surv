@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=104';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=104';
-import { HORDES } from '../../data/hordes.js?v=104';
-import Phaser from '../../phaser.js?v=104';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=104';
-import { getShiftToughness } from '../../data/shifts/index.js?v=104';
+import { AudioSys } from '../../audio.js?v=116';
+import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=116';
+import { HORDES } from '../../data/hordes.js?v=116';
+import Phaser from '../../phaser.js?v=116';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=116';
+import { getShiftToughness } from '../../data/shifts/index.js?v=116';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
@@ -26,6 +26,16 @@ const GOLDEN_SHOT_RANGE = 430;         // solo dispara si el jugador está a est
 // según el tiempo de turno (las hordas tienen sus propios valores, abajo).
 //   maxActive = maxActiveBase + segundos × maxActivePerSec (como mucho maxActiveCap)
 //   oleada    = 1 + 1 cada burstEverySec segundos (como mucho maxBurst)
+// Autoapuntado (pickAimTargets): probabilidad de que cada disparo autoapuntado vaya a un jefe o a un
+// enemigo dorado que esté a tiro, en lugar de al enemigo más cercano. La usan el Láser, la ráfaga
+// del Rayo Omega, el Tamper y los disparos del Enjambre de drones.
+export const AUTO_AIM = { priorityChance: 0.5, tamperRange: 520 };
+
+// Enemigos atascados contra un obstáculo (checkEnemyStuck): cada `every` s, si ha avanzado menos
+// de `minProgress` de lo esperado, está a más de `minPlayerDist` del jugador y toca un obstáculo,
+// rodea durante `detour` s (de lado y `back` hacia atrás).
+const STUCK = { every: 0.5, minProgress: 0.25, minPlayerDist: 90, detour: 0.6, back: 0.35 };
+
 const SPAWN_PRESSURE = { maxActiveBase: 70, maxActivePerSec: 0.15, maxActiveCap: 180, burstEverySec: 200, maxBurst: 4 };
 
 export const EnemyMethods = {
@@ -392,6 +402,50 @@ export const EnemyMethods = {
     return { targets, inRange };
   },
 
+  // AUTOAPUNTADO CON PRIORIDAD: jefes (isBoss) y enemigos dorados (isGolden) vivos a tiro de
+  // (px, py), del más cercano al más lejano. El alcance cuenta el tamaño del enemigo: el centro de
+  // un jefe grande puede quedar fuera aunque su cuerpo esté a tiro.
+  findPriorityTargets(enemies, maxRange, px, py) {
+    const list = this._aimPriority || (this._aimPriority = []);
+    const dists = this._aimPriorityD || (this._aimPriorityD = []);
+    list.length = 0;
+    dists.length = 0;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.active) continue;
+      const d = e.getData('enemy');
+      if (!d || d.hp <= 0 || d.isStampede || !(d.isBoss || d.isGolden)) continue;
+      const reach = maxRange + (e.body ? e.body.halfWidth : 0);
+      const dx = e.x - px;
+      const dy = e.y - py;
+      const dsq = dx * dx + dy * dy;
+      if (dsq > reach * reach) continue;
+      let pos = list.length;
+      while (pos > 0 && dists[pos - 1] > dsq) pos--;
+      list.splice(pos, 0, e);
+      dists.splice(pos, 0, dsq);
+    }
+    return list;
+  },
+
+  // Objetivos para `count` disparos autoapuntados: cada disparo, si hay un jefe o dorado a tiro, va
+  // a él con probabilidad AUTO_AIM.priorityChance (rotando si hay varios); si no, al siguiente
+  // enemigo más cercano, como siempre. Devuelve { targets } igual que findNearestEnemies.
+  // Sin esto, con mucha multitud el jefe nunca era el más cercano y no recibía ni un disparo.
+  pickAimTargets(enemies, count, maxRange, px, py) {
+    const nearest = this.findNearestEnemies(enemies, count, maxRange, px, py);
+    const priority = this.findPriorityTargets(enemies, maxRange, px, py);
+    if (priority.length === 0 || count <= 0) return nearest;
+    const targets = [];
+    let n = 0;
+    let p = 0;
+    for (let i = 0; i < count; i++) {
+      if (Math.random() < AUTO_AIM.priorityChance) targets.push(priority[p++ % priority.length]);
+      else if (n < nearest.targets.length) targets.push(nearest.targets[n++]);
+    }
+    return { targets, inRange: nearest.inRange };
+  },
+
   // Movimiento, ataques de jefes, aturdimiento, parpadeo de golpe y barras de vida de los enemigos.
   updateEnemies(time, dt, enemies) {
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
@@ -459,8 +513,18 @@ export const EnemyMethods = {
         // ¡EVACUACIÓN!: en línea recta por su carril (ver systems/mapEvents.js).
         if (!this.updateStampedeEnemy(enemy, eData, moveSpeed)) continue;
         applyEnemyFacing(enemy, eData.stampede.dirX, eData.facingLeftByDefault);
+      } else if (eData.knockT > 0) {
+        // Retroceso de la Defensa (weapons/baton.js): sale despedido un instante, sin perseguir.
+        eData.knockT -= dt;
+        enemy.setVelocity(eData.knockVx || 0, eData.knockVy || 0);
+      } else if (eData.detourT > 0) {
+        // Rodeo de un obstáculo en el que se había quedado atascado (checkEnemyStuck).
+        eData.detourT -= dt;
+        enemy.setVelocity(eData.detourVx * moveSpeed, eData.detourVy * moveSpeed);
+        applyEnemyFacing(enemy, eData.detourVx, eData.facingLeftByDefault);
       } else {
         const vx = this.steerEnemyTowards(enemy, moveSpeed, this.player.x, this.player.y);
+        if (!eData.isBoss) this.checkEnemyStuck(enemy, eData, moveSpeed, dt);
 
         if (eData.isTolcrap) {
           this.updateTolcrapPhase(enemy, eData);
@@ -538,6 +602,37 @@ export const EnemyMethods = {
       }
     }
     this.goldenAliveCount = goldenAlive;
+  },
+
+  // Red de seguridad para los atascos: los enemigos van en línea recta hacia el jugador, así que
+  // tras un obstáculo con forma de bolsillo pueden quedarse quietos. Cada STUCK.every s se mira
+  // cuánto ha avanzado; si casi nada, está lejos del jugador y tocando un obstáculo, rodea durante
+  // STUCK.detour s: de lado (alternando el lado si se vuelve a atascar) y un poco hacia atrás.
+  checkEnemyStuck(enemy, eData, speed, dt) {
+    eData.stuckClock = (eData.stuckClock || 0) + dt;
+    if (eData.stuckClock < STUCK.every) return;
+    eData.stuckClock = 0;
+    const px = eData.stuckX;
+    const py = eData.stuckY;
+    eData.stuckX = enemy.x;
+    eData.stuckY = enemy.y;
+    if (px == null) return; // primera vez: aún no hay con qué comparar
+    const moved = Math.hypot(enemy.x - px, enemy.y - py);
+    if (moved >= speed * STUCK.every * STUCK.minProgress) return;
+    const dx = this.player.x - enemy.x;
+    const dy = this.player.y - enemy.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < STUCK.minPlayerDist) return;
+    const r = (enemy.body ? Math.max(enemy.body.halfWidth, enemy.body.halfHeight) : 12) + 4;
+    if (!this.isTouchingProp(enemy.x, enemy.y, r)) return;
+    eData.detourSide = eData.detourSide ? -eData.detourSide : (Math.random() < 0.5 ? 1 : -1);
+    const ux = dx / dist, uy = dy / dist;
+    let vx = -uy * eData.detourSide - ux * STUCK.back;
+    let vy = ux * eData.detourSide - uy * STUCK.back;
+    const len = Math.hypot(vx, vy) || 1;
+    eData.detourVx = vx / len;
+    eData.detourVy = vy / len;
+    eData.detourT = STUCK.detour;
   },
 
   // Mueve el enemigo hacia (tx, ty) a `speed`. Igual que cos/sin del ángulo, pero sin trigonometría.

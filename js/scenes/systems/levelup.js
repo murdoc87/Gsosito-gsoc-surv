@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=104';
-import { AudioSys } from '../../audio.js?v=104';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=104';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=104';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=104';
-import { track } from '../../achievements.js?v=104';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=104';
-import { checkOrientation } from '../../orientation.js?v=104';
-import { formatTime } from '../../utils.js?v=104';
+import Phaser from '../../phaser.js?v=116';
+import { AudioSys } from '../../audio.js?v=116';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=116';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=116';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=116';
+import { track } from '../../achievements.js?v=116';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=116';
+import { checkOrientation } from '../../orientation.js?v=116';
+import { formatTime } from '../../utils.js?v=116';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -227,7 +227,8 @@ export const LevelUpMethods = {
           if (rerollBtn) rerollBtn.disabled = true;
           removeDomElement('fusion-evolution-modal');
 
-          track('pick', { newWeapon: Boolean(upg.activator), passive: Boolean(upg.passive) });
+          // weapon: arma nueva → descubierta para La Biblia por Excelencia (systems/bible.js).
+          track('pick', { newWeapon: Boolean(upg.activator), passive: Boolean(upg.passive), weapon: upg.activator ? upg.weapon : null });
           this.reportTicket('pick', upg, ticketLevel);
           applyUpgradePick(upg, st, this);
           closeTicket();
