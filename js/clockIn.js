@@ -4,7 +4,7 @@
 // clic simulado por código no cuenta). En lugar de esperar a un toque cualquiera, el juego empieza
 // con un fichador: el toque para fichar es ese gesto, así la música del menú arranca justo al entrar.
 // Vale tocar en cualquier sitio de la pantalla o pulsar una tecla.
-import { AudioSys } from './audio.js?v=120';
+import { AudioSys } from './audio.js?v=121';
 
 const LEAVE_DELAY_MS = 650;   // tiempo que se ve "ENTRADA 09:14" antes de desvanecerse
 const FADE_MS = 450;          // duración del fundido (igual que en style.css → .clock-in-screen)

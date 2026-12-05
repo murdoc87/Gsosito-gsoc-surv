@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
 // Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish MAX). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=120';
-import { AudioSys } from '../audio.js?v=120';
-import { getWorldEntityDepth } from '../utils.js?v=120';
-import { getWeaponDamageMult } from './damage.js?v=120';
+import Phaser from '../phaser.js?v=121';
+import { AudioSys } from '../audio.js?v=121';
+import { getWorldEntityDepth } from '../utils.js?v=121';
+import { getWeaponDamageMult } from './damage.js?v=121';
 
 const ICON = '🔴';
 

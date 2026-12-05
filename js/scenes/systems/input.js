@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Joystick táctil.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=120';
-import { HUD_BASE_DEPTH } from '../../utils.js?v=120';
+import { AudioSys } from '../../audio.js?v=121';
+import { HUD_BASE_DEPTH } from '../../utils.js?v=121';
 
 // Joystick táctil: fracción del radio sin respuesta y a partir de la cual se va a velocidad máxima.
 const JOY_DEAD_ZONE = 0.15;

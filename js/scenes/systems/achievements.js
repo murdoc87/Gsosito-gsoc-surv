@@ -3,15 +3,15 @@
 // La lógica (estadísticas, comprobación, recompensas y guardado) está en js/achievements.js
 // y la lista editable, en data/achievements.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=120';
-import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=120';
-import { CHARACTERS, LOCKED_PORTRAIT } from '../../data/characters.js?v=120';
+import { AudioSys } from '../../audio.js?v=121';
+import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=121';
+import { CHARACTERS, LOCKED_PORTRAIT } from '../../data/characters.js?v=121';
 import {
   tickRun, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
   isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter,
   isAchievementUnlocked, claimAchievement, claimAllAchievements, getClaimableAchievements, refreshAchievementBadge
-} from '../../achievements.js?v=120';
-import { loadMeta } from '../../meta.js?v=120';
+} from '../../achievements.js?v=121';
+import { loadMeta } from '../../meta.js?v=121';
 
 const TOAST_SECONDS = 3.5;
 const CHECK_INTERVAL = 1;   // comprobación de logros durante la partida (s)

@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=120';
-import { AudioSys } from '../../audio.js?v=120';
-import { getXpValueByTier } from '../../data/enemies.js?v=120';
-import { ZDRINK } from '../../data/powerups.js?v=120';
-import { getParteMult } from '../../data/inspector.js?v=120';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=120';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=120';
-import { track } from '../../achievements.js?v=120';
-import { TOLCRAP_PUSH } from './bosses.js?v=120';
+import Phaser from '../../phaser.js?v=121';
+import { AudioSys } from '../../audio.js?v=121';
+import { getXpValueByTier } from '../../data/enemies.js?v=121';
+import { ZDRINK } from '../../data/powerups.js?v=121';
+import { getParteMult } from '../../data/inspector.js?v=121';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=121';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=121';
+import { track } from '../../achievements.js?v=121';
+import { TOLCRAP_PUSH } from './bosses.js?v=121';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.

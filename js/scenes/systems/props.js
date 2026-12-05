@@ -2,10 +2,10 @@
 // Obstáculos del mapa exterior (coches, barriles, cajas, barreras), colocados según la ciudad.
 // Qué va en cada sitio y con qué frecuencia: data/props.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=120';
-import { FLOOR } from '../../data/floor.js?v=120';
-import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=120';
-import { getWorldEntityDepth } from '../../utils.js?v=120';
+import Phaser from '../../phaser.js?v=121';
+import { FLOOR } from '../../data/floor.js?v=121';
+import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=121';
+import { getWorldEntityDepth } from '../../utils.js?v=121';
 
 function pickWeighted(list, weightOf) {
   const total = list.reduce((a, it) => a + weightOf(it), 0);

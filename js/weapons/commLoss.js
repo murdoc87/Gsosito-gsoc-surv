@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=120';
-import { AudioSys } from '../audio.js?v=120';
-import { HUD_BASE_DEPTH } from '../utils.js?v=120';
+import Phaser from '../phaser.js?v=121';
+import { AudioSys } from '../audio.js?v=121';
+import { HUD_BASE_DEPTH } from '../utils.js?v=121';
 
 const ICON = '📡';
 

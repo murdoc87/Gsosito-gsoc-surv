@@ -1,30 +1,24 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=120';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=120';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=120';
-import { LEVELS } from '../../data/levels.js?v=120';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=120';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=120';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=120';
-import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=120';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=120';
-import { CHARACTERS } from '../../data/characters.js?v=120';
-import { isInstallAvailable } from '../../install.js?v=120';
+import { AudioSys } from '../../audio.js?v=121';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=121';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=121';
+import { LEVELS } from '../../data/levels.js?v=121';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=121';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=121';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=121';
+import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=121';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=121';
+import { CHARACTERS } from '../../data/characters.js?v=121';
+import { isInstallAvailable } from '../../install.js?v=121';
 
 // Textos del modal de confirmación según lo que se va a borrar.
-const RESET_TEXTS = {
-  meta: {
-    title: '¿BORRAR CHATARRA Y MEJORAS?',
-    text: 'Se eliminarán toda tu <strong>chatarra acumulada</strong>, todas las <strong>mejoras permanentes</strong> compradas y las <strong>armas</strong> de Armas Chang Choo Yo. Los logros se conservan. Esta acción no se puede deshacer.',
-    done: '✓ Datos borrados. Chatarra y mejoras reiniciadas a 0.'
-  },
-  progress: {
-    title: '¿BORRAR LOGROS Y ESTADÍSTICAS?',
-    text: 'Se eliminarán todos tus <strong>logros</strong>, las <strong>estadísticas</strong>, los <strong>turnos completados</strong> y los <strong>personajes desbloqueados y contratados</strong> (la chatarra gastada en ellos no se devuelve). La chatarra y las mejoras se conservan. Esta acción no se puede deshacer.',
-    done: '✓ Logros y estadísticas borrados.'
-  }
+// Mensaje en Opciones tras borrar, según lo que se haya marcado (ventana #confirm-reset-modal).
+const RESET_DONE = {
+  meta: '✓ Chatarra y mejoras reiniciadas a 0.',
+  progress: '✓ Logros y estadísticas borrados.',
+  both: '✓ Borrado todo: chatarra, mejoras, logros y estadísticas.'
 };
 
 export const UiMethods = {
@@ -352,33 +346,30 @@ export const UiMethods = {
     }
 
     const resetDataBtn = document.getElementById('reset-data-btn');
-    const resetProgressBtn = document.getElementById('reset-progress-btn');
     const confirmResetYesBtn = document.getElementById('confirm-reset-yes-btn');
     const confirmResetNoBtn = document.getElementById('confirm-reset-no-btn');
+    const resetOptMeta = document.getElementById('reset-opt-meta');
+    const resetOptProgress = document.getElementById('reset-opt-progress');
 
-    // El mismo modal de confirmación sirve para los dos botones de borrar: cambia el texto.
-    const askReset = (kind) => {
-      if (this.isInActiveRun() || !confirmResetModal) return;
-      this._pendingReset = kind;
-      const t = RESET_TEXTS[kind];
-      const titleEl = document.getElementById('confirm-reset-title');
-      const textEl = document.getElementById('confirm-reset-text');
-      if (titleEl) titleEl.textContent = t.title;
-      if (textEl) textEl.innerHTML = t.text;
-      confirmResetModal.classList.remove('hidden');
+    // "Sí, borrar" solo se puede pulsar con alguna casilla marcada.
+    const syncResetChoice = () => {
+      if (confirmResetYesBtn) confirmResetYesBtn.disabled = !(resetOptMeta?.checked || resetOptProgress?.checked);
     };
+    [resetOptMeta, resetOptProgress].forEach(box => {
+      if (!box) return;
+      box.onchange = syncResetChoice;
+      box.onclick = (e) => e.stopPropagation();
+    });
 
+    // Botón único "Borrar datos guardados": abre la ventana con las casillas, sin nada marcado.
     if (resetDataBtn) {
       resetDataBtn.onclick = (e) => {
         e.stopPropagation();
-        askReset('meta');
-      };
-    }
-
-    if (resetProgressBtn) {
-      resetProgressBtn.onclick = (e) => {
-        e.stopPropagation();
-        askReset('progress');
+        if (this.isInActiveRun() || !confirmResetModal) return;
+        if (resetOptMeta) resetOptMeta.checked = false;
+        if (resetOptProgress) resetOptProgress.checked = false;
+        syncResetChoice();
+        confirmResetModal.classList.remove('hidden');
       };
     }
 
@@ -394,10 +385,11 @@ export const UiMethods = {
         e.stopPropagation();
         if (confirmResetModal) confirmResetModal.classList.add('hidden');
         if (this.isInActiveRun()) return;
-        const kind = this._pendingReset || 'meta';
-        if (kind === 'progress') {
-          resetProgress();
-        } else {
+        const meta = Boolean(resetOptMeta?.checked);
+        const progress = Boolean(resetOptProgress?.checked);
+        if (!meta && !progress) return;
+        if (progress) resetProgress();
+        if (meta) {
           resetMeta();
           invalidateShopSnapshot();
           if (shopUpgradesList && upgradesModal && !upgradesModal.classList.contains('hidden')) {
@@ -407,7 +399,7 @@ export const UiMethods = {
         const feedbackEl = document.getElementById('reset-data-feedback');
         if (feedbackEl) {
           feedbackEl.style.color = '#4ade80';
-          feedbackEl.textContent = RESET_TEXTS[kind].done;
+          feedbackEl.textContent = RESET_DONE[meta && progress ? 'both' : meta ? 'meta' : 'progress'];
         }
       };
     }
