@@ -8,13 +8,17 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<meta name="mobile-web-app-capable" content="yes">
 		<meta name="theme-color" content="#0b0f17">
-		<link rel="apple-touch-icon" href="img/Player/gsosito/retrato.png">
+		<meta name="apple-mobile-web-app-title" content="Gsosito">
+		<!-- Instalar el juego como app (js/install.js). Iconos: npm run icons -->
+		<link rel="manifest" href="manifest.webmanifest">
+		<link rel="icon" type="image/png" sizes="192x192" href="img/Icons/icon-192.png">
+		<link rel="apple-touch-icon" href="img/Icons/apple-touch-icon.png">
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=116">
+		<link rel="stylesheet" href="css/style.css?v=120">
 	</head>
 	<body>
 
@@ -193,7 +197,7 @@
 			</div>
 		</div>
 
-		<!-- La Biblia por Excelencia: armas y evoluciones descubiertas (js/scenes/systems/bible.js) -->
+		<!-- La Biblia por Excelencia: armas, pasivas y evoluciones descubiertas (js/scenes/systems/bible.js) -->
 		<div id="bible-modal" class="overlay hidden" style="z-index: 66;">
 			<div class="modern-panel achievements-panel bible-panel">
 				<div class="achievements-topbar">
@@ -289,6 +293,13 @@
 							<button id="options-menu-btn" type="button" class="secondary-btn">🏠 Volver al menú</button>
 						</section>
 
+						<!-- Instalar el juego como app (js/install.js): solo en el menú y si el navegador lo permite -->
+						<section id="install-section" class="options-section hidden">
+							<h3>📲 Instalar el juego</h3>
+							<p>Ponlo en tu escritorio o pantalla de inicio y ábrelo como una app, a pantalla completa.</p>
+							<button id="install-btn" type="button" class="secondary-btn">📲 Instalar</button>
+						</section>
+
 						<section class="options-section reset-data-box">
 							<h3 class="options-danger-title">Zona de datos guardados</h3>
 							<button id="reset-data-btn" type="button" class="secondary-btn options-danger-btn">🗑️ Borrar chatarra y mejoras</button>
@@ -375,6 +386,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=116"></script>
+		<script type="module" src="js/game.js?v=120"></script>
 	</body>
 </html>

@@ -4,10 +4,10 @@
 // toca a la ida (el mismo retroceso que la Defensa: eData.knockT en systems/enemies.js; los jefes
 // no se mueven). Es un arma de "quitarte gente de encima", no la que mata. Sin evolución, de momento.
 // Gráfico: textura 'fist' generada en js/textures.js.
-import Phaser from '../phaser.js?v=116';
-import { AudioSys } from '../audio.js?v=116';
-import { getWorldEntityDepth } from '../utils.js?v=116';
-import { getWeaponDamageMult } from './damage.js?v=116';
+import Phaser from '../phaser.js?v=120';
+import { AudioSys } from '../audio.js?v=120';
+import { getWorldEntityDepth } from '../utils.js?v=120';
+import { getWeaponDamageMult } from './damage.js?v=120';
 
 const ICON = '👊';
 
@@ -17,7 +17,8 @@ const ICON = '👊';
 //   knockTime           segundos que dura el empujón (a `knock` px/s: 160 → ~19 px)
 //   stagger             retraso entre puños cuando salen varios a la vez (Combo)
 //   minCooldown         recarga mínima con Uno-dos
-const PUNCH = { outTime: 0.1, backTime: 0.12, hitRadius: 12, knockTime: 0.12, stagger: 0.07, minCooldown: 0.8 };
+//   scale               tamaño del dibujo del puño (textura 'fist' de 24x18 → ~36x27 en pantalla)
+const PUNCH = { outTime: 0.1, backTime: 0.12, hitRadius: 16, scale: 1.5, knockTime: 0.12, stagger: 0.07, minCooldown: 0.8 };
 
 // Lanza un puño hacia cada objetivo (hasta `fists`). Devuelve false si no hay nadie a tiro.
 function throwPunches(scene, st, enemies) {
@@ -29,7 +30,7 @@ function throwPunches(scene, st, enemies) {
   const dmg = Math.max(1, Math.round((pn.damage || 9) * getWeaponDamageMult(st, 'melee')));
   targets.forEach((t, i) => {
     const angle = Phaser.Math.Angle.Between(p.x, p.y + 2, t.x, t.y);
-    const spr = scene.add.image(p.x, p.y, 'fist').setVisible(false);
+    const spr = scene.add.image(p.x, p.y, 'fist').setScale(PUNCH.scale).setVisible(false);
     spr.setRotation(angle).setFlipY(Math.cos(angle) < 0);
     list.push({ spr, angle, t: -i * PUNCH.stagger, hit: new Set(), dmg, range: pn.range, knock: pn.knock });
   });
@@ -56,8 +57,8 @@ function updateFists(scene, dt, enemies) {
     const going = f.t < PUNCH.outTime;
     const k = going ? f.t / PUNCH.outTime : 1 - (f.t - PUNCH.outTime) / PUNCH.backTime;
     const cos = Math.cos(f.angle), sin = Math.sin(f.angle);
-    const fx = ox + cos * (8 + k * f.range);
-    const fy = oy + sin * (8 + k * f.range);
+    const fx = ox + cos * (12 + k * f.range);
+    const fy = oy + sin * (12 + k * f.range);
     f.spr.setPosition(fx, fy).setVisible(true).setDepth(getWorldEntityDepth(p.y, 6000));
     if (!going) continue;
     let hits = 0;

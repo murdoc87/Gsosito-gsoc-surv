@@ -262,18 +262,24 @@ function bucketPail() {
   return outlined(c);
 }
 
-// Paellera: arroz amarillo, gambas, pimiento rojo, guisantes y limón.
-function paella() {
-  const { c, g } = canvas(30, 26);
-  rect(g, 0, 11, 4, 4, '#111827'); rect(g, 26, 11, 4, 4, '#111827');
-  circle(g, 15, 13, 12, '#1f2937');
-  circle(g, 15, 13, 10, '#eab308');
-  for (let i = 0; i < 26; i++) rect(g, 7 + ((i * 7) % 16), 6 + ((i * 5) % 14), 1, 1, '#fde047');
-  [[10, 9], [19, 15], [14, 17]].forEach(([x, y]) => { rect(g, x, y, 4, 2, '#fb7185'); rect(g, x + 3, y - 1, 1, 1, '#fb7185'); });
-  [[17, 8], [9, 15]].forEach(([x, y]) => rect(g, x, y, 4, 2, '#dc2626'));
-  [[13, 12], [20, 11], [11, 12]].forEach(([x, y]) => rect(g, x, y, 1, 1, '#16a34a'));
-  rect(g, 20, 17, 3, 2, '#fef08a');
-  return c;
+// Bomba de Rabito ("¡VIVA ESPAÑA!"): bomba de aviación cayendo de morro, con aletas arriba y el
+// cuerpo pintado con la bandera de España (rojo, amarillo, rojo).
+function flagBomb() {
+  const { c, g } = canvas(16, 30);
+  // Aletas (arriba: cae de morro)
+  rect(g, 2, 0, 3, 7, '#374151'); rect(g, 11, 0, 3, 7, '#374151');
+  rect(g, 6, 0, 4, 8, '#4b5563');
+  rect(g, 5, 6, 6, 3, '#1f2937');
+  // Cuerpo: franjas de la bandera
+  rect(g, 3, 9, 10, 5, '#c60b1e');
+  rect(g, 3, 14, 10, 6, '#ffc400');
+  rect(g, 3, 20, 10, 4, '#c60b1e');
+  rect(g, 4, 9, 2, 14, 'rgba(255,255,255,0.25)'); // brillo
+  // Morro
+  rect(g, 4, 24, 8, 3, '#c60b1e');
+  rect(g, 5, 27, 6, 2, '#1f2937');
+  rect(g, 6, 29, 4, 1, '#111827');
+  return outlined(c);
 }
 
 function wrench() {
@@ -321,7 +327,7 @@ export function buildShiftBossTextures(scene) {
   add('scrap_gear', scrapGear);
   add('scrap_plate', scrapPlate);
   add('scrap_hubcap', scrapHubcap);
-  add('paella_pan', paella);
+  add('flag_bomb', flagBomb);
   add('bucket_pail', bucketPail);
   add('mandarin', mandarin);
   add('tool_wrench', wrench);

@@ -1,19 +1,20 @@
 // @ts-nocheck
-// LA BIBLIA POR EXCELENCIA: compendio de las armas y evoluciones que has descubierto (botón 📖 del
-// menú). Todo sale de los datos de las armas (js/weapons/), así que un arma o evolución nueva
-// aparece sola. Lo descubierto se guarda en el progreso (js/achievements.js → codex).
+// LA BIBLIA POR EXCELENCIA: compendio de las armas, pasivas y evoluciones que has descubierto (botón
+// 📖 del menú). Todo sale de los datos de las armas (js/weapons/) y de las pasivas
+// (js/data/upgrades.js), así que un arma, pasiva o evolución nueva aparece sola. Lo descubierto se guarda en el progreso (js/achievements.js → codex).
 // Lo que no has descubierto sale totalmente oculto ("???"), como en Vampire Survivors.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=116';
-import { WEAPONS, getWeaponMaxLevel, WEAPON_BY_ID } from '../../weapons/index.js?v=116';
-import { PASSIVE_UPGRADES } from '../../data/upgrades.js?v=116';
-import { isShopWeapon } from '../../data/weaponShop.js?v=116';
-import { getCodex } from '../../achievements.js?v=116';
+import { AudioSys } from '../../audio.js?v=120';
+import { WEAPONS, getWeaponMaxLevel, WEAPON_BY_ID } from '../../weapons/index.js?v=120';
+import { PASSIVE_UPGRADES } from '../../data/upgrades.js?v=120';
+import { isShopWeapon } from '../../data/weaponShop.js?v=120';
+import { getCodex } from '../../achievements.js?v=120';
 
 const KIND_LABEL = { melee: 'Cuerpo a cuerpo', ranged: 'A distancia', aura: 'A tu alrededor' };
 const PASSIVE_BY_ID = new Map(PASSIVE_UPGRADES.map(p => [p.id, p]));
 const TABS = [
   { id: 'weapons', icon: '🔫', name: 'Armas' },
+  { id: 'passives', icon: '🎒', name: 'Pasivas' },
   { id: 'evolutions', icon: '🧬', name: 'Evoluciones' }
 ];
 
@@ -29,7 +30,9 @@ function getDiscovery() {
     weapons.add(w.id);
     Object.keys(w.evolution.requiresWeapons || {}).forEach(id => weapons.add(id));
   });
-  return { weapons, evo };
+  // Pasivas: las que has elegido alguna vez en una subida de nivel.
+  const passives = new Set(Object.keys(cx.passives || {}));
+  return { weapons, passives, evo };
 }
 
 const lockedCard = (text) => `
@@ -58,6 +61,33 @@ function weaponCard(w) {
           ${upgrades.map(u => `<li><strong>${u.title}</strong> <small>×${u.maxLevel || 1}</small> · ${u.desc}</li>`).join('')}
         </ul>
         ${shop}${evo}
+      </div>
+    </div>`;
+}
+
+// Evoluciones que usan esta pasiva como ingrediente.
+const EVOLUTIONS_BY_PASSIVE = new Map();
+WEAPONS.forEach(w => {
+  const id = w.evolution?.passive;
+  if (!id) return;
+  if (!EVOLUTIONS_BY_PASSIVE.has(id)) EVOLUTIONS_BY_PASSIVE.set(id, []);
+  EVOLUTIONS_BY_PASSIVE.get(id).push(w);
+});
+
+// discoveredEvo: evoluciones descubiertas (las que no, salen como "???" para no destriparlas).
+function passiveCard(p, discoveredEvo) {
+  const evos = EVOLUTIONS_BY_PASSIVE.get(p.id) || [];
+  const evoNote = evos.length
+    ? `<div class="bible-note">🧬 Ingrediente de: ${evos.map(w => (discoveredEvo.has(w.evolution.id) ? `<strong>${w.evolution.name}</strong>` : '???')).join(', ')}</div>`
+    : '';
+  return `
+    <div class="achv-card is-unlocked bible-card">
+      <div class="achv-card-icon-box"><span class="achv-card-icon">${p.icon}</span></div>
+      <div class="achv-card-body">
+        <div class="achv-card-name">${p.title} <span class="bible-tag">Pasiva</span></div>
+        <div class="achv-card-desc">${p.desc}</div>
+        <div class="bible-sub">Nivel máximo ${p.maxLevel || 1}</div>
+        ${evoNote}
       </div>
     </div>`;
 }
@@ -103,14 +133,15 @@ export const BibleMethods = {
     const list = document.getElementById('bible-list');
     const counter = document.getElementById('bible-counter');
     if (!tabs || !list) return;
-    const { weapons, evo } = getDiscovery();
+    const { weapons, passives, evo } = getDiscovery();
     const withEvo = WEAPONS.filter(w => w.evolution);
     const counts = {
       weapons: [WEAPONS.filter(w => weapons.has(w.id)).length, WEAPONS.length],
+      passives: [PASSIVE_UPGRADES.filter(p => passives.has(p.id)).length, PASSIVE_UPGRADES.length],
       evolutions: [withEvo.filter(w => evo.has(w.evolution.id)).length, withEvo.length]
     };
-    const done = counts.weapons[0] + counts.evolutions[0];
-    const total = counts.weapons[1] + counts.evolutions[1];
+    const done = counts.weapons[0] + counts.passives[0] + counts.evolutions[0];
+    const total = counts.weapons[1] + counts.passives[1] + counts.evolutions[1];
     if (counter) counter.textContent = `${done}/${total} descubierto`;
 
     const tab = this._bibleTab || 'weapons';
@@ -133,6 +164,9 @@ export const BibleMethods = {
     if (tab === 'weapons') {
       const sorted = [...WEAPONS].sort((a, b) => Number(weapons.has(b.id)) - Number(weapons.has(a.id)));
       list.innerHTML = sorted.map(w => (weapons.has(w.id) ? weaponCard(w) : lockedCard('Arma sin descubrir.'))).join('');
+    } else if (tab === 'passives') {
+      const sorted = [...PASSIVE_UPGRADES].sort((a, b) => Number(passives.has(b.id)) - Number(passives.has(a.id)));
+      list.innerHTML = sorted.map(p => (passives.has(p.id) ? passiveCard(p, evo) : lockedCard('Pasiva sin descubrir. Elígela al subir de nivel.'))).join('');
     } else {
       const sorted = [...withEvo].sort((a, b) => Number(evo.has(b.evolution.id)) - Number(evo.has(a.evolution.id)));
       list.innerHTML = sorted.map(w => (evo.has(w.evolution.id) ? evolutionCard(w) : lockedCard('Evolución sin descubrir.'))).join('');

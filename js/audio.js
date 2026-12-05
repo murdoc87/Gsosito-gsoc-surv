@@ -282,6 +282,11 @@ export const AudioSys = {
       this.playTone(i % 2 ? 660 : 880, 'square', 0.22, 0.04, i % 2 ? 880 : 660);
     }, i * 240));
   },
+  // ¡CORTE DE LUZ!: zumbido que se apaga y un chasquido.
+  powerCut() {
+    this.playTone(240, 'sawtooth', 0.55, 0.05, 40);
+    setTimeout(() => this.playTone(90, 'square', 0.08, 0.06, 50), 420);
+  },
   hordeAlert() {
     [220, 180, 220].forEach((f, i) => {
       setTimeout(() => this.playTone(f, 'sawtooth', 0.22, 0.07, f * 0.75), i * 320);

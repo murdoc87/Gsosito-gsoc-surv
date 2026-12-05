@@ -1,28 +1,40 @@
 // @ts-nocheck
-// Evento ¡EVACUACIÓN!: estampida en línea recta (parámetros en data/mapEvents.js → EVACUATION).
+// Evento ¡EVACUACIÓN!: estampidas en línea recta (parámetros en data/mapEvents.js → EVACUATION).
 // Lo programa y lanza el organizador de eventos (systems/mapEvents.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 //
-// Fases:
+// Son EVACUATION.lanes carriles, uno detrás de otro. Cada carril pasa por estas fases:
 //   1. warning: sirena, banner y carril marcado en el suelo, que SIGUE al jugador; se fija donde
 //      esté el jugador en el momento en que sale la estampida.
 //   2. running: la estampida cruza el carril. El movimiento de cada enemigo lo hace updateEnemies()
 //      (eData.isStampede) y él mismo los retira al salir por el otro lado.
 //   El carril se queda marcado, más tenue, hasta que pasa el último.
-import Phaser from '../../phaser.js?v=116';
-import { AudioSys } from '../../audio.js?v=116';
-import { EVACUATION } from '../../data/mapEvents.js?v=116';
-import { WORLD_BASE_DEPTH } from '../../utils.js?v=116';
-import { track } from '../../achievements.js?v=116';
+// Cuando la 1ª estampida lleva EVACUATION.secondDelay s corriendo, se marca el siguiente carril,
+// cruzado o en diagonal respecto al anterior: hay que volver a apartarse.
+import Phaser from '../../phaser.js?v=120';
+import { AudioSys } from '../../audio.js?v=120';
+import { EVACUATION } from '../../data/mapEvents.js?v=120';
+import { WORLD_BASE_DEPTH } from '../../utils.js?v=120';
+import { track } from '../../achievements.js?v=120';
 
 // 8 direcciones posibles de la estampida (horizontales, verticales y diagonales).
 const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4);
+// Giro del carril siguiente respecto al anterior: en diagonal (±45°) o cruzado (±90°).
+const NEXT_TURNS = [-2, -1, 1, 2].map(i => i * Math.PI / 4);
 
 export const EvacuationMethods = {
-  // Empieza el aviso y devuelve el estado del evento. El carril se fija en el mundo donde está el
-  // jugador AHORA: hay que salir de él.
+  // Empieza el aviso del primer carril y devuelve el estado del evento.
   startEvacuation() {
     const angle = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
+    AudioSys.evacuationSiren();
+    this.cameras.main.shake(180, 0.006);
+    this.showHordeBanner('🚨 ¡EVACUACIÓN! ¡APÁRTATE DEL CARRIL! 🚨', '#f59e0b');
+    track('evacuation_start');
+    return { lanes: [this.makeEvacuationLane(angle, EVACUATION.warningTime)], total: Math.max(1, EVACUATION.lanes || 1) };
+  },
+
+  // Un carril en dirección `angle`, con `warnTime` segundos de aviso.
+  makeEvacuationLane(angle, warnTime) {
     const dirX = Math.cos(angle);
     const dirY = Math.sin(angle);
     // Medio largo del carril: media diagonal de la pantalla + margen (empieza y acaba fuera de ella).
@@ -36,15 +48,11 @@ export const EvacuationMethods = {
       Math.abs(dirY) > 0.01 ? (this.scale.height / 2) / Math.abs(dirY) : Infinity
     );
     const startDist = Math.max(EVACUATION.minLead, edge + EVACUATION.spawnMargin);
-
-    AudioSys.evacuationSiren();
-    this.cameras.main.shake(180, 0.006);
-    this.showHordeBanner('🚨 ¡EVACUACIÓN! ¡APÁRTATE DEL CARRIL! 🚨', '#f59e0b');
-    track('evacuation_start');
-
     return {
       phase: 'warning',
       t: 0,
+      warnTime,
+      angle,
       cx: this.player.x,
       cy: this.player.y,
       dirX,
@@ -59,22 +67,38 @@ export const EvacuationMethods = {
 
   // Cada frame mientras dura. Devuelve false cuando ha terminado.
   updateEvacuation(ev, dt) {
-    ev.t += dt;
-    // Mientras avisa, el carril apunta al jugador: se fija donde esté cuando sale la estampida.
-    if (ev.phase === 'warning') {
-      ev.cx = this.player.x;
-      ev.cy = this.player.y;
+    ev.lanes.forEach(lane => {
+      if (lane.phase === 'done') return;
+      lane.t += dt;
+      // Mientras avisa, el carril apunta al jugador: se fija donde esté cuando sale la estampida.
+      if (lane.phase === 'warning') {
+        lane.cx = this.player.x;
+        lane.cy = this.player.y;
+        if (lane.t >= lane.warnTime) {
+          lane.phase = 'running';
+          lane.t = 0;
+          this.spawnStampede(lane);
+        }
+      } else if (lane.phase === 'running' && lane.t >= lane.runTime) {
+        lane.phase = 'done';
+      }
+    });
+
+    // Siguiente carril: cuando la última estampida lleva secondDelay s corriendo.
+    const last = ev.lanes[ev.lanes.length - 1];
+    if (ev.lanes.length < ev.total && last.phase !== 'warning' && (last.phase === 'done' || last.t >= EVACUATION.secondDelay)) {
+      const turn = NEXT_TURNS[Math.floor(Math.random() * NEXT_TURNS.length)];
+      ev.lanes.push(this.makeEvacuationLane(last.angle + turn, EVACUATION.secondWarning));
+      AudioSys.evacuationSiren();
+      this.showHordeBanner('🚨 ¡OTRA ESTAMPIDA! ¡APÁRTATE! 🚨', '#f59e0b');
     }
-    if (ev.phase === 'warning' && ev.t >= EVACUATION.warningTime) {
-      ev.phase = 'running';
-      ev.t = 0;
-      this.spawnStampede(ev);
-    } else if (ev.phase === 'running' && ev.t >= ev.runTime) {
+
+    if (ev.lanes.length >= ev.total && ev.lanes.every(l => l.phase === 'done')) {
       this.clearEvacuation();
       track('evacuation_done');
       return false;
     }
-    this.drawEvacuationLane(ev);
+    this.drawEvacuationLanes(ev);
     return true;
   },
 
@@ -123,14 +147,19 @@ export const EvacuationMethods = {
     return true;
   },
 
-  // Carril en el suelo: franja roja que late, bordes a rayas amarillas y negras y flechas que
-  // avanzan en el sentido de la estampida. Durante la estampida se queda más tenue.
-  drawEvacuationLane(ev) {
+  // Dibuja todos los carriles que aún no han terminado.
+  drawEvacuationLanes(ev) {
     if (!this.mapEventGraphics) {
       this.mapEventGraphics = this.add.graphics().setDepth(WORLD_BASE_DEPTH - 9);
     }
+    this.mapEventGraphics.clear();
+    ev.lanes.forEach(lane => { if (lane.phase !== 'done') this.drawEvacuationLane(lane); });
+  },
+
+  // Carril en el suelo: franja roja que late, bordes a rayas amarillas y negras y flechas que
+  // avanzan en el sentido de la estampida. Durante la estampida se queda más tenue.
+  drawEvacuationLane(ev) {
     const g = this.mapEventGraphics;
-    g.clear();
     const { cx, cy, dirX, dirY, halfLen } = ev;
     const hw = EVACUATION.laneWidth / 2 + 10;
     const px = -dirY;

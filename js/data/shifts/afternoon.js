@@ -46,7 +46,9 @@ export const AFTERNOON_SHIFT = {
   // dejando 1-2 minutos para pelear con cada uno.
   mapEvents: [
     { id: 'evacuation', windows: [[130, 170], [510, 575], [760, 860]], chance: 1 },
-    { id: 'popup', windows: [[205, 280], [680, 750]], chance: 0.5 }
+    { id: 'popup', windows: [[205, 280], [680, 750]], chance: 0.5 },
+    // Corte de luz (solo en la tarde, de momento): ~1 por partida de media (0, 1 o 2)
+    { id: 'blackout', windows: [[370, 440], [620, 670]], chance: 0.5 }
   ],
 
   portal: { chance: 0.05, from: 110 }

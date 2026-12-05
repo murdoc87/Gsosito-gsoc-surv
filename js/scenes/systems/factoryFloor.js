@@ -6,10 +6,10 @@
 // getFactoryModule(k, j) decide (con la semilla de la partida) qué hay en cada módulo: las marcas
 // pintadas en el suelo y los obstáculos. El suelo (este archivo) pinta las marcas y
 // systems/factoryProps.js coloca los obstáculos con la MISMA distribución, así encajan siempre.
-import { FACTORY } from '../../data/factory.js?v=116';
-import { makeRng } from '../../floorTextures.js?v=116';
-import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=116';
-import { hash2, hashFloat } from './floor.js?v=116';
+import { FACTORY } from '../../data/factory.js?v=120';
+import { makeRng } from '../../floorTextures.js?v=120';
+import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=120';
+import { hash2, hashFloat } from './floor.js?v=120';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
@@ -144,7 +144,7 @@ export const FactoryFloorMethods = {
       const D = vertical ? W : H;
       const rackW = 192;
       const rackD = 58;
-      const pitch = 176;
+      const pitch = 240; // antes 176: pasillos de picking más anchos y menos filas
       const rows = Math.floor((D - 140 + (pitch - rackD)) / pitch);
       const used = rows * rackD + (rows - 1) * (pitch - rackD);
       const v0 = Math.round((D - used) / 2);
@@ -154,7 +154,7 @@ export const FactoryFloorMethods = {
       for (let r = 0; r < rows; r++) {
         const v = v0 + r * pitch + rackD / 2;
         [u0, u0 + runLen + gap].forEach((ru, side) => {
-          const segs = [0, 1].filter(() => rng() > 0.1);
+          const segs = [0, 1].filter(() => rng() > 0.3); // falta algún tramo: más pasos
           if (!segs.length) return;
           // Huella pintada de la estantería (sombra + línea amarilla), solo bajo los tramos que hay
           const sa = ru + segs[0] * rackW;
@@ -199,7 +199,7 @@ export const FactoryFloorMethods = {
               const cy = by + r * bh + 30;
               marks.push({ t: 'img', art: 'bay', x: cx, y: cy });
               text(`${String.fromCharCode(66 + (moduleNo % 6))}${String(n++).padStart(2, '0')}`, 1, cx, cy + 34);
-              if (rng() < 0.42) addPropXY(pick(rng, ['f_pallet_boxes', 'f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_stack']), cx, cy);
+              if (rng() < 0.22) addPropXY(pick(rng, ['f_pallet_boxes', 'f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_stack']), cx, cy);
             }
           }
         });
@@ -211,7 +211,7 @@ export const FactoryFloorMethods = {
       // Líneas de cinta con su zona de seguridad rayada; cada línea tiene un paso en medio.
       const L = vertical ? H : W;
       const D = vertical ? W : H;
-      const lines = 3;
+      const lines = 2; // antes 3
       const segW = 160;
       for (let i = 0; i < lines; i++) {
         const v = Math.round(D * (i + 1) / (lines + 1));
@@ -290,8 +290,8 @@ export const FactoryFloorMethods = {
       text(MODULE_NAMES.docks, 3, b.x0 + W / 2, b.y0 + 70 + laneLen + 50);
       marks.push({ t: 'fill', tile: 'hatch', x0: b.x0 + W / 2 - 160, y0: b.y0 + 70 + laneLen + 80, x1: b.x0 + W / 2 + 160, y1: b.y0 + 70 + laneLen + 96 });
       // Palés esperando carga, a los lados de abajo
-      palletBlock(b.x0 + W * 0.25, b.y0 + 830, 4, 3, 'PREPARADO', ['f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_boxes']);
-      palletBlock(b.x0 + W * 0.75, b.y0 + 830, 4, 3, 'DEVOLUCIONES', ['f_pallet_boxes', 'f_stillage', 'f_stillage', 'f_rollcage']);
+      palletBlock(b.x0 + W * 0.25, b.y0 + 830, 3, 2, 'PREPARADO', ['f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_boxes']);
+      palletBlock(b.x0 + W * 0.75, b.y0 + 830, 3, 2, 'DEVOLUCIONES', ['f_pallet_boxes', 'f_stillage', 'f_stillage', 'f_rollcage']);
     } else if (kind === 'packing') {
       title();
       const cols = [0.2, 0.5, 0.8].map(f => b.x0 + W * f);
@@ -320,8 +320,8 @@ export const FactoryFloorMethods = {
       text('PROHIBIDO FUMAR', 1, b.x0 + W / 2, b.y0 + 256);
       clear.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y0 + 270 });
       // Abajo: palés vacíos y un rincón de líquidos (GRG y bidones sobre zona rayada)
-      palletBlock(b.x0 + W * 0.22, b.y0 + 640, 3, 4, 'PALETS VACIOS', ['f_pallet_stack']);
-      palletBlock(b.x0 + W * 0.5, b.y0 + 640, 3, 4, 'UTILLAJES', ['f_die', 'f_die_2', 'f_die_3']);
+      palletBlock(b.x0 + W * 0.22, b.y0 + 640, 3, 2, 'PALETS VACIOS', ['f_pallet_stack']);
+      palletBlock(b.x0 + W * 0.5, b.y0 + 640, 3, 2, 'UTILLAJES', ['f_die', 'f_die_2', 'f_die_3']);
       const lx = b.x0 + W * 0.78;
       const ly = b.y0 + 620;
       marks.push({ t: 'fill', tile: 'hatch', x0: lx - 110, y0: ly - 80, x1: lx + 110, y1: ly + 80 });
@@ -342,8 +342,8 @@ export const FactoryFloorMethods = {
       text(MODULE_NAMES.office, 2, ox, oy + 160);
       clear.push({ x0: ox - 50, y0: oy + 60, x1: ox + 50, y1: oy + 220 });
       clear.push({ x0: ox - 170, y0: oy - 130, x1: ox + 170, y1: oy + 150 });
-      palletBlock(b.x0 + W * 0.2, b.y0 + H * 0.82, 3, 3, 'INCIDENCIAS', ['f_pallet_boxes', 'f_rollcage', 'prop_crate']);
-      palletBlock(b.x0 + W * 0.8, b.y0 + H * 0.82, 3, 3, 'CUARENTENA', ['f_pallet_wrap', 'f_ibc']);
+      palletBlock(b.x0 + W * 0.2, b.y0 + H * 0.82, 2, 2, 'INCIDENCIAS', ['f_pallet_boxes', 'f_rollcage', 'prop_crate']);
+      palletBlock(b.x0 + W * 0.8, b.y0 + H * 0.82, 2, 2, 'CUARENTENA', ['f_pallet_wrap', 'f_ibc']);
     }
 
     // Columnas en las esquinas del módulo y bolardos en los cantos que dan al cruce.
@@ -376,7 +376,7 @@ export const FactoryFloorMethods = {
       if (props.some(p => hits(box, boxOf(p), F.minSpacing))) continue;
       props.push(cand);
       // A veces, un segundo del mismo tipo al lado (las cosas se dejan en grupitos)
-      if (rng() < 0.35) {
+      if (rng() < 0.15) {
         const s = sizes[key] || { w: 40, h: 40 };
         const twin = { key, x: cand.x + s.w + 8, y: cand.y };
         const tb = boxOf(twin);

@@ -17,12 +17,13 @@
 //       hide()             opcional: oculta sus gráficos mientras el jugador está en la Sala CRA.
 //  3. Registra esos métodos en EVENT_HANDLERS (abajo) y añade el archivo en SurvivorScene.js
 //     (import y Object.assign), como eventEvacuation.js.
-import { MIN_EVENT_GAP, EVENT_HORDE_DELAY } from '../../data/mapEvents.js?v=116';
+import { MIN_EVENT_GAP, EVENT_HORDE_DELAY } from '../../data/mapEvents.js?v=120';
 
 // Nombre de los métodos de la escena de cada evento.
 const EVENT_HANDLERS = {
   evacuation: { start: 'startEvacuation', update: 'updateEvacuation', clear: 'clearEvacuation', hide: 'clearEvacuation' },
-  popup: { start: 'openGiliPopup', clear: 'clearGiliPopup' }
+  popup: { start: 'openGiliPopup', clear: 'clearGiliPopup' },
+  blackout: { start: 'startBlackout', update: 'updateBlackout', clear: 'clearBlackout', hide: 'hideBlackout' }
 };
 
 // Cola de eventos de una partida: [{ id, at }] ordenada por tiempo, con al menos MIN_EVENT_GAP
@@ -59,6 +60,7 @@ export const MapEventMethods = {
     }
     // Por si acaso: gráficos que pudieran quedar de un evento anterior.
     this.clearEvacuation();
+    this.clearBlackout();
   },
 
   // Lanza un evento ahora (lo usa el organizador y las teclas de prueba). false si ya hay otro en curso.

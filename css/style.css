@@ -1092,6 +1092,7 @@ h1.game-title {
   /* Nombre completo en hasta 2 líneas (antes 1 línea cortada: "Zapatos de s...") */
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2; /* nombre estándar (el de arriba es el que usan hoy los navegadores) */
   -webkit-box-orient: vertical;
   word-break: break-word;
 }

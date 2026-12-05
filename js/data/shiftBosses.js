@@ -77,7 +77,7 @@ export const SHIFT_BOSSES = {
   },
 
   // RABITO, el chófer del Tolcrap (2º mini-jefe del turno de DÍA, 8:30): grande y lento. Chatarra,
-  // paella y embestida de toro.
+  // bombardeo "¡VIVA ESPAÑA!" y embestida de toro.
   rabito: {
     name: 'MINI BOSS · RABITO, CHÓFER DE TOLCRAP', announce: '⚠️ ¡RABITO HA APARCADO EL CAMIÓN!',
     report: 'Rabito', texture: 'boss_rabito', scale: 2,
@@ -86,14 +86,17 @@ export const SHIFT_BOSSES = {
     speed: [40, 50], keepDistance: 0, attackGap: [1.6, 1.1],
     bodyRadius: 22, footY: 34,
     rotation: [
-      ['scrap', 'paella', 'bull', 'scrap', 'bull'],
-      ['scrap', 'bull', 'ole', 'paella', 'bull', 'ole']
+      ['scrap', 'bombs', 'bull', 'scrap', 'bull'],
+      ['scrap', 'bull', 'ole', 'bombs', 'bull', 'ole']
     ],
     // Lanzamiento de chatarra ("¡Dale al botoncito!!"): abanico de piezas metálicas (tuercas,
     // tornillos, engranajes, chapas y tapacubos).
     scrap: { charge: 0.55, count: [7, 10], spread: [1.3, 1.7], speed: [170, 240], lifeMs: 3000, damageMult: 0.5 },
-    // Paellera gigante que va hacia ti y vuelve como un bumerán.
-    paella: { charge: 0.6, speed: 230, out: 1.15, damageMult: 0.9, scale: 2.2 },
+    // Bombardeo "¡VIVA ESPAÑA!" (sustituye a la paellera): marca en el suelo `count` áreas rojas que
+    // parpadean (una justo debajo del jugador y el resto a menos de `spread` px) y a los `warn` s
+    // cae en cada una una bomba con la bandera de España (la bomba se ve caer los últimos `fall` s).
+    // Hace bastante daño: hay que salir de las áreas.
+    bombs: { count: [5, 7], radius: 46, spread: 190, warn: 3.0, stagger: 0.12, fall: 0.45, damageMult: 1.4 },
     // Embestida de toro: marca su trayectoria con los colores de la bandera de España y carga
     // por ella ("¡EH, TORO!!").
     bull: { warn: [1.0, 0.75], speed: 470, duration: 0.85, damageMult: 1.3 },

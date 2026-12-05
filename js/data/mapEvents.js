@@ -12,16 +12,21 @@ export const MIN_EVENT_GAP = 25;
 export const EVENT_HORDE_DELAY = 10;
 
 // ¡EVACUACIÓN!: suena la sirena, se marca en el suelo un carril que pasa por donde está el jugador
-// y, tras el aviso, una estampida de enemigos lo cruza en línea recta a toda velocidad. No
+// y, tras el aviso, una estampida de enemigos lo cruza en línea recta a toda velocidad. Poco después
+// se marca un segundo carril, cruzado o en diagonal, con otra estampida. No
 // esquivan nada (ni obstáculos ni a otros enemigos) y desaparecen al salir por el otro lado.
 // Si el jugador se queda en el carril, le arrollan; si los mata, dan su botín normal.
 export const EVACUATION = {
   // Durante el aviso el carril SIGUE al jugador y se fija donde esté cuando sale la estampida.
-  warningTime: 1.0,      // segundos de aviso antes de que salgan
-  laneWidth: 150,        // ancho del carril (px)
-  rows: 5,               // filas de enemigos en paralelo dentro del carril
-  perRowStart: 10,       // enemigos por fila al principio de la partida (50 en total)...
-  perRowEnd: 16,         // ...y hacia el minuto 10 (80 en total)
+  // Antes era un solo carril de 150 px, 5 filas, 10→16 por fila y 1 s de aviso: demasiado fácil.
+  warningTime: 0.9,      // segundos de aviso antes de que salgan
+  lanes: 2,              // carriles (estampidas) por evento, uno detrás de otro
+  secondDelay: 1.2,      // el siguiente carril se marca cuando la estampida anterior lleva esto corriendo
+  secondWarning: 1.1,    // segundos de aviso del siguiente carril
+  laneWidth: 175,        // ancho del carril (px)
+  rows: 6,               // filas de enemigos en paralelo dentro del carril
+  perRowStart: 13,       // enemigos por fila al principio de la partida (78 por carril)...
+  perRowEnd: 19,         // ...y hacia el minuto 10 (114 por carril)
   spacing: 36,           // distancia entre dos enemigos seguidos de la misma fila
   speed: 320,            // velocidad de la estampida (el jugador va a 100 de base)
   hpMult: 0.8,           // vida respecto a un enemigo normal del mismo momento
@@ -32,6 +37,17 @@ export const EVACUATION = {
   // son más bajas que anchas: sin esto, las estampidas verticales serían casi imposibles).
   spawnMargin: 60,
   minLead: 420
+};
+
+// ¡CORTE DE LUZ!: se va la luz unos segundos. La pantalla se oscurece (sin llegar a negro: molesta,
+// pero se sigue viendo algo) salvo un círculo de visión alrededor del jugador. Las luces parpadean
+// al irse y al volver.
+export const BLACKOUT = {
+  duration: 10,     // segundos que dura, parpadeos incluidos
+  flicker: 0.7,     // segundos de parpadeo al irse y al volver la luz
+  radius: 105,      // radio (px) del círculo que se ve con total claridad...
+  softRadius: 230,  // ...y donde ya está oscuro del todo (entre los dos, se difumina)
+  alpha: 0.72       // oscuridad fuera del círculo (0 = nada, 1 = negro)
 };
 
 // POP-UP GILI-VISION: una ventana que tapa casi toda la pantalla. Mientras está abierta todo se

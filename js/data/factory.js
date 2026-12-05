@@ -26,8 +26,10 @@ export const FACTORY = {
   arrowSpacing: 420, // flechas de sentido en los carriles
   dashSpacing: 64,   // línea blanca discontinua del centro del pasillo
 
-  // Probabilidad relativa de cada tipo de módulo.
-  moduleWeights: { racks: 30, staging: 14, conveyor: 12, assembly: 12, docks: 11, packing: 11, charging: 7, office: 5 },
+  // Probabilidad relativa de cada tipo de módulo. Menos almacén (racks: el más lleno) y más módulos
+  // abiertos (preparación y embalaje): con tantos obstáculos los enemigos se atascaban y el turno
+  // era demasiado fácil.
+  moduleWeights: { racks: 16, staging: 18, conveyor: 12, assembly: 12, docks: 11, packing: 16, charging: 7, office: 6 },
 
   // Suelo base (hormigón pulido con resina, se repite cada baseSize px).
   baseSize: 256,
@@ -37,13 +39,14 @@ export const FACTORY = {
   // Obstáculos: solo dentro de ±mapSize alrededor del inicio (como en la ciudad).
   mapSize: 2600,
   startClearRadius: 190,
-  // Hueco mínimo entre obstáculos del relleno (antes 26: los enemigos se encajaban en esos huecos).
+  // Hueco mínimo entre obstáculos del relleno (antes 26 y luego 64: los enemigos se encajaban en esos
+  // huecos; con 110 queda sitio de sobra para pasar).
   // Los huecos más estrechos que minPassage se tapan con bloques invisibles (factoryProps.js).
-  minSpacing: 64,
+  minSpacing: 110,
   minPassage: 64,
   // Relleno suelto dentro de cada módulo (además de su disposición fija): intentos por módulo y
-  // tipos (peso relativo).
-  scatterTries: 9,
+  // tipos (peso relativo). Antes 9 intentos: llenaba demasiado.
+  scatterTries: 3,
   scatter: { f_pallet_boxes: 3, f_pallet_wrap: 3, f_pallet_stack: 2, f_rollcage: 2.5, f_stillage: 2.5, f_die: 1, f_die_2: 1, f_die_3: 1, prop_barrel: 1.5, prop_barrel_2: 1, f_ibc: 1.2, prop_crate: 1 },
 
   // Reparto de detalles sueltos (como en data/floor.js). tex: atlas del que sale el dibujo

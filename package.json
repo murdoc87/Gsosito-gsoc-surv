@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "bump": "node tools/bump-version.mjs",
-    "sim": "node tools/sim/sim.mjs"
+    "sim": "node tools/sim/sim.mjs",
+    "icons": "node tools/make-icons.mjs"
   },
   "dependencies": {
     "phaser": "4.2.1"

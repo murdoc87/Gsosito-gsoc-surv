@@ -624,17 +624,27 @@ export function buildAllTextures(scene) {
 
   // Puñito (weapons/punch.js): puño cerrado mirando a la derecha (se gira hacia el objetivo), con el
   // puño de la manga a la izquierda.
-  registerCanvasTexture(scene, 'fist', 16, 12, (g) => {
-    pxRect(g, 0, 3, 4, 6, '#1e3a5f');      // manga
-    pxRect(g, 1, 4, 2, 4, '#2f5d8a');
-    pxRect(g, 4, 1, 11, 10, '#3b2418');    // contorno
-    pxRect(g, 5, 2, 9, 8, '#f2c09a');      // puño
-    pxRect(g, 13, 2, 1, 8, '#d99a70');     // nudillos (sombra)
-    pxRect(g, 10, 4, 3, 1, '#c98b62');     // separación de los dedos
-    pxRect(g, 10, 6, 3, 1, '#c98b62');
-    pxRect(g, 10, 8, 3, 1, '#c98b62');
-    pxRect(g, 6, 7, 4, 2, '#e0a77f');      // pulgar
-    pxRect(g, 6, 3, 3, 1, '#fde2c8');      // brillo
+  // Más grande que antes (16x12 → 24x18) y con los cuatro dedos marcados, para que se lea como un
+  // puño (y en punch.js se dibuja además a escala PUNCH.scale).
+  registerCanvasTexture(scene, 'fist', 24, 18, (g) => {
+    pxRect(g, 0, 5, 6, 8, '#0f1d33');      // manga (contorno)
+    pxRect(g, 0, 6, 5, 6, '#1e3a5f');      // manga
+    pxRect(g, 1, 7, 3, 2, '#2f5d8a');
+    pxRect(g, 5, 4, 2, 10, '#e5e7eb');     // puño de la camisa
+    pxRect(g, 7, 1, 16, 16, '#3b2418');    // contorno de la mano
+    pxRect(g, 8, 2, 14, 14, '#f2c09a');    // mano
+    pxRect(g, 15, 2, 7, 14, '#eab08a');    // dedos doblados (algo más oscuros)
+    pxRect(g, 21, 3, 1, 12, '#c98b62');    // nudillos (sombra)
+    pxRect(g, 15, 5, 7, 1, '#9a5f3c');     // separación de los dedos
+    pxRect(g, 15, 8, 7, 1, '#9a5f3c');
+    pxRect(g, 15, 11, 7, 1, '#9a5f3c');
+    pxRect(g, 18, 3, 2, 1, '#fde2c8');     // brillo de los nudillos
+    pxRect(g, 18, 6, 2, 1, '#fde2c8');
+    pxRect(g, 18, 9, 2, 1, '#fde2c8');
+    pxRect(g, 18, 12, 2, 1, '#fde2c8');
+    pxRect(g, 9, 11, 7, 3, '#3b2418');     // pulgar (contorno)
+    pxRect(g, 10, 11, 6, 2, '#e0a77f');    // pulgar
+    pxRect(g, 9, 3, 4, 2, '#fde2c8');      // brillo del dorso
   });
 
   registerCanvasTexture(scene, 'laser', 22, 6, (g) => {

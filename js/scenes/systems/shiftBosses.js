@@ -7,13 +7,13 @@
 //   updateShiftBossAI()  (desde updateEnemies) se mueve hacia ti y, tras un descanso, lanza el
 //                        siguiente ataque de su rotación. Al 50 % de vida pasa a la fase 2.
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
-//                        de golpear), rayos, la paella bumerán, la barrera y el esqueleto.
+//                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=116';
-import { AudioSys } from '../../audio.js?v=116';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=116';
-import { getShiftToughness } from '../../data/shifts/index.js?v=116';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN } from '../../utils.js?v=116';
+import Phaser from '../../phaser.js?v=120';
+import { AudioSys } from '../../audio.js?v=120';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=120';
+import { getShiftToughness } from '../../data/shifts/index.js?v=120';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN } from '../../utils.js?v=120';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -105,7 +105,7 @@ export const ShiftBossMethods = {
 
   ensureShiftBossFx() {
     if (this._sb) return;
-    this._sb = { tele: [], bolts: [], paellas: [], drops: [], swings: [], tools: [], puppets: [], rings: [], skel: null };
+    this._sb = { tele: [], bolts: [], drops: [], swings: [], tools: [], puppets: [], rings: [], skel: null };
     this._sbGround = this.add.graphics().setDepth(GROUND_DEPTH);
     this._sbAir = this.add.graphics().setDepth(AIR_DEPTH);
     this._sbOver = this.add.graphics().setDepth(OVER_DEPTH);
@@ -116,12 +116,11 @@ export const ShiftBossMethods = {
   clearShiftBossEffects() {
     if (!this._sb) return;
     const sb = this._sb;
-    sb.paellas.forEach(p => { if (p.proj && p.proj.active) this.releaseProjectile(p.proj); });
     sb.tools.forEach(t => t.img && t.img.destroy());
-    sb.tele.forEach(t => t.bucket?.img && t.bucket.img.destroy());
+    sb.tele.forEach(t => { if (t.bucket?.img) t.bucket.img.destroy(); if (t.bomb?.img) t.bomb.img.destroy(); });
     sb.puppets.forEach(p => { if (p.img) p.img.destroy(); if (p.held) p.held.destroy(); });
     sb.puppets.length = 0;
-    sb.tele.length = 0; sb.bolts.length = 0; sb.paellas.length = 0; sb.drops.length = 0; sb.rings.length = 0;
+    sb.tele.length = 0; sb.bolts.length = 0; sb.drops.length = 0; sb.rings.length = 0;
     sb.swings.forEach(w => { if (w.hand) w.hand.owner.swinging = false; });
     sb.swings.length = 0; sb.tools.length = 0;
     this.endSkeletonShock();
@@ -383,17 +382,28 @@ export const ShiftBossMethods = {
         AudioSys.sawShoot();
         return end();
       }
-      case 'paella': {
-        const c = cfg.paella;
-        this.drawChargeRing(boss, a.t / c.charge, 0xfacc15, sc);
-        if (a.t < c.charge) return;
-        const ang = toPlayer();
-        const proj = this.spawnEnemyProjectile(boss.x + Math.cos(ang) * 30 * sc, boss.y + Math.sin(ang) * 30 * sc, 'paella_pan', ang, c.speed, dmg(c.damageMult), (c.out * 3 + 2) * 1000, {
-          depth: getEnemyDepth(boss, true) + 3, scale: c.scale, bodyCircle: [10, 5, 3], angularVelocity: 300
-        });
-        this._sb.paellas.push({ proj, t: 0, out: c.out, speed: c.speed, boss });
-        this.bossSay(boss, '🥘 ¡PAELLA VOLADORA!', '#fde047');
-        AudioSys.sawShoot();
+      case 'bombs': {
+        // ¡VIVA ESPAÑA!: áreas rojas que parpadean y, a los 3 s, bombas con la bandera.
+        const c = cfg.bombs;
+        if (a.step === 0) {
+          a.step = 1;
+          const n = between(c.count, ph);
+          for (let i = 0; i < n; i++) {
+            const ang = Math.random() * TAU;
+            const d = i === 0 ? 0 : 50 + Math.random() * c.spread;
+            const x = this.player.x + Math.cos(ang) * d;
+            const y = this.player.y + 12 + Math.sin(ang) * d;
+            const img = this.add.image(x, y, 'flag_bomb').setScale(1.6).setVisible(false).setDepth(AIR_DEPTH - 2);
+            this.addShiftTelegraph({
+              kind: 'circle', x, y, radius: c.radius, warn: c.warn + i * c.stagger, color: 0xdc2626, owner: null,
+              damage: dmg(c.damageMult), source: src, blink: true, bomb: { img, fall: c.fall }
+            });
+          }
+          this.bossSay(boss, '🇪🇸 ¡VIVA ESPAÑA!', '#facc15');
+          if (eData.puppet) this.puppetPop(eData);
+          AudioSys.evacuationSiren();
+        }
+        if (a.t < 0.6) return;
         return end();
       }
       case 'bull': {
@@ -575,7 +585,8 @@ export const ShiftBossMethods = {
   // AVISOS DEL SUELO
   // ---------------------------------------------------------------------------
   // t: { kind: 'circle'|'sector'|'line', x, y, radius, aim, arc, length, width, warn, color,
-  //      owner (si muere antes, se cancela), damage, source, puddle, tool, swing, thrust, visualOnly }
+  //      owner (si muere antes, se cancela), damage, source, puddle, tool, swing, thrust, visualOnly,
+//      blink (parpadea), bomb ({ img, fall }: bomba de Rabito que cae y explota) }
   addShiftTelegraph(t) {
     this.ensureShiftBossFx();
     t.t = 0;
@@ -642,6 +653,14 @@ export const ShiftBossMethods = {
       this.spawnPuddle(t.x, t.y, { scale: 1.9, life: 7 });
       return;
     }
+    if (t.bomb) {
+      // Bomba de Rabito: explota al tocar el suelo (el daño, abajo, como los demás avisos).
+      if (t.bomb.img) { t.bomb.img.destroy(); t.bomb.img = null; }
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 8, r1: t.radius * 1.3, t: 0, dur: 0.35, color: 0xffc400 });
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 4, r1: t.radius * 0.9, t: 0, dur: 0.28, color: 0xc60b1e });
+      this.cameras.main.shake(110, 0.007);
+      AudioSys.bombExplosion();
+    }
     const sc = t.owner?.getData('enemy')?.scale || 1;
     // Si lleva la barrera en la mano (heldBarrier), el golpe sale de su mano y con su grosor.
     const od = t.owner?.getData('enemy');
@@ -692,6 +711,14 @@ export const ShiftBossMethods = {
           .setPosition(t.bucket.sx + (t.x - t.bucket.sx) * k, t.bucket.sy + (t.y - 10 - t.bucket.sy) * k - Math.sin(k * Math.PI) * 120)
           .setRotation(k * TAU * 1.5);
       }
+      // Bomba de Rabito: cae en vertical desde arriba durante los últimos `fall` segundos.
+      if (t.bomb?.img) {
+        const left = t.warn - t.t;
+        if (left <= t.bomb.fall) {
+          const k = 1 - Math.max(0, left) / t.bomb.fall;
+          t.bomb.img.setVisible(true).setPosition(t.x, t.y - 14 - (1 - k * k) * 320);
+        }
+      }
       if (t.t >= t.warn) {
         this.resolveShiftTelegraph(t);
         t.flash = 0.2;
@@ -705,22 +732,6 @@ export const ShiftBossMethods = {
       const d = sb.drops[i];
       d.t -= dt;
       if (d.t <= 0) { this.spawnPuddle(d.x, d.y, { scale: 1.3, life: 5 }); sb.drops.splice(i, 1); }
-    }
-
-    // Paella bumerán: a la ida recto; a la vuelta busca a Rabito.
-    for (let i = sb.paellas.length - 1; i >= 0; i--) {
-      const p = sb.paellas[i];
-      p.t += dt;
-      if (!p.proj.active) { sb.paellas.splice(i, 1); continue; }
-      if (p.t >= p.out) {
-        const tx = p.boss && p.boss.active ? p.boss.x : p.proj.x;
-        const ty = p.boss && p.boss.active ? p.boss.y : p.proj.y;
-        const dx = tx - p.proj.x;
-        const dy = ty - p.proj.y;
-        const len = Math.sqrt(dx * dx + dy * dy);
-        if (len < 30 || !(p.boss && p.boss.active)) { this.releaseProjectile(p.proj); sb.paellas.splice(i, 1); continue; }
-        p.proj.setVelocity((dx / len) * p.speed * 1.15, (dy / len) * p.speed * 1.15);
-      }
     }
 
     // Rayos
@@ -855,7 +866,9 @@ export const ShiftBossMethods = {
 
   drawTelegraph(g, t, fill, flashAlpha) {
     const col = t.color;
-    const a = flashAlpha > 0 ? flashAlpha : 0.12 + 0.16 * fill;
+    // blink: parpadea (cada vez más deprisa) hasta que golpea.
+    const blink = t.blink && flashAlpha <= 0 ? 0.45 + 0.55 * Math.abs(Math.sin((this.time.now / 1000) * (6 + 10 * fill))) : 1;
+    const a = flashAlpha > 0 ? flashAlpha : (0.12 + 0.16 * fill) * blink;
     // El contorno va en la capa de encima (se ve aunque haya enemigos encima del aviso).
     this.strokeTelegraphOver(t, fill, flashAlpha);
     if (t.kind === 'circle') {

@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=116';
-import { AudioSys } from '../../audio.js?v=116';
-import { getXpValueByTier } from '../../data/enemies.js?v=116';
-import { ZDRINK } from '../../data/powerups.js?v=116';
-import { getParteMult } from '../../data/inspector.js?v=116';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=116';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=116';
-import { track } from '../../achievements.js?v=116';
-import { TOLCRAP_PUSH } from './bosses.js?v=116';
+import Phaser from '../../phaser.js?v=120';
+import { AudioSys } from '../../audio.js?v=120';
+import { getXpValueByTier } from '../../data/enemies.js?v=120';
+import { ZDRINK } from '../../data/powerups.js?v=120';
+import { getParteMult } from '../../data/inspector.js?v=120';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=120';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=120';
+import { track } from '../../achievements.js?v=120';
+import { TOLCRAP_PUSH } from './bosses.js?v=120';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -794,7 +794,8 @@ export const CombatMethods = {
     }
 
     if (!pile) {
-      pile = this.gems.create(nearest.x, nearest.y, 'xp_pile').setDepth(getWorldEntityDepth(nearest.y, -5));
+      // Gráfico: img/Items/pila.png (si no carga, el dibujo de gemas amarillas de textures.js).
+      pile = this.gems.create(nearest.x, nearest.y, this.resolveCustomOrFallbackTexture('xp_pile_img', 'xp_pile')).setDepth(getWorldEntityDepth(nearest.y, -5));
       pile.setData('gem', { type: 'xp_pile', value: 0, count: 0 });
     }
     const pd = pile.getData('gem');
