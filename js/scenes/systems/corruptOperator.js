@@ -3,9 +3,15 @@
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 //
 // Comportamiento:
-//   · Se queda ANCLADO en su sitio lanzando ataques con aviso previo (todos se pueden esquivar).
-//   · Solo se mueve para PRESIONAR: si el jugador se queda lejos un rato, se teletransporta a su lado
-//     y le dispara; y la Embestida le lanza en línea recta hacia él.
+//   · Entre ataques ANDA a tu alrededor (a 170-260 px) y se queda quieto mientras prepara cada
+//     ataque, que siempre tiene aviso previo (todos se pueden esquivar).
+//   · Si el jugador se queda lejos un rato, "Cambio de silla": se teletransporta a su lado y le
+//     dispara; y "Audito... ¡TU MUERTE!" (embestida) le lanza en línea recta hacia él.
+//   · Ataques de cámara (versión 162): "¡Te tengo en el punto de mira!" (recuadro que te sigue y
+//     rayo desde su ojo), y en sobrecarga "Pérdida de señal corrupta" (3 de las 4 pantallas de la
+//     sala estallan) y "Revisar grabación" (tu recorrido de 2 s estalla al revés).
+//   · Animación: glitches (copias de color que se separan), el ojo de la cámara brilla y cada
+//     ataque tiene su gesto (flota, retrocede, coge impulso, se inclina...).
 //   · Con el 50 % de vida entra en SOBRECARGA: escudo breve, onda que empuja, ataques más rápidos y
 //     densos y un ataque nuevo (Barrido de cortafuegos).
 //   · Pérdida de comunicación solo le aturde 1,2 s y luego es inmune un rato (si no, se le podía
@@ -15,11 +21,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=123';
-import { removeDomElement } from '../../dom.js?v=123';
-import { checkOrientation } from '../../orientation.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=165';
+import { removeDomElement } from '../../dom.js?v=165';
+import { checkOrientation } from '../../orientation.js?v=165';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -28,23 +34,46 @@ const FX_AIR_DEPTH = getWorldEntityDepth(0, 10500);
 const MAX_FX = 260;
 
 const BOSS_BASE_HP = 2400;           // antes 1150
-const BOSS_HP_TIME_SCALE = 200;      // vida x(1 + t/200): a los 90 s ~3500, a los 300 s ~6000
+// Vida según el nivel del jugador al entrar en la sala: ×(1 + (nivel - 1)/13)^1,15, tope en el nivel 90
+// (utils.js → getBossHpScale). Antes ×(1 + t/200): a los 90 s ~3500, a los 300 s ~6000.
+const BOSS_HP_PER_LEVEL = 13;
 const PHASE2_AT = 0.5;               // fracción de vida a la que entra en sobrecarga
 const PRESSURE_DIST = 230;           // más lejos que esto cuenta como "alejarse"...
 const PRESSURE_TIME = [2.4, 1.7];    // ...durante este tiempo (fase 1 / fase 2): teletransporte
 const BLINK_COOLDOWN = [5, 3.5];
 const ATTACK_GAP = [1.2, 0.8];       // descanso entre ataques
 const ROTATION = [
-  ['fan', 'zones', 'nova', 'dash'],
-  ['fan', 'zones', 'sweep', 'nova', 'dash', 'zones']
+  ['fan', 'rec', 'zones', 'nova', 'dash'],
+  ['fan', 'rec', 'signal', 'zones', 'sweep', 'loop', 'dash', 'nova']
 ];
+// Andar entre ataques: rodea al jugador a esta distancia y velocidad (fase 1 / fase 2).
+const ORBIT_MIN = 170;
+const ORBIT_MAX = 260;
+const ORBIT_SPEED = [50, 70];
+// Glitch: cada cuántos segundos (al azar entre los dos) en fase 1 / fase 2.
+const GLITCH_EVERY = [[2, 4], [1.1, 2.2]];
+// Ojo de la cámara en cada pose: [px desde el centro hacia donde mira, px desde los pies], medido
+// sobre img/Bosses/corrupt_operator.png (de espaldas no se ve).
+const EYE = { front: [-2.5, 78], side: [6, 72] };
+// Frases de los ataques.
+const SAY = {
+  fan: ['❓ ¿Te sabes ésta? ¡DEBERÍAS!', '#c084fc'],
+  zones: ['📧 TIENES CORREITO', '#f97316'],
+  nova: ['📡 ¡PulSo de ApeRtURa!', '#38bdf8'],
+  dash: ['🌀 Audito... ¡TU MUERTE!', '#f87171'],
+  sweep: ['🔥 ¡NO VAS A DURAR NI 1 MES!', '#f87171'],
+  blink: ['🪑 Cambio de silla', '#c084fc'],
+  rec: ['🎯 ¡TE TENGO EN EL PUNTO DE MIRA!', '#fde047'],
+  signal: ['📺 PÉRDIDA DE SEÑAL CORRUPTA', '#f87171'],
+  loop: ['🔁 REVISAR GRABACIÓN', '#67e8f9']
+};
 const STUN_DURATION = 1.2;
 
 // Gráfico: img/Bosses/corrupt_operator.png con 3 poses (frente, lado, espaldas; ver
 // registerCorruptOperatorFrames en SurvivorScene.js). La pose de lado del dibujo mira a la derecha.
 const CORRUPT_SIDE_FACES_LEFT = false;
 const CORRUPT_TARGET_HEIGHT = 120;  // alto aproximado en pantalla (se usa escala entera: pixel art nítido)
-const CHARGE_TYPES = new Set(['fan', 'nova', 'dash', 'sweep']);
+const CHARGE_TYPES = new Set(['fan', 'nova', 'dash', 'sweep', 'rec', 'loop']);
 const STUN_IMMUNITY = 6;
 
 const PURPLE = 0xa855f7;
@@ -86,7 +115,7 @@ export const CorruptOperatorMethods = {
   },
 
   spawnCorruptOperatorBoss(bx, by) {
-    const diff = 1 + this.elapsedTime / BOSS_HP_TIME_SCALE;
+    const diff = getBossHpScale(this.player?.getData('stats')?.level, BOSS_HP_PER_LEVEL);
     // Con la imagen propia: 3 poses. Si no, el dibujo generado (una sola pose, se voltea).
     const hasPoses = this.hasValidTexture('corrupt_operator_img') && this.textures.get('corrupt_operator_img').has('front');
     const texKey = hasPoses ? 'corrupt_operator_img' : 'corrupt_operator_boss';
@@ -115,7 +144,10 @@ export const CorruptOperatorMethods = {
         index: 0,
         pressure: 0,
         blinkCd: 3,
-        forceNext: null
+        forceNext: null,
+        orbitDir: Math.random() < 0.5 ? 1 : -1,
+        orbitT: 3,
+        glitchT: 2
       }
     });
 
@@ -146,6 +178,7 @@ export const CorruptOperatorMethods = {
   },
 
   clearCorruptBossEffects() {
+    this.clearCorruptLabels();
     if (this._corruptPuppet) this._corruptPuppet.destroy();
     this._corruptPuppet = null;
     if (this.corruptGroundGfx) this.corruptGroundGfx.destroy();
@@ -158,6 +191,37 @@ export const CorruptOperatorMethods = {
     this.corruptChest = null;
     this._corruptChestOpening = false;
     this._corruptPendingLevelUps = 0;
+  },
+
+  // Textos sobre el suelo de algunos ataques ("● REC", "SEÑAL OK"): se borran al acabar.
+  addCorruptLabel(x, y, text, color) {
+    if (!Array.isArray(this._corruptLabels)) this._corruptLabels = [];
+    const t = this.add.text(x, y, text, {
+      fontFamily: '"Chakra Petch", monospace', fontSize: '13px', fontStyle: 'bold', color,
+      stroke: '#0b0f19', strokeThickness: 4
+    }).setOrigin(0.5).setDepth(FX_AIR_DEPTH + 1);
+    this._corruptLabels.push(t);
+    return t;
+  },
+  dropCorruptLabel(t) {
+    if (!t) return;
+    t.destroy();
+    if (Array.isArray(this._corruptLabels)) this._corruptLabels = this._corruptLabels.filter(x => x !== t);
+  },
+  clearCorruptLabels() {
+    (this._corruptLabels || []).forEach(t => t.destroy());
+    this._corruptLabels = [];
+  },
+
+  // Dónde está el ojo de la cámara ahora (sigue a la marioneta: pose, volteo, estirones). Si está
+  // de espaldas, `visible` es false y se usa el centro de la cabeza.
+  getCorruptEye(boss, eData) {
+    const pup = this._corruptPuppet;
+    const pose = eData?.puppetState?.pose || 'front';
+    if (!pup || !pup.scene) return { x: boss.x, y: boss.y - 30, visible: false };
+    const [ex, ey] = EYE[pose] || [0, 76];
+    const dir = pup.flipX ? -1 : 1;
+    return { x: pup.x + ex * dir * Math.abs(pup.scaleX), y: pup.y - ey * pup.scaleY, visible: pose !== 'back' };
   },
 
   // Límites para el centro del jefe y del jugador (posiciones, runas, teletransporte).
@@ -213,7 +277,7 @@ export const CorruptOperatorMethods = {
       this.runCorruptAction(boss, eData, ai.action, dt);
       if (!boss.active || !this.inCraDimension) return;
     } else {
-      boss.setVelocity(0, 0);
+      this.corruptOrbit(boss, eData, dt, dxP, dyP, distP);
 
       if (ai.pressure >= PRESSURE_TIME[pi] && ai.blinkCd <= 0) {
         this.startCorruptAction(boss, eData, 'blink');
@@ -233,15 +297,65 @@ export const CorruptOperatorMethods = {
     }
   },
 
+  // Andar entre ataques: rodea al jugador (orbitDir: sentido) acercándose o alejándose para
+  // quedarse entre ORBIT_MIN y ORBIT_MAX. Cambia de sentido al acercarse a una pared o de vez en cuando.
+  corruptOrbit(boss, eData, dt, dx, dy, dist) {
+    const ai = eData.ai;
+    const sp = ORBIT_SPEED[phaseIdx(ai)];
+    const d = dist || 1;
+    const ux = dx / d;
+    const uy = dy / d;
+    const radial = dist < ORBIT_MIN ? -1 : (dist > ORBIT_MAX ? 1 : 0);
+    ai.orbitT -= dt;
+    if (ai.orbitT <= 0) {
+      ai.orbitT = Phaser.Math.FloatBetween(2.5, 5);
+      if (Math.random() < 0.5) ai.orbitDir *= -1;
+    }
+    let vx = -uy * ai.orbitDir * sp + ux * radial * sp;
+    let vy = ux * ai.orbitDir * sp + uy * radial * sp;
+    const b = this.getCorruptRoomBounds();
+    const nx = boss.x + vx * 0.5;
+    const ny = boss.y + vy * 0.5;
+    if (nx < b.minX + 40 || nx > b.maxX - 40 || ny < b.minY + 40 || ny > b.maxY - 40) {
+      ai.orbitDir *= -1;
+      ai.orbitT = Phaser.Math.FloatBetween(2.5, 5);
+      vx = -uy * ai.orbitDir * sp + ux * radial * sp;
+      vy = ux * ai.orbitDir * sp + uy * radial * sp;
+    }
+    boss.setVelocity(vx, vy);
+  },
+
   startCorruptAction(boss, eData, type) {
     const ai = eData.ai;
     const p2 = ai.phase === 2;
     const act = { type, stage: 'charge', t: 0 };
 
+    boss.setVelocity(0, 0);
+    if (SAY[type] && type !== 'fan') this.bossSay(boss, SAY[type][0], SAY[type][1]);
     if (type === 'fan') {
       act.chargeDur = p2 ? 0.45 : 0.55;
       act.volleys = p2 ? 2 : 1;
       act.fired = 0;
+      AudioSys.corruptCharge();
+      // La del abanico la dice solo a veces (es su ataque más frecuente).
+      if (Math.random() < 0.45) this.bossSay(boss, SAY.fan[0], SAY.fan[1]);
+    } else if (type === 'rec') {
+      // ¡Te tengo en el punto de mira!: el recuadro te sigue (charge), se bloquea (lock) y dispara.
+      act.chargeDur = p2 ? 1.3 : 1.6;
+      act.lockDur = p2 ? 0.35 : 0.42;
+      act.rx = this.player.x;
+      act.ry = this.player.y;
+      act.label = this.addCorruptLabel(act.rx, act.ry - 40, '● REC', '#f87171');
+      AudioSys.corruptCharge();
+    } else if (type === 'signal') {
+      act.chargeDur = 0.7;
+      this.spawnCorruptSignalLoss(boss, eData);
+    } else if (type === 'loop') {
+      // Revisar grabación: graba 2 s tu recorrido (record) y luego estalla al revés.
+      act.chargeDur = 2.0;
+      act.pts = [{ x: this.player.x, y: this.player.y }];
+      act.sampleT = 0;
+      act.label = this.addCorruptLabel(this.player.x, this.player.y - 44, '● REC', '#67e8f9');
       AudioSys.corruptCharge();
     } else if (type === 'zones') {
       act.chargeDur = 0.5;
@@ -251,7 +365,6 @@ export const CorruptOperatorMethods = {
       act.rings = p2 ? 2 : 1;
       act.fired = 0;
       AudioSys.corruptCharge();
-      this.bossSay(boss, '📡 PULSO DE INTERFERENCIA', '#38bdf8');
     } else if (type === 'dash') {
       const angle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
       // Apunta un poco más allá del jugador: quedarse quieto no sirve, hay que apartarse.
@@ -260,8 +373,13 @@ export const CorruptOperatorMethods = {
       act.tx = target.x;
       act.ty = target.y;
       act.chargeDur = p2 ? 0.6 : 0.78;
+      // Aviso: siluetas del Operador a lo largo del recorrido (shiftBosses.js → spawnChargeGhosts).
+      const aim = Math.atan2(act.ty - boss.y, act.tx - boss.x);
+      this.spawnChargeGhosts(this.chargeGhostLook(boss, eData, aim), boss.x, boss.y, aim, Phaser.Math.Distance.Between(boss.x, boss.y, act.tx, act.ty), [p2 ? RED : 0xf87171], {
+        count: 3,
+        progress: () => (boss.active && eData.ai.action === act && act.stage === 'charge' ? Math.min(1, act.t / act.chargeDur) : null)
+      });
       AudioSys.corruptCharge();
-      this.bossSay(boss, '🌀 ¡EMBESTIDA!', '#f87171');
     } else if (type === 'sweep') {
       const toPlayer = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
       act.arc = Phaser.Math.DegToRad(150);
@@ -272,7 +390,6 @@ export const CorruptOperatorMethods = {
       act.fireDur = 1.35;
       act.hit = false;
       AudioSys.corruptCharge();
-      this.bossSay(boss, '🔥 BARRIDO DE CORTAFUEGOS', '#f87171');
     } else if (type === 'blink') {
       // Aparece a ~110 px del jugador, por el lado que da al centro de la sala (nunca contra la pared).
       const toCenter = Math.atan2(-this.player.y, -this.player.x) + Phaser.Math.FloatBetween(-1, 1);
@@ -285,7 +402,6 @@ export const CorruptOperatorMethods = {
       ai.pressure = 0;
       ai.blinkCd = BLINK_COOLDOWN[phaseIdx(ai)];
       AudioSys.corruptBlink();
-      this.bossSay(boss, '⚡ ¡REUBICACIÓN!', '#c084fc');
     }
 
     ai.action = act;
@@ -294,6 +410,7 @@ export const CorruptOperatorMethods = {
   // Termina la acción actual y fija el descanso hasta la siguiente.
   endCorruptAction(boss, eData, gap = null) {
     const ai = eData.ai;
+    if (ai.action?.label) this.dropCorruptLabel(ai.action.label);
     ai.action = null;
     ai.gap = gap != null ? gap : ATTACK_GAP[phaseIdx(ai)];
     boss.setVelocity(0, 0);
@@ -393,12 +510,15 @@ export const CorruptOperatorMethods = {
         if (act.stage === 'fire') {
           const p = Math.min(1, act.t / act.fireDur);
           act.angle = act.a0 + act.dir * act.arc * p;
-          // El láser se corta en la pared de la sala.
-          act.curLength = rayToWall(boss.x, boss.y - 6, act.angle, this.getCorruptRoomWalls(), act.length);
+          // Sale del ojo de la cámara y se corta en la pared de la sala.
+          const eye = this.getCorruptEye(boss, eData);
+          act.ox = eye.x;
+          act.oy = eye.y;
+          act.curLength = rayToWall(act.ox, act.oy, act.angle, this.getCorruptRoomWalls(), act.length);
           if (!act.hit) {
-            const ex = boss.x + Math.cos(act.angle) * act.curLength;
-            const ey = boss.y - 6 + Math.sin(act.angle) * act.curLength;
-            if (distToSegment(this.player.x, this.player.y, boss.x, boss.y - 6, ex, ey) < 20) {
+            const ex = act.ox + Math.cos(act.angle) * act.curLength;
+            const ey = act.oy + Math.sin(act.angle) * act.curLength;
+            if (distToSegment(this.player.x, this.player.y, act.ox, act.oy, ex, ey) < 20) {
               act.hit = true;
               this.damagePlayer(this.corruptDmg(eData, 0.75), { color: '#f87171', shakeIntensity: 0.014 });
               if (!this.inCraDimension) return;
@@ -433,6 +553,50 @@ export const CorruptOperatorMethods = {
             eData.ai.forceNext = 'fan';
             this.endCorruptAction(boss, eData, 0.2);
           }
+        }
+        break;
+      }
+
+      case 'rec': {
+        boss.setVelocity(0, 0);
+        if (act.stage === 'charge') {
+          // El recuadro persigue al jugador con un poco de retraso.
+          const k = Math.min(1, dt * (p2 ? 7 : 5.5));
+          act.rx += (this.player.x - act.rx) * k;
+          act.ry += (this.player.y - act.ry) * k;
+          if (act.t >= act.chargeDur) { act.stage = 'lock'; act.t = 0; AudioSys.corruptCharge(); }
+        } else if (act.stage === 'lock') {
+          if (act.t >= act.lockDur) {
+            act.stage = 'recover';
+            act.t = 0;
+            this.fireCorruptRec(boss, eData, act);
+            if (!this.inCraDimension) return;
+          }
+        } else if (act.t >= 0.3) {
+          this.endCorruptAction(boss, eData);
+        }
+        if (act.label) act.label.setPosition(act.rx, act.ry - 40).setColor(act.stage === 'charge' ? '#f87171' : '#fde047');
+        break;
+      }
+
+      case 'signal': {
+        boss.setVelocity(0, 0);
+        if (act.t >= act.chargeDur) this.endCorruptAction(boss, eData, 1.1);
+        break;
+      }
+
+      case 'loop': {
+        boss.setVelocity(0, 0);
+        act.sampleT -= dt;
+        if (act.sampleT <= 0) {
+          act.sampleT = 0.1;
+          const last = act.pts[act.pts.length - 1];
+          if (Math.hypot(this.player.x - last.x, this.player.y - last.y) > 26) act.pts.push({ x: this.player.x, y: this.player.y });
+        }
+        if (act.label) act.label.setPosition(this.player.x, this.player.y - 44);
+        if (act.t >= act.chargeDur) {
+          this.spawnCorruptReplay(boss, eData, act.pts);
+          this.endCorruptAction(boss, eData, ATTACK_GAP[1] + 0.5);
         }
         break;
       }
@@ -496,16 +660,92 @@ export const CorruptOperatorMethods = {
     else if (act && act.type === 'dash' && act.stage === 'charge') { dx = act.tx - boss.x; dy = act.ty - boss.y; }
 
     let mode = 'idle';
-    const opts = { fast: eData.ai.phase === 2 };
+    const p2 = eData.ai.phase === 2;
+    const opts = { fast: p2, ox: 0, oy: 0, rot: 0, sx: 1, sy: 1 };
+    const moving = Math.abs(boss.body.velocity.x) + Math.abs(boss.body.velocity.y) > 5;
+    const chargeK = act ? Math.min(1, act.t / (act.chargeDur || 0.5)) : 0;
     if (stunned) mode = 'stunned';
     else if (act && act.type === 'overload') mode = 'shake';
     else if (act && act.stage === 'charge' && CHARGE_TYPES.has(act.type)) {
       mode = 'charge';
-      opts.chargeK = act.t / (act.chargeDur || 0.5);
+      opts.chargeK = chargeK;
     } else if (act && act.type === 'dash' && act.stage === 'dash') {
       mode = 'dash';
       opts.dashDir = Math.abs(act.vx) > Math.abs(act.vy) * 0.4 ? Math.sign(act.vx) : 0;
+    } else if (!act && moving) {
+      mode = 'walk';
     }
+
+    // Gestos de cada ataque (se suman a los del modo).
+    if (act && !stunned) {
+      if (act.type === 'nova' && act.stage === 'charge') {
+        // ¡PulSo de ApeRtURa!: se eleva flotando mientras carga (y cae al disparar: fireCorruptNova).
+        opts.oy -= 16 * chargeK + Math.sin(T * 6) * 2 * chargeK;
+      } else if (act.type === 'zones') {
+        // TIENES CORREITO: se eleva un poco con los brazos arriba.
+        opts.oy -= 10 * Math.sin(Math.min(1, act.t / act.chargeDur) * Math.PI);
+        opts.sy *= 1 + 0.06 * chargeK;
+      } else if (act.type === 'dash' && act.stage === 'charge') {
+        // Audito...: se echa hacia atrás para coger impulso.
+        const a = Math.atan2(act.ty - boss.y, act.tx - boss.x);
+        opts.ox -= Math.cos(a) * 10 * chargeK;
+        opts.oy -= Math.sin(a) * 4 * chargeK;
+        opts.rot -= Math.sign(Math.cos(a)) * 0.12 * chargeK;
+      } else if (act.type === 'dash' && act.stage === 'dash') {
+        opts.sx *= 1.06;
+      } else if (act.type === 'sweep' && act.stage === 'fire' && act.angle != null) {
+        // ¡No vas a durar ni 1 mes!: se inclina siguiendo el láser.
+        opts.rot += Math.cos(act.angle) * 0.14;
+      } else if (act.type === 'blink') {
+        // Cambio de silla: se deshace en una raya (sale) y se rehace (entra).
+        const k = act.stage === 'out' ? Math.min(1, act.t / act.outDur) : 1 - Math.min(1, act.t / act.inDur);
+        opts.sx *= 1 + 0.7 * k;
+        opts.sy *= 1 - 0.8 * k;
+        opts.ox += (Math.random() - 0.5) * 10 * k;
+      } else if ((act.type === 'rec' || act.type === 'loop') && act.stage !== 'recover') {
+        // Apunta con la cámara: un poco agachado y quieto.
+        opts.sy *= 1 - 0.03 * chargeK;
+      }
+    }
+    // Retroceso al disparar (eData.recoil: { t, a }).
+    if (eData.recoil && eData.recoil.t > 0) {
+      eData.recoil.t -= dt;
+      const k = Math.max(0, eData.recoil.t / 0.18);
+      opts.ox -= Math.cos(eData.recoil.a) * 7 * k;
+      opts.oy -= Math.sin(eData.recoil.a) * 3 * k;
+    }
+    // Respingo al recibir un golpe fuerte (más del 1,5 % de su vida de una vez).
+    if (eData.lastHp != null && eData.lastHp - eData.hp > eData.maxHp * 0.015) eData.flinch = 0.16;
+    eData.lastHp = eData.hp;
+    if (eData.flinch > 0) {
+      eData.flinch -= dt;
+      const k = Math.max(0, eData.flinch / 0.16);
+      opts.ox -= Math.sign(dx || 1) * 5 * k;
+      opts.rot -= Math.sign(dx || 1) * 0.1 * k;
+    }
+    // Glitch: de vez en cuando el dibujo salta de lado y deja dos copias de colores separados.
+    eData.ai.glitchT -= dt;
+    if (eData.ai.glitchT <= 0 && !stunned) {
+      const [mn, mx] = GLITCH_EVERY[p2 ? 1 : 0];
+      eData.ai.glitchT = Phaser.Math.FloatBetween(mn, mx);
+      eData.glitch = 0.1;
+      eData.glitchDx = (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.Between(3, 6);
+      this.spawnCorruptAfterimage(boss, p2 ? RED : PURPLE, -5, 160, 0.5);
+      this.spawnCorruptAfterimage(boss, CYAN, 5, 160, 0.45);
+      this.addCorruptFx({ k: 'glitch', x: boss.x, y: boss.y, dur: 0.14 });
+    }
+    if (eData.glitch > 0) {
+      eData.glitch -= dt;
+      opts.ox += eData.glitchDx;
+    }
+    // En sobrecarga echa chispas y humo.
+    if (p2 && Math.random() < dt * 3) {
+      const sx = boss.x + Phaser.Math.Between(-16, 16);
+      const sy = boss.y + Phaser.Math.Between(-30, 10);
+      if (Math.random() < 0.5) this.corruptSparks(sx, sy, 3, RED, 120);
+      else this.addCorruptFx({ k: 'smoke', x: sx, y: sy, r: 6, dur: 0.9, vy: -26, color: 0x475569 });
+    }
+    if (eData.eyeFlash > 0) eData.eyeFlash -= dt;
     this.updateBossPuppet(this._corruptPuppet, boss, eData, dt, T, { dx, dy }, mode, opts);
   },
 
@@ -519,22 +759,26 @@ export const CorruptOperatorMethods = {
     const spread = p2 ? 1.35 : 1.05;
     const speed = p2 ? 215 : 190;
     const dmg = this.corruptDmg(eData, 0.55);
-    const base = Phaser.Math.Angle.Between(boss.x, boss.y - 6, this.player.x, this.player.y);
+    // Salen del ojo de la cámara (o de la cabeza si está de espaldas).
+    const eye = this.getCorruptEye(boss, eData);
+    const base = Phaser.Math.Angle.Between(eye.x, eye.y, this.player.x, this.player.y);
     const shift = volleyIdx % 2 === 1 ? spread / (count - 1) / 2 : 0;
+    eData.recoil = { t: 0.18, a: base };
+    eData.eyeFlash = 0.2;
 
     for (let i = 0; i < count; i++) {
       const a = base - spread / 2 + (spread * i) / (count - 1) + shift;
-      this.spawnEnemyProjectile(boss.x + Math.cos(a) * 22, boss.y - 6 + Math.sin(a) * 22, 'purple_orb', a, speed, dmg, 3200, {
+      this.spawnEnemyProjectile(eye.x + Math.cos(a) * 8, eye.y + Math.sin(a) * 8, 'purple_orb', a, speed, dmg, 3200, {
         depth: getEnemyDepth(boss, true) + 2,
         bodyCircle: [6, 2, 2],
         scale: 1.25,
         trail: PURPLE
       });
     }
-    // Fogonazo en la mano
-    this.addCorruptFx({ k: 'flash', x: boss.x + Math.cos(base) * 20, y: boss.y - 6 + Math.sin(base) * 20, r: 20, dur: 0.16, color: LILAC });
-    this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y - 6, r0: 10, r1: 46, w: 3, dur: 0.28, color: PURPLE });
-    this.corruptSparks(boss.x + Math.cos(base) * 20, boss.y - 6 + Math.sin(base) * 20, 7, PURPLE, 160, base, 0.9);
+    // Fogonazo en el ojo
+    this.addCorruptFx({ k: 'flash', x: eye.x + Math.cos(base) * 8, y: eye.y + Math.sin(base) * 8, r: 20, dur: 0.16, color: LILAC });
+    this.addCorruptFx({ k: 'ring', x: eye.x, y: eye.y, r0: 6, r1: 40, w: 3, dur: 0.28, color: PURPLE });
+    this.corruptSparks(eye.x + Math.cos(base) * 8, eye.y + Math.sin(base) * 8, 7, PURPLE, 160, base, 0.9);
     AudioSys.bossOrbShoot();
   },
 
@@ -546,6 +790,14 @@ export const CorruptOperatorMethods = {
     this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y, r0: 16, r1: 220, w: 5, dur: 0.5, color: CYAN });
     this.addCorruptFx({ k: 'ring', x: boss.x, y: boss.y, r0: 8, r1: 140, w: 2, dur: 0.38, color: 0xe0f2fe });
     this.addCorruptFx({ k: 'flash', x: boss.x, y: boss.y, r: 42, dur: 0.2, color: 0xe0f2fe });
+    // Cae de golpe tras flotar: aplastamiento y polvo a sus pies.
+    if (ringIdx === 0) {
+      this.puppetLand(eData, 0.24);
+      const fy = boss.y + boss.displayHeight / 2 - 4;
+      this.addCorruptFx({ k: 'ring', x: boss.x, y: fy, r0: 10, r1: 70, w: 4, dur: 0.4, color: 0x94a3b8 });
+      for (let i = 0; i < 6; i++) this.addCorruptFx({ k: 'smoke', x: boss.x + Phaser.Math.Between(-30, 30), y: fy, r: 8, dur: 0.6, vy: -14, color: 0x64748b });
+    }
+    eData.eyeFlash = 0.25;
     this.cameras.main.shake(120, 0.006);
     AudioSys.novaShoot();
   },
@@ -562,6 +814,63 @@ export const CorruptOperatorMethods = {
         trail: color
       });
     }
+  },
+
+  // ¡Te tengo en el punto de mira!: rayo desde el ojo hasta el recuadro (act.rx, act.ry). Daña si
+  // estás en el recuadro (radio 36) o en el trayecto del rayo.
+  fireCorruptRec(boss, eData, act) {
+    const eye = this.getCorruptEye(boss, eData);
+    const tx = act.rx;
+    const ty = act.ry;
+    eData.eyeFlash = 0.3;
+    eData.recoil = { t: 0.2, a: Math.atan2(ty - eye.y, tx - eye.x) };
+    this.addCorruptFx({ k: 'beam', x0: eye.x, y0: eye.y, x1: tx, y1: ty, w: 16, dur: 0.32, color: 0xfde047 });
+    this.addCorruptFx({ k: 'flash', x: tx, y: ty, r: 40, dur: 0.22, color: 0xfffbeb });
+    this.addCorruptFx({ k: 'ring', x: tx, y: ty, r0: 10, r1: 56, w: 4, dur: 0.32, color: 0xfacc15 });
+    this.addCorruptFx({ k: 'scorch', x: tx, y: ty, r: 26, dur: 1.4 });
+    this.corruptSparks(tx, ty, 12, 0xfacc15, 220);
+    this.cameras.main.shake(130, 0.008);
+    AudioSys.corruptLaser();
+    if (act.label) { this.dropCorruptLabel(act.label); act.label = null; }
+    const inBox = Phaser.Math.Distance.Between(this.player.x, this.player.y, tx, ty) <= 36;
+    const onBeam = distToSegment(this.player.x, this.player.y, eye.x, eye.y, tx, ty) < 12;
+    if (inBox || onBeam) this.damagePlayer(this.corruptDmg(eData, 0.9), { color: '#fde047', shakeIntensity: 0.014 });
+  },
+
+  // Pérdida de señal corrupta: la sala se parte en 4 pantallas; 3 estallan y una (no la tuya) queda a
+  // salvo con "SEÑAL OK".
+  spawnCorruptSignalLoss(boss, eData) {
+    const p2 = eData.ai.phase === 2;
+    const b = this.getCorruptRoomWalls();
+    const cx = (b.minX + b.maxX) / 2;
+    const cy = (b.minY + b.maxY) / 2;
+    const quads = [
+      [b.minX, b.minY, cx, cy], [cx, b.minY, b.maxX, cy],
+      [b.minX, cy, cx, b.maxY], [cx, cy, b.maxX, b.maxY]
+    ];
+    const mine = quads.findIndex(([x0, y0, x1, y1]) => this.player.x >= x0 && this.player.x < x1 && this.player.y >= y0 && this.player.y < y1);
+    const options = [0, 1, 2, 3].filter(i => i !== mine);
+    const safe = options[Math.floor(Math.random() * options.length)];
+    const warn = p2 ? 1.5 : 1.7;
+    const dmg = this.corruptDmg(eData, 0.9);
+    quads.forEach(([x0, y0, x1, y1], i) => {
+      const h = { k: 'screen', x0, y0, x1, y1, safe: i === safe, warn, damage: dmg, t: 0 };
+      if (h.safe) h.label = this.addCorruptLabel((x0 + x1) / 2, (y0 + y1) / 2, '✅ SEÑAL OK', '#4ade80');
+      this.corruptHazards.push(h);
+    });
+    this.cameras.main.shake(200, 0.004);
+    AudioSys.hordeAlert();
+  },
+
+  // Revisar grabación: tu recorrido grabado estalla al revés (del final al principio).
+  spawnCorruptReplay(boss, eData, pts) {
+    const dmg = this.corruptDmg(eData, 0.6);
+    const list = pts.slice().reverse();
+    list.forEach((pt, i) => {
+      this.corruptHazards.push({ k: 'tape', x: pt.x, y: pt.y, radius: 32, damage: dmg, warn: 0.45 + i * 0.09, t: 0 });
+    });
+    this.addCorruptFx({ k: 'glitch', x: this.player.x, y: this.player.y, dur: 0.25 });
+    AudioSys.corruptBlink();
   },
 
   // Runas de impacto: una sobre el jugador, otra donde va a estar, y el resto al azar.
@@ -595,7 +904,6 @@ export const CorruptOperatorMethods = {
         spin: Math.random() * Math.PI * 2
       });
     });
-    this.bossSay(boss, '🎯 ¡RUNAS DE IMPACTO!', '#f97316');
     AudioSys.hordeAlert();
   },
 
@@ -608,6 +916,7 @@ export const CorruptOperatorMethods = {
     eData.name = 'OPERADOR CORRUPTO · SOBRECARGA';
     eData.baseTint = 0xffb4b4;
     eData.damageTakenMult = 0.25; // escudo mientras dura la transición
+    if (ai.action?.label) this.dropCorruptLabel(ai.action.label); // (p. ej. el "● REC" a medias)
     if (!(eData.hitFlashTimer > 0)) this.restoreEnemyTint(boss);
     ai.action = { type: 'overload', stage: 'charge', t: 0, dur: 1.4 };
 
@@ -644,11 +953,11 @@ export const CorruptOperatorMethods = {
     }
   },
 
-  spawnCorruptAfterimage(boss, color) {
-    const img = this.add.image(boss.x, boss.y, boss.texture.key, boss.frame.name)
+  spawnCorruptAfterimage(boss, color, ox = 0, dur = 280, alpha = 0.55) {
+    const img = this.add.image(boss.x + ox, boss.y, boss.texture.key, boss.frame.name)
       .setScale(boss.scaleX, boss.scaleY)
       .setFlipX(boss.flipX)
-      .setAlpha(0.55)
+      .setAlpha(alpha)
       .setDepth(boss.depth - 1);
     img.setTint(color);
     if (typeof img.setTintMode === 'function' && Phaser.TintModes && Phaser.TintModes.FILL !== undefined) {
@@ -659,7 +968,7 @@ export const CorruptOperatorMethods = {
       alpha: 0,
       scaleX: boss.scaleX * 1.1,
       scaleY: boss.scaleY * 1.1,
-      duration: 280,
+      duration: dur,
       onComplete: () => img.destroy()
     });
   },
@@ -714,6 +1023,7 @@ export const CorruptOperatorMethods = {
     gg.clear();
     ag.clear();
 
+    this.updateChargeGhosts();
     const boss = this._corruptBoss && this._corruptBoss.active ? this._corruptBoss : null;
     const eData = boss ? boss.getData('enemy') : null;
     if (boss) this.updateCorruptPuppet(boss, eData, dt, T);
@@ -772,6 +1082,29 @@ export const CorruptOperatorMethods = {
       ag.fillRect(Math.round(mx), Math.round(my), 2, 2);
     }
 
+    // Ojo de la cámara: brilla más mientras carga un ataque y da un fogonazo al disparar.
+    const eye = this.getCorruptEye(boss, eData);
+    if (eye.visible && alpha > 0.2) {
+      const act = eData.ai.action;
+      const charging = act && (act.stage === 'charge' || act.stage === 'lock') && act.type !== 'overload';
+      const ck = charging ? Math.min(1, act.t / (act.chargeDur || 0.5)) : 0;
+      const flash = Math.max(0, eData.eyeFlash || 0) / 0.3;
+      const r = 3 + ck * 5 + flash * 7 + Math.sin(T * 7) * 0.6;
+      ag.fillStyle(p2 ? RED : 0xef4444, (0.3 + ck * 0.3 + flash * 0.4) * alpha);
+      ag.fillCircle(eye.x, eye.y, r * 2);
+      ag.fillStyle(0xfecaca, (0.7 + flash * 0.3) * alpha);
+      ag.fillCircle(eye.x, eye.y, r * 0.7);
+      if (charging && act.type !== 'zones') {
+        // Destellos que convergen en el ojo
+        for (let i = 0; i < 4; i++) {
+          const a = T * 5 + i * Math.PI / 2;
+          const d = 16 * (1 - ck) + 6;
+          ag.fillStyle(0xffffff, 0.5 + ck * 0.4);
+          ag.fillRect(Math.round(eye.x + Math.cos(a) * d), Math.round(eye.y + Math.sin(a) * d), 2, 2);
+        }
+      }
+    }
+
     // Aviso de inmunidad al aturdimiento: un pequeño anillo cian sobre la cabeza.
     if (eData.stunImmune > 0) {
       ag.lineStyle(1.5, CYAN, 0.35 + Math.sin(T * 10) * 0.15);
@@ -781,8 +1114,41 @@ export const CorruptOperatorMethods = {
 
   drawCorruptAction(gg, ag, boss, eData, act, T) {
     const p2 = eData.ai.phase === 2;
-    const hx = boss.x;
-    const hy = boss.y - 6;
+    const eyeNow = this.getCorruptEye(boss, eData);
+    const hx = eyeNow.x;
+    const hy = eyeNow.y;
+
+    if (act.type === 'rec' && act.stage !== 'recover') {
+      // Recuadro de enfoque (esquinas) que te sigue; en amarillo al bloquearse, con la línea de tiro.
+      const locked = act.stage === 'lock';
+      const col = locked ? 0xfde047 : 0xf87171;
+      const s = locked ? 30 - 6 * Math.min(1, act.t / act.lockDur) : 34 + Math.sin(T * 8) * 2;
+      const c = 10;
+      ag.lineStyle(3, col, 0.95);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+        const x = act.rx + sx * s;
+        const y = act.ry + sy * s;
+        ag.beginPath(); ag.moveTo(x, y - sy * c); ag.lineTo(x, y); ag.lineTo(x - sx * c, y); ag.strokePath();
+      });
+      ag.lineStyle(1.5, col, 0.7);
+      ag.strokeCircle(act.rx, act.ry, 5);
+      gg.fillStyle(col, locked ? 0.22 : 0.08);
+      gg.fillCircle(act.rx, act.ry, 36);
+      if (locked && Math.sin(T * 40) > -0.2) {
+        ag.lineStyle(2, 0xfde047, 0.7);
+        ag.beginPath(); ag.moveTo(hx, hy); ag.lineTo(act.rx, act.ry); ag.strokePath();
+      }
+      return;
+    }
+    if (act.type === 'loop' && act.pts) {
+      // Recorrido que se va grabando: puntos cian.
+      act.pts.forEach((pt, i) => {
+        gg.fillStyle(0x67e8f9, 0.35 + 0.4 * (i / act.pts.length));
+        gg.fillCircle(pt.x, pt.y + 10, 4);
+      });
+      if (Math.sin(T * 10) > 0) { ag.fillStyle(0xef4444, 0.9); ag.fillCircle(hx, hy - 14, 3); }
+      return;
+    }
 
     if (act.type === 'fan' && act.stage === 'charge') {
       const p = Math.min(1, act.t / act.chargeDur);
@@ -820,51 +1186,20 @@ export const CorruptOperatorMethods = {
       ag.fillStyle(CYAN, 0.2 + p * 0.3);
       ag.fillCircle(boss.x, boss.y, 10 + p * 18);
     } else if (act.type === 'dash' && act.stage === 'charge') {
+      // Audito...: las siluetas marcan el recorrido (spawnChargeGhosts); aquí, una línea de puntos.
       const p = Math.min(1, act.t / act.chargeDur);
       const ang = Phaser.Math.Angle.Between(boss.x, boss.y, act.tx, act.ty);
       const len = Phaser.Math.Distance.Between(boss.x, boss.y, act.tx, act.ty);
-      const nx = -Math.sin(ang);
-      const ny = Math.cos(ang);
-      const half = 20;
-      const blink = 0.5 + Math.sin(T * 26) * 0.5;
-      // Franja del recorrido
-      gg.fillStyle(RED, 0.1 + p * 0.18 + blink * 0.06);
-      gg.fillPoints([
-        { x: boss.x + nx * half, y: boss.y + ny * half },
-        { x: act.tx + nx * half, y: act.ty + ny * half },
-        { x: act.tx - nx * half, y: act.ty - ny * half },
-        { x: boss.x - nx * half, y: boss.y - ny * half }
-      ], true);
-      gg.lineStyle(2, RED, 0.5 + p * 0.4);
-      gg.strokePoints([
-        { x: boss.x + nx * half, y: boss.y + ny * half },
-        { x: act.tx + nx * half, y: act.ty + ny * half },
-        { x: act.tx - nx * half, y: act.ty - ny * half },
-        { x: boss.x - nx * half, y: boss.y - ny * half }
-      ], true);
-      // Flechas que avanzan por la franja
-      const ux = Math.cos(ang);
-      const uy = Math.sin(ang);
-      for (let i = 0; i < 6; i++) {
-        const d = ((T * 220 + i * (len / 6)) % Math.max(1, len));
-        const cx = boss.x + ux * d;
-        const cy = boss.y + uy * d;
-        gg.fillStyle(0xfecaca, 0.35 + p * 0.5);
-        gg.fillTriangle(
-          cx + ux * 8, cy + uy * 8,
-          cx - ux * 4 + nx * 9, cy - uy * 4 + ny * 9,
-          cx - ux * 4 - nx * 9, cy - uy * 4 - ny * 9
-        );
+      for (let d = 0; d <= len; d += 14) {
+        gg.fillStyle(RED, 0.45 + 0.4 * p);
+        gg.fillCircle(boss.x + Math.cos(ang) * d, boss.y + Math.sin(ang) * d, 3);
       }
-      // Diana al final
-      gg.lineStyle(2, RED, 0.9);
-      gg.strokeCircle(act.tx, act.ty, 18 + blink * 4);
-      // El Operador se carga de rojo
+      const blink = 0.5 + Math.sin(T * 26) * 0.5;
       ag.fillStyle(RED, 0.15 + p * 0.25 * blink);
       ag.fillCircle(boss.x, boss.y, 30);
     } else if (act.type === 'sweep') {
-      const ox = boss.x;
-      const oy = boss.y - 6;
+      const ox = act.ox ?? hx;
+      const oy = act.oy ?? hy;
       if (act.stage === 'charge') {
         const p = Math.min(1, act.t / act.chargeDur);
         // Cuña con todo el área que va a barrer
@@ -944,6 +1279,38 @@ export const CorruptOperatorMethods = {
       h.t += dt;
       const p = Math.min(1, h.t / h.warn);
 
+      if (h.k === 'screen') {
+        if (!this.updateCorruptScreen(gg, ag, h, p, T)) return false;
+        if (h.t < h.warn) remaining.push(h);
+        continue;
+      }
+      if (h.k === 'tape') {
+        if (h.t < h.warn) {
+          // Grabación: círculo cian que se llena y una cinta que gira.
+          gg.fillStyle(0x0e7490, 0.12 + p * 0.25);
+          gg.fillCircle(h.x, h.y, h.radius);
+          gg.lineStyle(2, 0x67e8f9, 0.9);
+          gg.strokeCircle(h.x, h.y, h.radius);
+          gg.lineStyle(2, 0xe0f2fe, 0.8);
+          gg.strokeCircle(h.x, h.y, h.radius * (1 - p) + 3);
+          gg.beginPath();
+          gg.arc(h.x, h.y, h.radius * 0.6, -T * 8, -T * 8 + 1.6);
+          gg.strokePath();
+          remaining.push(h);
+          continue;
+        }
+        this.addCorruptFx({ k: 'flash', x: h.x, y: h.y, r: h.radius, dur: 0.18, color: 0xe0f2fe });
+        this.addCorruptFx({ k: 'ring', x: h.x, y: h.y, r0: h.radius * 0.5, r1: h.radius * 1.4, w: 3, dur: 0.3, color: 0x22d3ee });
+        this.addCorruptFx({ k: 'glitch', x: h.x, y: h.y, dur: 0.15 });
+        this.corruptSparks(h.x, h.y, 6, 0x67e8f9, 180);
+        AudioSys.corruptBlast();
+        if (Phaser.Math.Distance.Between(this.player.x, this.player.y, h.x, h.y) <= h.radius + 6) {
+          this.damagePlayer(h.damage, { color: '#67e8f9', shakeIntensity: 0.012 });
+          if (!this.inCraDimension) return false;
+        }
+        continue;
+      }
+
       if (h.t < h.warn) {
         // Círculo rúnico: relleno que se intensifica, anillo exterior, anillo que se cierra
         // y segmentos que giran cada vez más rápido.
@@ -987,6 +1354,49 @@ export const CorruptOperatorMethods = {
       }
     }
     this.corruptHazards = remaining;
+    return true;
+  },
+
+  // Una pantalla de la Pérdida de señal corrupta: nieve y rojo creciente; al acabar el aviso, estalla
+  // (o, la buena, se apaga). Devuelve false si el estallido ha expulsado al jugador de la sala.
+  updateCorruptScreen(gg, ag, h, p, T) {
+    const w = h.x1 - h.x0;
+    const hh = h.y1 - h.y0;
+    if (h.t < h.warn) {
+      if (h.safe) {
+        gg.fillStyle(0x16a34a, 0.12 + Math.sin(T * 6) * 0.04);
+        gg.fillRect(h.x0, h.y0, w, hh);
+        gg.lineStyle(4, 0x4ade80, 0.85);
+        gg.strokeRect(h.x0 + 3, h.y0 + 3, w - 6, hh - 6);
+        return true;
+      }
+      const blink = p > 0.7 && Math.sin(T * 36) > 0 ? 0.1 : 0;
+      gg.fillStyle(RED, 0.08 + p * 0.22 + blink);
+      gg.fillRect(h.x0, h.y0, w, hh);
+      gg.lineStyle(3, RED, 0.6 + p * 0.4);
+      gg.strokeRect(h.x0 + 2, h.y0 + 2, w - 4, hh - 4);
+      // Nieve de televisión
+      for (let i = 0; i < 26; i++) {
+        gg.fillStyle(Math.random() < 0.5 ? 0xffffff : 0x94a3b8, 0.18 + p * 0.25);
+        gg.fillRect(h.x0 + Math.random() * w, h.y0 + Math.random() * hh, 2 + Math.random() * 6, 2);
+      }
+      // Rayas horizontales que bajan
+      const ly = h.y0 + ((T * 140) % hh);
+      gg.fillStyle(0xffffff, 0.08 + p * 0.1);
+      gg.fillRect(h.x0, ly, w, 3);
+      return true;
+    }
+    if (h.label) { this.dropCorruptLabel(h.label); h.label = null; }
+    if (h.safe) return true;
+    this.addCorruptFx({ k: 'rect', x: h.x0, y: h.y0, w, h: hh, dur: 0.3, color: 0xfff1f2 });
+    for (let i = 0; i < 4; i++) this.addCorruptFx({ k: 'glitch', x: h.x0 + Math.random() * w, y: h.y0 + Math.random() * hh, dur: 0.2 });
+    this.corruptSparks(h.x0 + w / 2, h.y0 + hh / 2, 10, RED, 260);
+    this.cameras.main.shake(160, 0.01);
+    AudioSys.corruptBlast();
+    if (this.player.x >= h.x0 && this.player.x < h.x1 && this.player.y >= h.y0 && this.player.y < h.y1) {
+      this.damagePlayer(h.damage, { color: '#f87171', shakeIntensity: 0.016 });
+      if (!this.inCraDimension) return false;
+    }
     return true;
   },
 
@@ -1050,6 +1460,18 @@ export const CorruptOperatorMethods = {
       } else if (f.k === 'scorch') {
         gg.fillStyle(0x1e1b2e, 0.45 * inv);
         gg.fillEllipse(f.x, f.y, f.r * 2, f.r * 1.2);
+      } else if (f.k === 'beam') {
+        ag.lineStyle(f.w * (0.5 + inv * 0.5), f.color, 0.45 * inv);
+        ag.beginPath(); ag.moveTo(f.x0, f.y0); ag.lineTo(f.x1, f.y1); ag.strokePath();
+        ag.lineStyle(Math.max(2, f.w * 0.3), 0xffffff, inv);
+        ag.beginPath(); ag.moveTo(f.x0, f.y0); ag.lineTo(f.x1, f.y1); ag.strokePath();
+      } else if (f.k === 'smoke') {
+        f.y += (f.vy || -20) * dt;
+        ag.fillStyle(f.color || 0x475569, 0.4 * inv);
+        ag.fillCircle(f.x, f.y, f.r * (1 + p * 1.5));
+      } else if (f.k === 'rect') {
+        ag.fillStyle(f.color, 0.5 * inv);
+        ag.fillRect(f.x, f.y, f.w, f.h);
       } else if (f.k === 'glitch') {
         // Cortes horizontales de "señal corrupta"
         for (let s = 0; s < 4; s++) {
@@ -1074,6 +1496,7 @@ export const CorruptOperatorMethods = {
     const deathScale = this._corruptPuppet ? this._corruptPuppet.scaleY : 1.2;
     if (this._corruptPuppet) this._corruptPuppet.destroy();
     this._corruptPuppet = null;
+    this.clearCorruptLabels();
     this.corruptHazards = [];
     this.enemyProjectiles.clear(true, true);
     this.score += 2500;

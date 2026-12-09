@@ -6,13 +6,50 @@
 // getFactoryModule(k, j) decide (con la semilla de la partida) qué hay en cada módulo: las marcas
 // pintadas en el suelo y los obstáculos. El suelo (este archivo) pinta las marcas y
 // systems/factoryProps.js coloca los obstáculos con la MISMA distribución, así encajan siempre.
-import { FACTORY } from '../../data/factory.js?v=123';
-import { makeRng } from '../../floorTextures.js?v=123';
-import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=123';
-import { hash2, hashFloat } from './floor.js?v=123';
+import { FACTORY } from '../../data/factory.js?v=165';
+import { makeRng } from '../../floorTextures.js?v=165';
+import { getFactoryArt, getFactoryText, FACTORY_PROPS, STENCIL_DARK, ROBOT_REACH } from '../../factoryTextures.js?v=165';
+import { hash2, hashFloat } from './floor.js?v=165';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
+
+
+// REPARTO DE OBSTÁCULOS: los enemigos van en línea recta hacia el jugador y se atascan en los pasos
+// estrechos. Se quitan los objetos SUELTOS (palés, jaulas, bidones...) que queden a menos de
+// FACTORY.minPassage px de otro objeto (o encima). Los fijos del diseño (estanterías, cintas,
+// robots, prensa, oficina, mesas, cargadores, carretillas aparcadas) y los palés de dentro de un
+// bloque amarillo (inBlock: el bloque entero choca) se quedan siempre.
+const LOOSE_PROPS = new Set([
+  'f_pallet_boxes', 'f_pallet_wrap', 'f_pallet_stack', 'f_rollcage', 'f_stillage', 'f_ibc', 'f_bale',
+  'f_die', 'f_die_2', 'f_die_3', 'prop_barrel', 'prop_barrel_2', 'prop_crate'
+]);
+
+function spreadFactoryProps(props) {
+  const gap = FACTORY.minPassage || 64;
+  const boxOf = (p) => {
+    const s = FACTORY_PROPS[p.key] || { w: 40, h: 40 };
+    return { x0: p.x - s.w / 2, y0: p.y - s.h / 2, x1: p.x + s.w / 2, y1: p.y + s.h / 2 };
+  };
+  const tooClose = (A, B) => {
+    const gx = Math.max(A.x0, B.x0) - Math.min(A.x1, B.x1);
+    const gy = Math.max(A.y0, B.y0) - Math.min(A.y1, B.y1);
+    if (gx >= gap || gy >= gap) return false;
+    if (gx > 0 && gy > 0 && Math.hypot(gx, gy) >= gap) return false;
+    return true;
+  };
+  const isLoose = (p) => LOOSE_PROPS.has(p.key) && !p.inBlock;
+  const kept = props.filter(p => !isLoose(p));
+  const keptBoxes = kept.map(boxOf);
+  props.filter(isLoose).forEach(p => {
+    const box = boxOf(p);
+    if (keptBoxes.some(k => tooClose(box, k))) return;
+    kept.push(p);
+    keptBoxes.push(box);
+  });
+  props.length = 0;
+  props.push(...kept);
+}
 
 function pickWeighted(rng, weights) {
   const keys = Object.keys(weights);
@@ -99,8 +136,8 @@ export const FactoryFloorMethods = {
     const marks = [];
     const props = [];
     const clear = []; // zonas que el relleno suelto debe dejar libres
-    // Bloques macizos sin dibujo (solo colisión; scenes/systems/factoryProps.js): los bloques de
-    // palés chocan enteros, así los huecos de palé que faltan no hacen de bolsillo para los enemigos.
+    // Bloques macizos sin dibujo (solo colisión; scenes/systems/factoryProps.js). Los bloques de palés
+    // ya no los usan (7/12/2026): chocaban enteros, también en los huecos vacíos del recuadro.
     const blockers = [];
     const vertical = rng() < 0.5;
     const moduleNo = mod(k * 7 + j * 13, 89) + 10;
@@ -119,10 +156,12 @@ export const FactoryFloorMethods = {
     const text = (str, scale, x, y, cols) => marks.push({ t: 'text', str, scale, x: Math.round(x), y: Math.round(y), cols });
     const title = () => { if (MODULE_NAMES[kind]) text(MODULE_NAMES[kind], 3, b.x0 + W / 2, b.y0 + 60); };
     // Bloque de almacenaje en el suelo: recuadro amarillo con palés en filas (y algún hueco).
+    // Entre palé y palé queda un pasillo de F.palletPassage px por el que pasan los enemigos (antes los
+    // palés iban casi pegados y el bloque entero chocaba como un macizo, también en sus huecos vacíos).
     const palletBlock = (cx, cy, cols, rows, label, stock) => {
-      // Celdas del tamaño del obstáculo más grande del bloque (con algo de holgura)
-      const cw = Math.max(66, ...stock.map(k => (FACTORY_PROPS[k]?.w || 50) + 8));
-      const ch = Math.max(58, ...stock.map(k => (FACTORY_PROPS[k]?.h || 42) + 12));
+      const pass = F.palletPassage || 72;
+      const cw = Math.max(...stock.map(k => FACTORY_PROPS[k]?.w || 50)) + pass;
+      const ch = Math.max(...stock.map(k => FACTORY_PROPS[k]?.h || 42)) + pass;
       const bx0 = cx - (cols * cw) / 2;
       const by0 = cy - (rows * ch) / 2;
       marks.push({ t: 'shade', x0: bx0 - 8, y0: by0 - 8, x1: bx0 + cols * cw + 8, y1: by0 + rows * ch + 8, a: 0.08 });
@@ -130,12 +169,12 @@ export const FactoryFloorMethods = {
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           if (rng() < 0.2) continue;
-          addPropXY(pick(rng, stock), bx0 + c * cw + cw / 2, by0 + r * ch + ch / 2);
+          // inBlock: parte del bloque (el reparto del relleno suelto no los quita).
+          addPropXY(pick(rng, stock), bx0 + c * cw + cw / 2, by0 + r * ch + ch / 2, { inBlock: true });
         }
       }
       if (label) text(label, 2, cx, by0 + rows * ch + 30);
       clear.push({ x0: bx0 - 30, y0: by0 - 30, x1: bx0 + cols * cw + 30, y1: by0 + rows * ch + 50 });
-      blockers.push({ x0: bx0, y0: by0, x1: bx0 + cols * cw, y1: by0 + rows * ch });
     };
 
     if (kind === 'racks') {
@@ -154,8 +193,10 @@ export const FactoryFloorMethods = {
       for (let r = 0; r < rows; r++) {
         const v = v0 + r * pitch + rackD / 2;
         [u0, u0 + runLen + gap].forEach((ru, side) => {
-          const segs = [0, 1].filter(() => rng() > 0.3); // falta algún tramo: más pasos
-          if (!segs.length) return;
+          // Un solo módulo de estantería por tramo (192 px; antes podían ir dos pegados, una pared de
+          // 384 px donde se atascaban los enemigos): el hueco de al lado queda de paso.
+          if (rng() < 0.2) return;
+          const segs = [rng() < 0.5 ? 0 : 1];
           // Huella pintada de la estantería (sombra + línea amarilla), solo bajo los tramos que hay
           const sa = ru + segs[0] * rackW;
           const sb = ru + (segs[segs.length - 1] + 1) * rackW;
@@ -163,8 +204,6 @@ export const FactoryFloorMethods = {
           marks.push({ t: 'shade', ...box, a: 0.14 });
           marks.push({ t: 'outline', col: '#c4921c', w: 2, ...box });
           segs.forEach(s => addProp(rng() < 0.5 ? 'f_rack_h' : 'f_rack_h_2', ru + s * rackW + rackW / 2, v));
-          // Bolardo protector en el extremo exterior del tramo
-          if (rng() < 0.7) addProp('f_bollard', side === 0 ? sa - 18 : sb + 18, v);
         });
         // Pasillo de picking entre esta fila y la siguiente: libre, con su código.
         if (r < rows - 1) {
@@ -199,7 +238,9 @@ export const FactoryFloorMethods = {
               const cy = by + r * bh + 30;
               marks.push({ t: 'img', art: 'bay', x: cx, y: cy });
               text(`${String.fromCharCode(66 + (moduleNo % 6))}${String(n++).padStart(2, '0')}`, 1, cx, cy + 34);
-              if (rng() < 0.22) addPropXY(pick(rng, ['f_pallet_boxes', 'f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_stack']), cx, cy);
+              // Palé solo en huecos alternos (fila y columna pares): quedan ~100 px entre palés y los
+              // enemigos pueden rodearlos (antes, palés en huecos contiguos formaban muros).
+              if (r % 2 === 0 && c % 2 === 0 && rng() < 0.5) addPropXY(pick(rng, ['f_pallet_boxes', 'f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_stack']), cx, cy);
             }
           }
         });
@@ -208,22 +249,24 @@ export const FactoryFloorMethods = {
       marks.push({ t: 'fill', tile: 'hatch', x0: b.x0 + W - 260, y0: b.y0 + 40, x1: b.x0 + W - 60, y1: b.y0 + 100 });
       clear.push({ x0: startX + blockW + 10, y0: b.y0, x1: startX + blockW + gapX - 10, y1: b.y1 });
     } else if (kind === 'conveyor') {
-      // Líneas de cinta con su zona de seguridad rayada; cada línea tiene un paso en medio.
+      // Líneas de cinta con su zona de seguridad rayada: tramos de UNA cinta (160 px) con un paso de
+      // `pass` px entre tramo y tramo (7/12/2026: antes tramos de 2-3 cintas seguidas, paredes de hasta
+      // 480 px donde se atascaba una cuarta parte de los enemigos atascados de la tarde).
       const L = vertical ? H : W;
       const D = vertical ? W : H;
       const lines = 2; // antes 3
       const segW = 160;
+      const pass = 90;
       for (let i = 0; i < lines; i++) {
         const v = Math.round(D * (i + 1) / (lines + 1));
-        const left = rng() < 0.5 ? 2 : 3;
-        const runs = [[80, left], [80 + left * segW + 120, 5 - left]];
-        runs.forEach(([u, n]) => {
-          const box = R(u - 10, v - 27, u + n * segW + 10, v + 27);
-          marks.push({ t: 'fill', tile: 'hatch', ...box });
-          marks.push({ t: 'shade', ...R(u - 2, v - 19, u + n * segW + 2, v + 19), a: 0.35 });
-          for (let s = 0; s < n; s++) addProp(rng() < 0.5 ? 'f_conveyor_h' : 'f_conveyor_h_2', u + s * segW + segW / 2, v);
-        });
-        clear.push(R(80 + left * segW + 10, v - 60, 80 + left * segW + 110, v + 60));
+        const n = Math.max(2, Math.min(4, Math.floor((L - 160 + pass) / (segW + pass))));
+        for (let s = 0; s < n; s++) {
+          const u = 80 + s * (segW + pass);
+          marks.push({ t: 'fill', tile: 'hatch', ...R(u - 10, v - 27, u + segW + 10, v + 27) });
+          marks.push({ t: 'shade', ...R(u - 2, v - 19, u + segW + 2, v + 19), a: 0.35 });
+          addProp(rng() < 0.5 ? 'f_conveyor_h' : 'f_conveyor_h_2', u + segW / 2, v);
+          if (s < n - 1) clear.push(R(u + segW + 5, v - 60, u + segW + pass - 5, v + 60));
+        }
         // Jaulas rodantes esperando al final de la línea
         if (rng() < 0.7) addProp('f_rollcage', L - 40, v + (rng() < 0.5 ? -60 : 60));
       }
@@ -234,12 +277,15 @@ export const FactoryFloorMethods = {
       const D = vertical ? W : H;
       const segW = 160;
       const mid = Math.round(D / 2);
-      const runs = [[60, 2], [500, 2]];
+      // Tres tramos de una cinta con pasos de 110 px (7/12/2026: antes dos tramos de dos cintas
+      // pegadas, 320 px, donde se atascaban los enemigos junto a los robots).
+      const runs = [[60, 1], [330, 1], [600, 1]];
       runs.forEach(([u, n]) => {
         marks.push({ t: 'shade', ...R(u - 2, mid - 19, u + n * segW + 2, mid + 19), a: 0.35 });
         for (let s = 0; s < n; s++) addProp(rng() < 0.5 ? 'f_conveyor_h' : 'f_conveyor_h_2', u + s * segW + segW / 2, mid);
       });
-      clear.push(R(390, 0, 490, D));
+      clear.push(R(225, 0, 325, D));
+      clear.push(R(495, 0, 595, D));
       // Brazos: dir = hacia dónde apunta el brazo (hacia la cinta)
       const toward = (side) => (side > 0 ? (turned ? 'l' : 'u') : (turned ? 'r' : 'd'));
       [150, 320, 580, 750].forEach(u => {
@@ -290,8 +336,8 @@ export const FactoryFloorMethods = {
       text(MODULE_NAMES.docks, 3, b.x0 + W / 2, b.y0 + 70 + laneLen + 50);
       marks.push({ t: 'fill', tile: 'hatch', x0: b.x0 + W / 2 - 160, y0: b.y0 + 70 + laneLen + 80, x1: b.x0 + W / 2 + 160, y1: b.y0 + 70 + laneLen + 96 });
       // Palés esperando carga, a los lados de abajo
-      palletBlock(b.x0 + W * 0.25, b.y0 + 830, 3, 2, 'PREPARADO', ['f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_boxes']);
-      palletBlock(b.x0 + W * 0.75, b.y0 + 830, 3, 2, 'DEVOLUCIONES', ['f_pallet_boxes', 'f_stillage', 'f_stillage', 'f_rollcage']);
+      palletBlock(b.x0 + W * 0.25, b.y0 + 830, 2, 2, 'PREPARADO', ['f_pallet_wrap', 'f_pallet_wrap', 'f_pallet_boxes']);
+      palletBlock(b.x0 + W * 0.75, b.y0 + 830, 2, 2, 'DEVOLUCIONES', ['f_pallet_boxes', 'f_stillage', 'f_stillage', 'f_rollcage']);
     } else if (kind === 'packing') {
       title();
       const cols = [0.2, 0.5, 0.8].map(f => b.x0 + W * f);
@@ -320,8 +366,8 @@ export const FactoryFloorMethods = {
       text('PROHIBIDO FUMAR', 1, b.x0 + W / 2, b.y0 + 256);
       clear.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y0 + 270 });
       // Abajo: palés vacíos y un rincón de líquidos (GRG y bidones sobre zona rayada)
-      palletBlock(b.x0 + W * 0.22, b.y0 + 640, 3, 2, 'PALETS VACIOS', ['f_pallet_stack']);
-      palletBlock(b.x0 + W * 0.5, b.y0 + 640, 3, 2, 'UTILLAJES', ['f_die', 'f_die_2', 'f_die_3']);
+      palletBlock(b.x0 + W * 0.22, b.y0 + 640, 2, 2, 'PALETS VACIOS', ['f_pallet_stack']);
+      palletBlock(b.x0 + W * 0.5, b.y0 + 640, 2, 2, 'UTILLAJES', ['f_die', 'f_die_2', 'f_die_3']);
       const lx = b.x0 + W * 0.78;
       const ly = b.y0 + 620;
       marks.push({ t: 'fill', tile: 'hatch', x0: lx - 110, y0: ly - 80, x1: lx + 110, y1: ly + 80 });
@@ -346,12 +392,13 @@ export const FactoryFloorMethods = {
       palletBlock(b.x0 + W * 0.8, b.y0 + H * 0.82, 2, 2, 'CUARENTENA', ['f_pallet_wrap', 'f_ibc']);
     }
 
-    // Columnas en las esquinas del módulo y bolardos en los cantos que dan al cruce.
-    [[b.x0 + 46, b.y0 + 46], [b.x1 - 46, b.y0 + 46], [b.x0 + 46, b.y1 - 46], [b.x1 - 46, b.y1 - 46]].forEach(([x, y]) => addPropXY('f_column', x, y));
-    [[b.x0 + 12, b.y0 + 12], [b.x1 - 12, b.y0 + 12], [b.x0 + 12, b.y1 - 12], [b.x1 - 12, b.y1 - 12]].forEach(([x, y]) => addPropXY('f_bollard', x, y));
+    // (Antes había columnas y bolardos en las esquinas de cada módulo y al final de las estanterías:
+    // se quitaron porque los enemigos se atascaban en ellos.)
 
     // Relleno suelto: palés, jaulas, bidones... donde quede sitio.
     this.scatterFactoryProps(rng, b, props, clear);
+    // Reparto: fuera los objetos sueltos que dejan pasos estrechos (ver spreadFactoryProps).
+    spreadFactoryProps(props);
 
     const layout = { kind, ...b, marks, props, blockers };
     this._factoryModules.set(id, layout);

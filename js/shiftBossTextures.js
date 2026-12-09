@@ -292,10 +292,19 @@ function wrench() {
   return c;
 }
 
-// Esqueleto de dibujos animados (cuando te electrocutan en un charco).
+// Esqueleto de dibujos animados (cuando te electrocutan en un charco), estilo RAYOS X: silueta azul
+// oscura con los huesos blancos encima (solo los huesos blancos no se distinguían sobre el suelo claro).
 function skeleton() {
   const { c, g } = canvas(32, 48);
   const B = '#f8fafc';
+  // Silueta (cuerpo electrocutado, brazos arriba): primero un borde azul claro y luego el relleno.
+  [['#60a5fa', 2], ['#0f1f4d', 0]].forEach(([col, grow]) => {
+    circle(g, 16, 9, 8 + grow, col);
+    rect(g, 9 - grow, 16 - grow, 14 + grow * 2, 22 + grow * 2, col);
+    line(g, 10, 20, 4, 12, 5 + grow * 2, col); line(g, 4, 12, 2, 3, 5 + grow * 2, col);
+    line(g, 22, 20, 28, 12, 5 + grow * 2, col); line(g, 28, 12, 30, 3, 5 + grow * 2, col);
+    line(g, 13, 36, 11, 46, 5 + grow * 2, col); line(g, 19, 36, 21, 46, 5 + grow * 2, col);
+  });
   // Calavera
   circle(g, 16, 9, 7, B);
   rect(g, 12, 13, 8, 4, B);

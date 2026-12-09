@@ -12,7 +12,7 @@
 		<!-- Instalar el juego como app (js/install.js). Iconos: npm run icons (desde img/Icons/icon.png).
 		     OJO: manifest.webmanifest lleva la ruta de GitHub Pages (/Gsosito-gsoc-surv/); si cambia el
 		     nombre del repositorio, hay que cambiarla allí. -->
-		<link rel="manifest" href="manifest.webmanifest?v=123">
+		<link rel="manifest" href="manifest.webmanifest?v=165">
 		<link rel="icon" type="image/png" sizes="192x192" href="img/Icons/icon-192.png">
 		<link rel="apple-touch-icon" href="img/Icons/apple-touch-icon.png">
 		<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=123">
+		<link rel="stylesheet" href="css/style.css?v=165">
 	</head>
 	<body>
 
@@ -110,8 +110,8 @@
 
 				<!-- Pestañas de la Tienda (ui.js → setShopTab) -->
 				<div class="achv-tabs shop-tabs" role="tablist">
-					<button type="button" class="achv-tab is-active" data-shop-tab="upgrades" role="tab" aria-selected="true"><span class="shop-tab-icon">🥤</span><span>MEJORAS</span></button>
-					<button type="button" class="achv-tab" data-shop-tab="weapons" role="tab" aria-selected="false"><span class="shop-tab-icon">🔫</span><span>ARMAS CHANG CHOO YO</span></button>
+					<button type="button" class="achv-tab is-active" data-shop-tab="upgrades" role="tab" aria-selected="true"><span>MEJORAS</span></button>
+					<button type="button" class="achv-tab" data-shop-tab="weapons" role="tab" aria-selected="false"><span>ARMAS CHANG CHOO YO</span></button>
 				</div>
 
 				<div id="shop-tab-upgrades" class="vending-layout">
@@ -130,7 +130,6 @@
 				     ui.js → renderShopWeapons). Huecos de armas a la venta y, detrás, los "Próximamente". -->
 				<div id="shop-tab-weapons" class="shop-coming-soon hidden">
 					<div class="shop-cs-hero">
-						<div class="shop-coming-soon-icon">🔫</div>
 						<div class="shop-cs-heading">
 							<div class="shop-coming-soon-kicker">Importación directa</div>
 							<div class="shop-coming-soon-title">ARMAS CHANG CHOO YO</div>
@@ -302,6 +301,13 @@
 							<button id="install-btn" type="button" class="secondary-btn">📲 Instalar</button>
 						</section>
 
+						<!-- Opinión de los jugadores: enlace a un formulario (js/data/feedback.js). Oculta sin enlace. -->
+						<section id="feedback-section" class="options-section hidden">
+							<h3>💬 Tu opinión</h3>
+							<p>¿Has encontrado un fallo o tienes una idea? Cuéntamelo.</p>
+							<button id="feedback-btn" type="button" class="secondary-btn">💬 Opinar / Avisar de un fallo</button>
+						</section>
+
 						<section class="options-section reset-data-box">
 							<h3 class="options-danger-title">Zona de datos guardados</h3>
 							<button id="reset-data-btn" type="button" class="secondary-btn options-danger-btn">🗑️ Borrar datos guardados</button>
@@ -323,13 +329,15 @@
 			<div class="modern-panel" style="padding: 20px; width: min(420px, 90vw); text-align: center; border-color: rgba(239, 68, 68, 0.65);">
 				<div class="title-badge" style="background: linear-gradient(90deg, #b91c1c, #dc2626);">Confirmación</div>
 				<h2 style="font-size: 17px; color: #f87171; margin-bottom: 10px;">¿QUÉ QUIERES BORRAR?</h2>
+				<!-- No hay "solo logros": borrándolos y conservando la chatarra se podrían cobrar otra vez las
+				     recompensas de chatarra de los logros fáciles. Para borrar los logros hay que borrarlo todo. -->
 				<label class="reset-choice">
-					<input id="reset-opt-meta" type="checkbox">
+					<input id="reset-opt-meta" type="radio" name="reset-choice">
 					<span><strong>Chatarra y mejoras</strong><small>Tu chatarra, las mejoras permanentes de la expendedora y las armas de Armas Chang Choo Yo. Los logros se conservan.</small></span>
 				</label>
 				<label class="reset-choice">
-					<input id="reset-opt-progress" type="checkbox">
-					<span><strong>Logros y estadísticas</strong><small>Logros, estadísticas, La Biblia, turnos completados y personajes desbloqueados y contratados (la chatarra gastada en ellos no se devuelve). La chatarra y las mejoras se conservan.</small></span>
+					<input id="reset-opt-all" type="radio" name="reset-choice">
+					<span><strong>Borrar todo</strong><small>Lo anterior y además logros, estadísticas, La Biblia, turnos completados y personajes desbloqueados y contratados. Empiezas como el primer día.</small></span>
 				</label>
 				<p class="reset-warning">⚠️ Esta acción no se puede deshacer.</p>
 				<div class="btn-row">
@@ -393,6 +401,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=123"></script>
+		<script type="module" src="js/game.js?v=165"></script>
 	</body>
 </html>

@@ -43,11 +43,9 @@ export const FACTORY = {
   // huecos; con 110 queda sitio de sobra para pasar).
   // Los huecos más estrechos que minPassage se tapan con bloques invisibles (factoryProps.js).
   minSpacing: 110,
-  // Obstáculos que solo se DIBUJAN (no chocan): las columnas y los bolardos de las esquinas de cada
-  // módulo y del final de las estanterías. Juntos dejaban huecos que se tapaban con bloques
-  // invisibles y formaban muros pequeños donde se encajaban los enemigos.
-  decorProps: ['f_column', 'f_bollard'],
   minPassage: 64,
+  // Pasillo entre palé y palé dentro de los bloques de almacenaje (recuadros amarillos).
+  palletPassage: 72,
   // Relleno suelto dentro de cada módulo (además de su disposición fija): intentos por módulo y
   // tipos (peso relativo). Antes 9 intentos: llenaba demasiado.
   scatterTries: 3,

@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { getXpValueByTier } from '../../data/enemies.js?v=123';
-import { ZDRINK } from '../../data/powerups.js?v=123';
-import { getParteMult } from '../../data/inspector.js?v=123';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=123';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=123';
-import { track } from '../../achievements.js?v=123';
-import { TOLCRAP_PUSH } from './bosses.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { getXpValueByTier } from '../../data/enemies.js?v=165';
+import { ZDRINK } from '../../data/powerups.js?v=165';
+import { getParteMult } from '../../data/inspector.js?v=165';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=165';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=165';
+import { track } from '../../achievements.js?v=165';
+import { TOLCRAP_PUSH } from './bosses.js?v=165';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -21,7 +21,21 @@ const GEM_MERGE_VIEW_PAD = 80;
 // detrás de la gema de XP (que sigue saliendo el 77 % de las veces): el resto de las veces, nada.
 // Antes era un 22,8 % y se ganaban más de 1.500 por turno; la expendedora entera cuesta 5.335.
 const XP_DROP_UNTIL = 0.772;
-const SCRAP_DROP_CHANCE = 0.09;
+// 0,02 (antes 0,09, 7/12/2026): con las oleadas nuevas hay ~10 veces más bajas y una noche completa
+// llegó a dar 4.446 de chatarra.
+const SCRAP_DROP_CHANCE = 0.02;
+
+// Objetos que sueltan los enemigos normales: probabilidad por baja (× Suerte) y espera mínima (s de
+// turno) entre dos del mismo tipo. La espera es lo que evita la lluvia de objetos al final (~19 bajas/s
+// en la noche: caía uno cada 1,7 s con la Suerte al máximo). La probabilidad es la de siempre: bajarla
+// (÷4) dejaba el principio sin bombas, imanes ni botiquines y sin mejoras se moría mucho antes (7/12/2026).
+const ITEM_DROPS = [
+  { type: 'medkit', tex: 'medkit', chance: 0.009, every: 8 },
+  { type: 'magnet_drop', tex: 'magnet_drop', chance: 0.005, every: 25 },
+  { type: 'zdrink', tex: 'zdrink_drop', chance: ZDRINK.dropChance, every: 25 },
+  // Bomba: 0,1 % por baja × suerte (antes 0,22 %: hacía ~1/4 de todo el daño del turno).
+  { type: 'bomb_drop', tex: 'bomb_drop', chance: 0.001, every: 20 }
+];
 
 export const CombatMethods = {
   // opts.noCrit: daño que nunca es crítico (bomba, onda de Revivir).
@@ -31,6 +45,8 @@ export const CombatMethods = {
     if (!enemy.active) return;
     const eData = enemy.getData('enemy');
     if (!eData) return;
+    // Jefe saliendo por la puerta roja (systems/shiftBosses.js): aún no se le puede dañar.
+    if (eData.entranceT > 0) return;
     // Golpe crítico: un único sitio para todas las armas.
     let isCrit = false;
     if (!opts.noCrit) {
@@ -70,6 +86,8 @@ export const CombatMethods = {
 
     if (eData.hp <= 0) {
       const wasCorruptOperator = Boolean(eData.isCorruptOperator);
+      // Dúo final (Director de UNION y su esbirro): ¿queda el otro?
+      const duoLeft = Boolean(eData.isSupremeBoss) && this.isDuoPartnerAlive(eData);
       if (this.lastHitBossSprite === enemy) {
         this.lastHitBossSprite = null;
       }
@@ -78,12 +96,19 @@ export const CombatMethods = {
       this.reportKill(source, eData);
       // Frenesí (solo personajes que lo tienen): cada baja llena la barra.
       if (this.frenzyCfg) this.addFrenzy(this.frenzyCfg.perKill);
+      // Alzar caídos (el Responsable de Sala): la baja puede levantarse como esqueleto aliado.
+      if (this.raiseDeadCfg) this.tryRaiseDead(enemy, eData);
+      // ¡ASSEMBLE! (el Responsable de Sala): cada baja llena su barra.
+      if (this.assembleCfg) this.addAssemble(this.assembleCfg.perKill);
       track('kill', {
         type: eData.type,
         golden: eData.isGolden,
         boss: eData.isBoss,
         tolcrapFast: Boolean(eData.isTolcrap) && this.elapsedTime - (eData.spawnedAt || 0) <= 40,
-        corrupt: wasCorruptOperator
+        corrupt: wasCorruptOperator,
+        // Logros ocultos: El Anaconda sin que te toque la Meadita y jefe final sin recibir daño.
+        anacondaClean: eData.shiftBoss === 'anaconda' && !eData.peeHit,
+        bossNoHit: Boolean(eData.isSupremeBoss) && !duoLeft && this._finalBossClean === true
       });
       if (eData.isBoss) this.bossKills++;
       this.score += eData.xp * 20;
@@ -105,6 +130,15 @@ export const CombatMethods = {
         const bh = enemy.displayHeight;
         enemy.destroy();
         this.onInspectorDefeated(bx, by, bh);
+        return;
+      }
+
+      // El primero del dúo que cae: sin cofre ni victoria; el otro se empodera.
+      if (duoLeft) {
+        const bx = enemy.x;
+        const by = enemy.y;
+        enemy.destroy();
+        this.onDuoBossDefeated(bx, by, eData);
         return;
       }
 
@@ -135,26 +169,21 @@ export const CombatMethods = {
       } else if (eData.isGolden) {
         this.dropGoldenEnemyLoot(enemy, eData);
       } else {
-        // Suerte: amplía la probabilidad de botiquín, imán, ZDRINK y bomba (la de chatarra no cambia).
+        // Objetos (ITEM_DROPS): la Suerte amplía su probabilidad (la de chatarra no cambia). Si al
+        // tipo que toca aún le queda espera, suelta una gema de XP en su lugar.
         const luck = this.player.getData('stats')?.luck || 1;
-        const pMed = 0.009 * luck;
-        const pMag = pMed + 0.005 * luck;
-        const pDrink = pMag + ZDRINK.dropChance * luck;
-        // Bomba: 0,1 % por baja × suerte (antes 0,22 %: hacía ~1/4 de todo el daño del turno).
-        const pBomb = pDrink + 0.001 * luck;
         const r = Math.random();
-        if (r < pMed) {
-          const med = this.gems.create(enemy.x, enemy.y, 'medkit').setDepth(getWorldEntityDepth(enemy.y, -5));
-          med.setData('gem', { type: 'medkit', value: 0 });
-        } else if (r < pMag) {
-          const mag = this.gems.create(enemy.x, enemy.y, 'magnet_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
-          mag.setData('gem', { type: 'magnet_drop', value: 0 });
-        } else if (r < pDrink) {
-          const can = this.gems.create(enemy.x, enemy.y, 'zdrink_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
-          can.setData('gem', { type: 'zdrink', value: 0 });
-        } else if (r < pBomb) {
-          const bmb = this.gems.create(enemy.x, enemy.y, 'bomb_drop').setDepth(getWorldEntityDepth(enemy.y, -5));
-          bmb.setData('gem', { type: 'bomb_drop', value: 0 });
+        let item = null;
+        let acc = 0;
+        for (const it of ITEM_DROPS) {
+          acc += it.chance * luck;
+          if (r < acc) { item = it; break; }
+        }
+        const lastAt = this._itemDropAt || (this._itemDropAt = {});
+        if (item && this.elapsedTime - (lastAt[item.type] ?? -999) >= item.every) {
+          lastAt[item.type] = this.elapsedTime;
+          const drop = this.gems.create(enemy.x, enemy.y, item.tex).setDepth(getWorldEntityDepth(enemy.y, -5));
+          drop.setData('gem', { type: item.type, value: 0 });
         } else if (r < XP_DROP_UNTIL) {
           const xpDrop = this.rollXpTierDrop(eData);
           const gem = this.gems.create(enemy.x, enemy.y, 'bolt')
@@ -235,6 +264,17 @@ export const CombatMethods = {
   },
 
   // Quita el parpadeo blanco y vuelve al tinte propio del enemigo (p. ej. élite rojo de la 3ª horda).
+  // QUEMADURA (Señal PCI, weapons/pci.js): el enemigo recibe `dmg` cada PCI.burnEvery s durante
+  // `seconds` s (los tics los hace updateEnemies). Si ya ardía, se renueva el tiempo y se queda el
+  // daño mayor: no se acumula.
+  igniteEnemy(enemy, dmg, seconds) {
+    const eData = enemy?.getData('enemy');
+    if (!eData || eData.hp <= 0) return;
+    if (!(eData.burnT > 0)) eData.burnTick = 0.5;
+    eData.burnT = Math.max(eData.burnT || 0, seconds);
+    eData.burnDmg = Math.max(eData.burnDmg || 0, dmg); // burnDmg vuelve a 0 al apagarse
+  },
+
   restoreEnemyTint(enemy) {
     if (!enemy || !enemy.active) return;
     enemy.clearTint();
@@ -251,8 +291,10 @@ export const CombatMethods = {
     if (!st || st.invulnTimer > 0) return false;
 
     // Parte "Fichaje pendiente" del Inspector: +25 % de daño recibido.
-    const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult'));
+    // Puesto fijo (el Técnico, quieto): menos daño recibido (systems/standStill.js).
+    const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult') * this.getStandStillMult(st, 'damageTakenMult'));
     st.hp -= dmg;
+    if (dmg > 0) this._finalBossClean = false; // logro oculto "Jefe sin rasguños"
     st.invulnTimer = 0.5;
     // Frenesí: cada golpe recibido llena la barra.
     if (this.frenzyCfg) this.addFrenzy(this.frenzyCfg.perHit);
@@ -351,7 +393,7 @@ export const CombatMethods = {
     }
     const hit = this.damagePlayer(eData.damage, { source: this.getDamageSourceLabel(eData) });
     // Logro "Simulacro superado": la estampida de ¡EVACUACIÓN! te ha tocado.
-    if (hit && eData.isStampede) track('stampede_hit');
+    if (hit && eData.isStampede && !eData.anacondaSnake) track('stampede_hit');
   },
 
   onEnemyProjectileHit(player, saw) {
@@ -364,6 +406,8 @@ export const CombatMethods = {
     const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes de Chicote' : 'Proyectiles' });
     // Hojas del Inspector: además del daño, te ponen un parte.
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
+    // Cartas del Despido masivo: además, te dejan muy lento un rato.
+    if (hit && pData.slow && this.gameState === 'PLAYING') this.applyLayoffSlow(pData.slow);
   },
 
   rollXpTierDrop(eData) {

@@ -158,8 +158,9 @@ export function buildAllTextures(scene) {
     });
   }));
 
-  [0, 1].forEach(frame => {
-    registerCanvasTexture(scene, `thief_${frame}`, 38, 44, (g) => {
+  // El ladrón de noche (thiefNight) usa este mismo dibujo si no carga img/Enemies/ladron_2.png.
+  ['thief', 'thiefNight'].forEach(prefix => [0, 1].forEach(frame => {
+    registerCanvasTexture(scene, `${prefix}_${frame}`, 38, 44, (g) => {
       const step = frame === 1 ? 1 : -1;
       pxRect(g, 12, 31, 6, 11, '#0f1218');
       pxRect(g, 13, 31, 4, 9 + step, '#27272a');
@@ -182,7 +183,7 @@ export function buildAllTextures(scene) {
       pxRect(g, 4, 16, 6, 10, '#b45309');
       pxRect(g, 5, 14, 4, 2, '#facc15');
     });
-  });
+  }));
 
   [0, 1].forEach(frame => {
     registerCanvasTexture(scene, `execSuit_${frame}`, 40, 46, (g) => {
@@ -646,6 +647,51 @@ export function buildAllTextures(scene) {
     pxRect(g, 9, 11, 7, 3, '#3b2418');     // pulgar (contorno)
     pxRect(g, 10, 11, 6, 2, '#e0a77f');    // pulgar
     pxRect(g, 9, 3, 4, 2, '#fde2c8');      // brillo del dorso
+  });
+
+  // Torreta automática (weapons/turret.js): trípode con caja (base), cañón aparte (gira hacia el
+  // objetivo; su origen va en la parte de atrás) y la bala.
+  registerCanvasTexture(scene, 'turret_base', 22, 18, (g) => {
+    pxRect(g, 2, 13, 18, 4, 'rgba(0,0,0,0.35)');   // sombra
+    pxRect(g, 3, 9, 2, 7, '#111827');              // patas del trípode
+    pxRect(g, 17, 9, 2, 7, '#111827');
+    pxRect(g, 10, 10, 2, 7, '#111827');
+    pxRect(g, 5, 3, 12, 8, '#111827');             // caja
+    pxRect(g, 6, 4, 10, 6, '#f59e0b');
+    pxRect(g, 6, 4, 10, 2, '#fcd34d');
+    pxRect(g, 7, 7, 3, 1, '#78350f');              // rejilla
+    pxRect(g, 12, 7, 3, 1, '#78350f');
+    pxRect(g, 10, 1, 2, 3, '#111827');             // antena
+    pxRect(g, 10, 0, 2, 1, '#ef4444');
+  });
+  registerCanvasTexture(scene, 'turret_gun', 16, 6, (g) => {
+    pxRect(g, 0, 0, 7, 6, '#111827');
+    pxRect(g, 1, 1, 5, 4, '#4b5563');
+    pxRect(g, 6, 1, 10, 4, '#111827');
+    pxRect(g, 7, 2, 8, 2, '#9ca3af');
+    pxRect(g, 14, 1, 2, 4, '#111827');
+  });
+  registerCanvasTexture(scene, 'turret_bullet', 8, 4, (g) => {
+    pxRect(g, 0, 1, 8, 2, 'rgba(250, 204, 21, 0.5)');
+    pxRect(g, 3, 0, 5, 4, '#facc15');
+    pxRect(g, 5, 1, 3, 2, '#fef9c3');
+  });
+
+  // Señal PCI (weapons/pci.js): llamita de dos fotogramas (se alternan para que parpadee).
+  [0, 1].forEach(frame => {
+    registerCanvasTexture(scene, `pci_flame_${frame}`, 16, 20, (g) => {
+      const s = frame === 1 ? 1 : 0; // la punta se mueve un poco
+      pxRect(g, 3, 9, 10, 10, '#7c2d12');     // contorno
+      pxRect(g, 5, 5 + s, 6, 5, '#7c2d12');
+      pxRect(g, 7 - s, 1 + s, 3, 5, '#7c2d12');
+      pxRect(g, 4, 10, 8, 8, '#ea580c');      // fuera
+      pxRect(g, 6, 6 + s, 4, 5, '#ea580c');
+      pxRect(g, 8 - s, 2 + s, 1, 4, '#f97316');
+      pxRect(g, 5, 12, 6, 5, '#f59e0b');      // medio
+      pxRect(g, 7, 8 + s, 2, 4, '#f59e0b');
+      pxRect(g, 6, 14, 4, 3, '#fde047');      // centro
+      pxRect(g, 7, 12, 2, 2, '#fef9c3');
+    });
   });
 
   registerCanvasTexture(scene, 'laser', 22, 6, (g) => {

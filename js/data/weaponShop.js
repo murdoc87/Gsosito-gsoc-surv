@@ -6,13 +6,30 @@
 //   id      id del arma (js/weapons/: su nombre, icono y descripción salen de su ficha)
 //   price   chatarra que cuesta (no lleva el recargo del 5 % de la expendedora)
 //   blurb   texto de venta de la tienda
+//   character  opcional: id del personaje de esta arma (data/characters.js). Sale BLOQUEADA en la
+//              tienda hasta desbloquear a ese personaje con su logro; después hay que comprarla
+//              igualmente. Si el logro es oculto o tiene secretReward, sale como "???" mientras tanto.
+//              Quien ya la tuviera comprada la conserva. Sin character: a la venta desde el principio.
 // Lo comprado se guarda en meta.weapons (js/meta.js). Para vender otra arma, añade otra línea.
 
 export const SHOP_WEAPONS = [
   {
     id: 'baton',
+    character: 'vigilante',
     price: 400,
     blurb: 'Porra reglamentaria de importación directa. Golpea en abanico a los que tienes delante y los hace retroceder. Una vez comprada, puede salirte en el ticket de mejoras con cualquier personaje.'
+  },
+  {
+    id: 'turret',
+    character: 'tecnico',
+    price: 500,
+    blurb: 'Prototipo del laboratorio, "caído de un camión". Se planta sola cerca de los enemigos, dispara y, cuando se le acaba la batería, revienta. Una vez comprada, puede salirte en el ticket de mejoras con cualquier personaje.'
+  },
+  {
+    id: 'skeletons',
+    character: 'responsable_sala',
+    price: 600,
+    blurb: 'Contrato de personal "de larga duración" firmado en el sótano. Levanta operadores esqueleto que van a por los enemigos y les pegan; si los rompen, sale otro. Una vez comprada, puede salirte en el ticket de mejoras con cualquier personaje.'
   }
 ];
 

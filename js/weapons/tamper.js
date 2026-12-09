@@ -1,15 +1,19 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
 // Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=123';
-import { AudioSys } from '../audio.js?v=123';
-import { getWeaponDamageMult } from './damage.js?v=123';
-import { AUTO_AIM } from '../scenes/systems/enemies.js?v=123';
+import Phaser from '../phaser.js?v=165';
+import { AudioSys } from '../audio.js?v=165';
+import { getWeaponDamageMult } from './damage.js?v=165';
+import { AUTO_AIM } from '../scenes/systems/enemies.js?v=165';
 
 const ICON = '🌩️';
 
 // Tormenta Eléctrica: a cuántos enemigos salta cada rayo, a qué distancia y con qué daño.
 const CHAIN = { jumps: 3, range: 120, damageMult: 0.7 };
+
+// Solo caen sobre enemigos a menos de TAMPER_RANGE px del jugador (más o menos la pantalla). Antes
+// elegía al azar entre TODOS los del mapa y muchos rayos caían lejos, fuera de la pantalla.
+const TAMPER_RANGE = 420;
 
 // Rayo quebrado de (x1, y1) a (x2, y2): trazo ancho de halo y trazo fino brillante encima.
 // (También lo usa la Porra de Alta Tensión, evolución de la Defensa: weapons/baton.js.)
@@ -31,11 +35,17 @@ export function drawBolt(g, x1, y1, x2, y2, haloColor, coreColor, jitter = 14) {
 function fireTamperAttack(scene, st, enemies) {
   const tp = st.tamper;
   const alive = [];
+  const px = scene.player.x;
+  const py = scene.player.y;
+  const maxSq = TAMPER_RANGE * TAMPER_RANGE;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
     if (!e.active) continue;
     const d = e.getData('enemy');
-    if (d && d.hp > 0) alive.push(e);
+    if (!d || d.hp <= 0) continue;
+    const dx = e.x - px;
+    const dy = e.y - py;
+    if (dx * dx + dy * dy <= maxSq) alive.push(e);
   }
   if (alive.length === 0) return;
 

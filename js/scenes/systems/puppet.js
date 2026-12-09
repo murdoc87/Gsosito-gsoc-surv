@@ -7,7 +7,7 @@
 // sin mover su caja de colisión. Tres poses no dan para andar, así que el movimiento se hace por
 // código: respirar, agacharse al cargar, estirón al disparar, inclinarse al correr, temblar...
 // Las poses las recorta registerThreePoseFrames() (SurvivorScene.js).
-import Phaser from '../../phaser.js?v=123';
+import Phaser from '../../phaser.js?v=165';
 
 const POSE_AXIS_MARGIN = 1.2; // margen para no alternar poses en diagonal
 
@@ -129,6 +129,13 @@ export const PuppetMethods = {
       sx *= 1 + 0.1 * k;
     }
     if (eData.hitFlashTimer > 0) ox += Phaser.Math.Between(-2, 2);
+    // Gestos extra de cada jefe (se suman a los del modo): opts.ox / oy (px), rot (rad), sx / sy (×).
+    // P. ej. el Operador Corrupto: flotar, retroceso al disparar, coger impulso, glitch.
+    ox += opts.ox || 0;
+    oy += opts.oy || 0;
+    rot += opts.rot || 0;
+    sx *= opts.sx || 1;
+    sy *= opts.sy || 1;
 
     // El sprite con física lleva la misma pose (la copian estelas y siluetas).
     if (ps.hasPoses && boss.frame.name !== pose) boss.setFrame(pose);

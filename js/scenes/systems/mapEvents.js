@@ -17,7 +17,7 @@
 //       hide()             opcional: oculta sus gráficos mientras el jugador está en la Sala CRA.
 //  3. Registra esos métodos en EVENT_HANDLERS (abajo) y añade el archivo en SurvivorScene.js
 //     (import y Object.assign), como eventEvacuation.js.
-import { MIN_EVENT_GAP, EVENT_HORDE_DELAY } from '../../data/mapEvents.js?v=123';
+import { MIN_EVENT_GAP, EVENT_HORDE_DELAY, EVENT_BOSS_FIGHT, EVENT_HORDE_SPAN } from '../../data/mapEvents.js?v=165';
 
 // Nombre de los métodos de la escena de cada evento.
 const EVENT_HANDLERS = {
@@ -26,10 +26,53 @@ const EVENT_HANDLERS = {
   blackout: { start: 'startBlackout', update: 'updateBlackout', clear: 'clearBlackout', hide: 'hideBlackout' }
 };
 
-// Cola de eventos de una partida: [{ id, at }] ordenada por tiempo, con al menos MIN_EVENT_GAP
-// segundos entre uno y el siguiente.
-// events: los eventos aleatorios del turno (shift.mapEvents).
-export function buildEventSchedule(events, random = Math.random) {
+// Cola de eventos de una partida: [{ id, at, chaos }] ordenada por tiempo, con al menos
+// MIN_EVENT_GAP segundos entre uno y el siguiente.
+//   cfg: shift.mapEvents. Formato "bombo" (ver js/data/shifts/index.js):
+//     { count: [mín, máx], from, until, weights: { id: peso }, max: { id: tope }, calm, chaos }
+//   Formato antiguo (lista de { id, windows, chance }): sigue funcionando.
+//   timeline: shift.timeline (hordas y jefes, que los eventos evitan).
+export function buildEventSchedule(cfg, timeline = [], random = Math.random) {
+  if (Array.isArray(cfg)) return buildWindowSchedule(cfg, random);
+  if (!cfg || !cfg.weights) return [];
+  const [cMin, cMax] = cfg.count || [0, 0];
+  const n = cMin + Math.floor(random() * (cMax - cMin + 1));
+  const calm = cfg.calm ?? 25;
+  // Zonas prohibidas: [desde, hasta, esJefe]
+  const zones = [];
+  timeline.forEach(ev => {
+    if (ev.type === 'horde') zones.push([ev.at - calm, ev.at + EVENT_HORDE_SPAN + calm, false]);
+    else if (ev.type === 'miniBoss') zones.push([ev.at - calm, ev.at + EVENT_BOSS_FIGHT + calm, true]);
+    else if (ev.type === 'finalBoss') zones.push([ev.at - calm, Infinity, true]);
+  });
+  const counts = {};
+  const queue = [];
+  for (let i = 0; i < n; i++) {
+    // Tipo, por pesos (sin pasar de su tope)
+    const ids = Object.keys(cfg.weights).filter(id => !(cfg.max && cfg.max[id] != null && (counts[id] || 0) >= cfg.max[id]));
+    const total = ids.reduce((t, id) => t + cfg.weights[id], 0);
+    if (total <= 0) break;
+    let r = random() * total;
+    let id = ids[ids.length - 1];
+    for (const k of ids) { r -= cfg.weights[k]; if (r < 0) { id = k; break; } }
+    // chaos: este evento puede caer junto a una horda (nunca en el combate con un jefe).
+    const chaos = random() < (cfg.chaos || 0);
+    let at = null;
+    for (let tries = 0; tries < 30 && at == null; tries++) {
+      const t = cfg.from + random() * (cfg.until - cfg.from);
+      if (zones.some(([a, b, boss]) => t >= a && t <= b && (boss || !chaos))) continue;
+      if (queue.some(q => Math.abs(q.at - t) < MIN_EVENT_GAP)) continue;
+      at = t;
+    }
+    if (at == null) continue;
+    counts[id] = (counts[id] || 0) + 1;
+    queue.push({ id, at, chaos });
+  }
+  return queue.sort((x, y) => x.at - y.at);
+}
+
+// Formato antiguo: por cada ventana [desde, hasta] de cada evento, `chance` de que salga.
+function buildWindowSchedule(events, random) {
   const queue = [];
   events.forEach(ev => {
     ev.windows.forEach(([a, b]) => {
@@ -47,7 +90,7 @@ export const MapEventMethods = {
   // Al empezar partida: se programa la cola de eventos.
   resetMapEvents() {
     this.clearMapEventVisuals();
-    this.mapEvents = { queue: buildEventSchedule(this.shift?.mapEvents || []), active: null };
+    this.mapEvents = { queue: buildEventSchedule(this.shift?.mapEvents, this.shift?.timeline || []), active: null };
   },
 
   // Quita el evento en curso y sus gráficos (fin de partida, volver al menú, reinicio).
@@ -91,11 +134,12 @@ export const MapEventMethods = {
     }
 
     // ¿Toca el siguiente? Nunca dos a la vez ni a menos de MIN_EVENT_GAP del anterior (por si una
-    // horda retrasó alguno); con una horda en curso, se retrasa.
+    // horda retrasó alguno); con una horda en curso, se retrasa (salvo los de `chaos`: esos pueden
+    // caer encima de la horda a propósito).
     if (!me.active && !this.levelCleared && me.queue.length > 0 && this.elapsedTime >= me.queue[0].at) {
       if (me.lastStartAt != null && this.elapsedTime < me.lastStartAt + MIN_EVENT_GAP) {
         me.queue[0].at = me.lastStartAt + MIN_EVENT_GAP;
-      } else if (this.hordeActiveTimer > 0) {
+      } else if (this.hordeActiveTimer > 0 && !me.queue[0].chaos) {
         me.queue[0].at = this.elapsedTime + EVENT_HORDE_DELAY;
       } else {
         this.triggerMapEvent(me.queue.shift().id);

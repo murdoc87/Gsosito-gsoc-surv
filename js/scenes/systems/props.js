@@ -2,10 +2,10 @@
 // Obstáculos del mapa exterior (coches, barriles, cajas, barreras), colocados según la ciudad.
 // Qué va en cada sitio y con qué frecuencia: data/props.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=123';
-import { FLOOR } from '../../data/floor.js?v=123';
-import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=123';
-import { getWorldEntityDepth } from '../../utils.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { FLOOR } from '../../data/floor.js?v=165';
+import { PROPS, PROP_TYPES, ZONE_WEIGHTS } from '../../data/props.js?v=165';
+import { getWorldEntityDepth } from '../../utils.js?v=165';
 
 function pickWeighted(list, weightOf) {
   const total = list.reduce((a, it) => a + weightOf(it), 0);
@@ -55,11 +55,10 @@ export const PropMethods = {
   // Se llama al crear la escena y al empezar cada partida (las zonas peatonales cambian por partida).
   generateWastelandProps() {
     this.solidProps.clear(true, true);
-    // Obstáculos de solo dibujo (sin colisión) de la partida anterior (factoryProps.js).
-    (this.decorProps || []).forEach(img => img.destroy());
-    this.decorProps = [];
     // Turno en la nave logística: otra distribución (scenes/systems/factoryProps.js).
     if (this.mapTheme === 'factory') { this.generateFactoryProps(); return; }
+    // Turno en la finca: otra distribución (scenes/systems/forestProps.js).
+    if (this.mapTheme === 'forest') { this.generateForestProps(); return; }
     const types = PROP_TYPES.filter(t => this.hasValidTexture(t.key));
     if (!types.length) return;
     const placed = [];

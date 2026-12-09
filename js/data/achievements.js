@@ -15,14 +15,28 @@
 //               s.shop  { maxed, total }: mejoras de la expendedora al máximo / total
 //   reward    opcional: { chapas: 100 } y/o { character: 'id de data/characters.js' }.
 //   hidden    opcional: true = sale como "???" en el menú hasta conseguirlo.
+//   hint      opcional (para los hidden): pista corta que se ve en lugar de la descripción mientras
+//             sigue oculto.
+//   secretReward  opcional: true = el logro se ve, pero el personaje del premio sale como "👤 ???"
+//             hasta conseguirlo (y su arma de la tienda, como "???": data/weaponShop.js).
 //
 // Estadísticas de s.life disponibles:
-//   runs, wins, kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, logistics,
-//   foreman, execSuit, forklift), goldenKills, bossKills, revives, goldenTickets, popupsClosed,
-//   popupFastest (segundos, null si ninguno), evacClean, tolcrapFast, corruptDefeated,
-//   evolutions.<id> (rayo_omega, tormenta, apagon, enjambre, megafonia), winsLowHp, winsLaserOnly,
+//   runs, wins, kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, thiefNight, logistics,
+//   foreman, execSuit, forklift, cleaner, fox, boar, deer, vulture, shroom, tractor, snake), goldenKills, bossKills, revives, goldenTickets, popupsClosed,
+//   popupFastest (segundos, null si ninguno), evacClean (evacuaciones esquivadas), evacCleanWins
+//   (turnos completados con alguna evacuación y sin que te golpee ninguna), tolcrapFast, corruptDefeated,
+//   evolutions.<id> (rayo_omega, tormenta, apagon, enjambre, megafonia, alta_tension, pasos_cri, legion_cra), winsLowHp, winsLaserOnly,
 //   winsNoPassive, winsNoShop, best.runKills, best.level, best.noHit (segundos seguidos sin daño),
 //   levelsWon.<id del turno> (day, afternoon, night, twelve: veces completado)
+//   winsByChar.<id del personaje> (gsosito, vigilante, tecnico...: turnos completados con él),
+//   oneWeaponWins.<id del turno> (turnos completados sin coger ningún arma aparte de la inicial),
+//   best.deadlyTime (segundos seguidos con la horda mortal activa), best.frenzies (Frenesís en un
+//   turno), anacondaClean (El Anaconda derrotado sin que te toque la Meadita), winsNoScrap (turnos
+//   completados sin recoger chatarra), bossNoHit (jefes finales derrotados sin recibir daño),
+//   winsCharLevel.<personaje>_<turno> (p. ej. vigilante_afternoon: turnos completados con ese personaje),
+//   noDamageWins.<id del turno> (turnos completados sin recibir ningún daño), overqualified (turnos
+//   con el Láser, la Defensa y la Torreta al máximo a la vez), nightClockIns (veces que se ha fichado
+//   la entrada entre las 00:01 y las 05:59)
 //
 // Las recompensas de chatarra son pequeñas a propósito: lo importante de un logro es lo que
 // desbloquea (personajes, turnos...). La chatarra se gasta en la expendedora y en contratar personajes.
@@ -34,7 +48,7 @@
 //   false = oculto (p. ej. mientras desarrollas): las estadísticas se siguen contando, pero no se
 //           desbloquea nada; al volver a true, los logros ya cumplidos se desbloquean solos.
 //   Con ?debug=1 en la URL siempre están activos.
-export const ACHIEVEMENTS_ENABLED = false;
+export const ACHIEVEMENTS_ENABLED = true;
 
 // Temporada de logros: al activar los logros (ACHIEVEMENTS_ENABLED = true), cada jugador empieza
 // DESDE CERO la primera vez que abre esa versión: se borran sus estadísticas de logros y los logros
@@ -55,37 +69,77 @@ export const ACHIEVEMENT_CATEGORIES = [
 
 const evoCount = (s) => Object.keys(s.life.evolutions || {}).length;
 
+// Logro de bajas de un enemigo (dos por enemigo: unos 4 turnos y unos 25). types: los tipos de
+// data/enemies.js que cuentan (killsByType).
+const killsOf = (types) => (s) => types.reduce((t, k) => t + (s.life.killsByType[k] || 0), 0);
+const killTier = (id, icon, name, what, types, target, chapas) => ({
+  id, category: 'combate', icon, name, desc: `Elimina ${String(target).replace(/\B(?=(\d{3})+$)/g, '.')} ${what}.`,
+  target, progress: killsOf(types), reward: { chapas }
+});
+
 export const ACHIEVEMENTS = [
   // ---------------- COMBATE ----------------
-  {
-    id: 'plagas', category: 'combate', icon: '🐀',
-    name: 'Control de plagas', desc: 'Elimina 500 ratas mutantes.',
-    // Cuentan las del día (mutantRat) y las de la nave de la tarde (rat1, rat2).
-    target: 500, progress: (s) => (s.life.killsByType.mutantRat || 0) + (s.life.killsByType.rat1 || 0) + (s.life.killsByType.rat2 || 0),
-    reward: { chapas: 40 }
-  },
-  {
-    id: 'prohibido_robar', category: 'combate', icon: '🦹',
-    name: 'Prohibido robar', desc: 'Elimina 500 ladrones.',
-    target: 500, progress: (s) => s.life.killsByType.thief || 0,
-    reward: { chapas: 60 }
-  },
+  // Bajas por enemigo: dos logros cada uno, seguidos y en el orden en que aparecen (día, tarde, noche).
+  // Cifras (9/12/2026), medidas con el simulador y con una partida real de tarde: el primero pide
+  // unos 4 turnos completos y el segundo unos 25. Las ratas suman las del día (mutantRat, rat1) y las
+  // de la nave (rat2); los ladrones salen en los tres turnos.
+  // Día
+  killTier('plagas', '🐀', 'Control de plagas', 'ratas', ['mutantRat', 'rat1', 'rat2'], 3000, 60),
+  killTier('kill_rat_2', '🎶', 'El flautista del Burguer King', 'ratas', ['mutantRat', 'rat1', 'rat2'], 20000, 180),
+  killTier('kill_cat_1', '🐈', 'Ni un gato en el perímetro', 'gatos', ['catOrange', 'catGray'], 2000, 60),
+  killTier('kill_cat_2', '😼', 'Siete vidas, cero oportunidades', 'gatos', ['catOrange', 'catGray'], 12500, 180),
+  killTier('kill_crow_1', '🐦', 'Espantapájaros', 'cuervos', ['crow'], 3000, 60),
+  killTier('kill_crow_2', '🐦', 'Ni un cuervo en el tejado', 'cuervos', ['crow'], 20000, 180),
+  killTier('prohibido_robar', '🦹', 'Prohibido robar', 'ladrones', ['thief', 'thiefNight'], 3000, 60),
+  killTier('kill_thief_2', '🚔', 'Ni butrón, ni butrán', 'ladrones', ['thief', 'thiefNight'], 20000, 180),
+  killTier('kill_logistics_1', '📦', 'Albarán devuelto', 'operarios de logística', ['logistics'], 3000, 60),
+  killTier('kill_logistics_2', '🗃️', 'Inventario a cero', 'operarios de logística', ['logistics'], 20000, 180),
+  killTier('kill_forklift_1', '🏗️', 'Carnet de carretillero', 'carretillas', ['forklift'], 2500, 60),
+  killTier('kill_forklift_2', '🏗️', 'Desguace industrial', 'carretillas', ['forklift'], 15000, 180),
+  killTier('kill_foreman_1', '✊', 'Huelga general', 'capataces', ['foreman'], 2000, 60),
+  killTier('kill_foreman_2', '✊', 'Comité de empresa', 'capataces', ['foreman'], 12500, 180),
+  killTier('kill_suit_1', '👔', 'Despido procedente', 'trajeados', ['execSuit'], 1500, 60),
+  killTier('kill_suit_2', '👔', 'Subrogación', 'trajeados', ['execSuit'], 8000, 180),
+  // Tarde
+  killTier('kill_eagle_1', '🦅', '¿Gaviolas?', 'águilas', ['eagle'], 3000, 60),
+  killTier('kill_eagle_2', '🦅', 'Gaviotas. ¡Pues tríncame las...!', 'águilas', ['eagle'], 20000, 180),
+  killTier('kill_cleaner_1', '🧽', 'Suelo mojado', 'limpiadores', ['cleaner'], 3000, 60),
+  killTier('kill_cleaner_2', '🧽', 'Escuadrón de la fregona', 'limpiadores', ['cleaner'], 20000, 180),
+  // Serpientes: solo las invoca El Anaconda (unas 20 por combate).
+  killTier('encantador', '🐍', 'Encantador de serpientes', 'serpientes de El Anaconda', ['snake'], 100, 60),
+  killTier('kill_snake_2', '🐍', 'Asssssesino', 'serpientes de El Anaconda', ['snake'], 500, 180),
+  // Noche
+  killTier('kill_fox_1', '🦊', 'Más listo que un zorro', 'zorros', ['fox'], 3000, 60),
+  killTier('kill_fox_2', '🦊', 'Zorricidio', 'zorros', ['fox'], 20000, 180),
+  killTier('kill_boar_1', '🐗', 'Soy un jabalí, no un puerco', 'jabalíes', ['boar'], 6000, 60),
+  killTier('kill_boar_2', '🍖', 'Jabalí a la brasa', 'jabalíes', ['boar'], 40000, 180),
+  killTier('kill_vulture_1', '🪶', 'Anti-carroña', 'buitres', ['vulture'], 5000, 60),
+  killTier('kill_vulture_2', '🦴', 'Ni un buitre en la finca', 'buitres', ['vulture'], 30000, 180),
+  killTier('kill_shroom_1', '🍄', 'Catador de setas', 'setas', ['shroom'], 4000, 60),
+  killTier('kill_shroom_2', '🍄', 'Desahuciador de Pitufos', 'setas', ['shroom'], 25000, 180),
+  killTier('kill_deer_1', '🦌', 'La madre de Bambi', 'ciervos', ['deer'], 4000, 60),
+  killTier('kill_deer_2', '🦌', 'Coto cerrado', 'ciervos', ['deer'], 25000, 180),
+  killTier('kill_tractor_1', '🚜', 'ITV suspendida', 'tractores', ['tractor'], 1500, 60),
+  killTier('kill_tractor_2', '🚜', 'Siniestro total', 'tractores', ['tractor'], 8000, 180),
+
+  // Otros de combate
   {
     id: 'turno_movido', category: 'combate', icon: '💀',
-    name: 'Turno movido', desc: 'Consigue 1.000 bajas en un solo turno.',
-    target: 1000, progress: (s) => s.life.best.runKills,
-    reward: { chapas: 80 }
+    // 15.000 (antes 1.000 y luego 10.000): una noche completa llegó a 24.468 bajas (7/12/2026).
+    name: 'Turno movidito', desc: 'Consigue 15.000 bajas en un solo turno.',
+    target: 15000, progress: (s) => s.life.best.runKills,
+    reward: { chapas: 150 }
   },
   {
     id: 'exterminio', category: 'combate', icon: '☠️',
-    name: 'Exterminio', desc: 'Acumula 25.000 bajas entre todos tus turnos.',
-    target: 25000, progress: (s) => s.life.kills,
-    reward: { chapas: 120 }
+    name: 'Exterminio', desc: 'Acumula 250.000 bajas entre todos tus turnos.',
+    target: 250000, progress: (s) => s.life.kills,
+    reward: { chapas: 200 }
   },
   {
     id: 'fiebre_oro', category: 'combate', icon: '✨',
     name: 'Fiebre del oro', desc: 'Elimina 50 enemigos dorados.',
-    target: 10, progress: (s) => s.life.goldenKills,
+    target: 50, progress: (s) => s.life.goldenKills,
     reward: { chapas: 80 }
   },
   {
@@ -96,7 +150,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'senal', category: 'combate', icon: '🟣',
-    name: 'Señal restablecida', desc: 'Derrota al Operador Corrupto en la Sala CRA.',
+    name: 'Anomalía no tan aparente', desc: 'Derrota al Operador Corrupto en la Sala CRA.',
     target: 1, progress: (s) => s.life.corruptDefeated,
     reward: { chapas: 120 }
   },
@@ -107,6 +161,31 @@ export const ACHIEVEMENTS = [
     name: 'Operador diurno', desc: 'Completa el Turno de día.',
     target: 1, progress: (s) => s.life.levelsWon.day || 0,
     reward: { character: 'vigilante' }
+  },
+  {
+    id: 'relevo_tarde', category: 'supervivencia', icon: '🌇',
+    name: 'Relevo de tarde', desc: 'Completa el Turno de tarde.',
+    target: 1, progress: (s) => s.life.levelsWon.afternoon || 0,
+    reward: { chapas: 100 }
+  },
+  {
+    id: 'guardia_nocturna', category: 'supervivencia', icon: '🌙',
+    name: 'Guardia nocturna', desc: 'Completa el Turno de noche.',
+    target: 1, progress: (s) => s.life.levelsWon.night || 0,
+    reward: { chapas: 150 }
+  },
+  // Cuando se abra el turno de 12 h: logro 'turno_12h' con progress s.life.levelsWon.twelve.
+  {
+    id: 'mano_dura', category: 'supervivencia', icon: '🦺',
+    name: 'Mano dura', desc: 'Completa un turno con el Vigilante.',
+    target: 1, progress: (s) => s.life.winsByChar?.vigilante || 0,
+    reward: { chapas: 80 }
+  },
+  {
+    id: 'trabajo_campo', category: 'supervivencia', icon: '🔧',
+    name: 'Trabajo de campo', desc: 'Completa un turno con el Técnico.',
+    target: 1, progress: (s) => s.life.winsByChar?.tecnico || 0,
+    reward: { chapas: 80 }
   },
   {
     id: 'intocable', category: 'supervivencia', icon: '🛡️',
@@ -129,7 +208,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ascenso', category: 'supervivencia', icon: '📈',
     name: 'Quinquenio', desc: 'Llega a nivel 50 en un turno.',
-    target: 40, progress: (s) => s.life.best.level,
+    target: 50, progress: (s) => s.life.best.level,
     reward: { chapas: 80 }
   },
   {
@@ -177,9 +256,27 @@ export const ACHIEVEMENTS = [
     reward: { chapas: 20 }
   },
   {
+    id: 'evo_alta_tension', category: 'armamento', icon: '⚡',
+    name: 'No me tasees, bro', desc: 'Consigue la Porra de Alta Tensión (Defensa + Ataque Tamper).',
+    target: 1, progress: (s) => (s.life.evolutions.alta_tension ? 1 : 0),
+    reward: { chapas: 20 }
+  },
+  {
+    id: 'evo_pasos_cri', category: 'armamento', icon: '🔥',
+    name: 'Paso, que voy ardiendo', desc: 'Consigue los Pasos CRI (Señal PCI + Botas de seguridad).',
+    target: 1, progress: (s) => (s.life.evolutions.pasos_cri ? 1 : 0),
+    reward: { chapas: 20 }
+  },
+  {
+    id: 'evo_legion_cra', category: 'armamento', icon: '☠️',
+    name: 'Ejército cálcico', desc: 'Consigue la Legión de la CRA (Esqueletos + Restauración).',
+    target: 1, progress: (s) => (s.life.evolutions.legion_cra ? 1 : 0),
+    reward: { chapas: 20 }
+  },
+  {
     id: 'laboratorio', category: 'armamento', icon: '🧪',
-    name: 'Laboratorio CRA', desc: 'Consigue 5 evoluciones de arma (en cualquier turno).',
-    target: 5, progress: evoCount,
+    name: 'Dame un Token', desc: 'Consigue 6 evoluciones de arma (en cualquier turno).',
+    target: 6, progress: evoCount,
     reward: { character: 'tecnico' }
   },
   {
@@ -204,29 +301,107 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'simulacro', category: 'eventos', icon: '🚨',
-    name: 'Simulacro superado', desc: 'Sobrevive a una ¡EVACUACIÓN! sin que te toque la estampida.',
-    target: 1, progress: (s) => s.life.evacClean,
-    reward: { chapas: 60 }
+    // Antes bastaba con esquivar una evacuación; desde el 8/12/2026, todas las de un turno completado.
+    name: 'Simulacro superado', desc: 'Completa un turno sin que te golpee ninguna ¡EVACUACIÓN!',
+    target: 1, progress: (s) => s.life.evacCleanWins || 0,
+    reward: { chapas: 80 }
   },
 
   // ---------------- DESAFÍO ----------------
   {
-    id: 'especialista', category: 'desafio', icon: '🎯', hidden: true,
-    name: 'Técnico táctico', desc: 'Completa el turno sin coger ningún arma aparte del Láser Táctico.',
-    target: 1, progress: (s) => s.life.winsLaserOnly,
-    reward: { character: 'francotirador' }
+    // Cada turno jugable completado solo con el arma inicial (se puede mejorar). Cuando se abra el
+    // turno de 12 h: añadir 'twelve' a la lista y poner target: 4.
+    // Reto a la vista (hay que buscarlo a propósito) pero el premio es secreto: el Responsable de Sala.
+    id: 'especialista', category: 'desafio', icon: '🎯', secretReward: true,
+    name: 'Navaja Suiza Táctica', desc: 'Completa los turnos de día, tarde y noche usando solo tu arma inicial (puedes mejorarla).',
+    target: 3, progress: (s) => ['day', 'afternoon', 'night'].filter(id => (s.life.oneWeaponWins?.[id] || 0) > 0).length,
+    reward: { character: 'responsable_sala' }
   },
   {
     id: 'minimalista', category: 'desafio', icon: '🚫', hidden: true,
-    name: 'Minimalista', desc: 'Completa el turno sin coger ninguna pasiva.',
+    name: 'Activista', desc: 'Completa el turno sin coger ninguna pasiva.',
+    hint: 'Quien no necesita nada, lo tiene todo.',
     target: 1, progress: (s) => s.life.winsNoPassive,
     reward: { chapas: 120 }
   },
   {
     id: 'contrato_basura', category: 'desafio', icon: '🧾', hidden: true,
     name: 'Contrato basura', desc: 'Completa el turno sin ninguna mejora comprada en la expendedora.',
+    hint: 'Ni un solo extra de la máquina expendedora.',
     target: 1, progress: (s) => s.life.winsNoShop,
     reward: { chapas: 150 }
+  },
+  {
+    id: 'ultimo_en_salir', category: 'desafio', icon: '🚪', hidden: true,
+    name: 'El último en salir', desc: 'Aguanta 2 minutos con la horda mortal activa.',
+    hint: 'Cuando la horda ya no perdona, resiste.',
+    target: 120, progress: (s) => Math.floor(s.life.best.deadlyTime || 0),
+    reward: { chapas: 150 }
+  },
+  {
+    id: 'huelo_tu_miedo', category: 'desafio', icon: '🐍', hidden: true,
+    name: 'No había miedo que oler', desc: 'Derrota a El Anaconda sin que te toque su Meadita.',
+    hint: 'Que El Anaconda no te salpique ni una gota.',
+    target: 1, progress: (s) => s.life.anacondaClean || 0,
+    reward: { chapas: 120 }
+  },
+  {
+    id: 'pobre_honrado', category: 'desafio', icon: '🪙', hidden: true,
+    name: 'Pobre, pero honrado', desc: 'Completa un turno sin recoger ni una pieza de chatarra.',
+    hint: 'Terminar el trabajo sin llevarse nada a casa.',
+    target: 1, progress: (s) => s.life.winsNoScrap || 0,
+    reward: { chapas: 100 }
+  },
+  {
+    id: 'fuera_de_si', category: 'desafio', icon: '😡', hidden: true,
+    name: 'Fuera de sí', desc: 'Activa el Frenesí 8 veces en un mismo turno.',
+    hint: 'Pierde los papeles una y otra vez en un mismo turno.',
+    target: 8, progress: (s) => s.life.best.frenzies || 0,
+    reward: { chapas: 100 }
+  },
+  {
+    id: 'jefe_sin_rasgunos', category: 'desafio', icon: '👔', hidden: true,
+    name: 'Jefe no-hiteado', desc: 'Derrota a un jefe final de turno sin recibir daño desde que aparece.',
+    hint: 'Al jefe final, ni tocarte.',
+    target: 1, progress: (s) => s.life.bossNoHit || 0,
+    reward: { chapas: 200 }
+  },
+  {
+    id: 'masachs', category: 'desafio', icon: '🦺', hidden: true,
+    name: 'Masachs!', desc: 'Completa el Turno de tarde con el Vigilante.',
+    hint: 'La nave logística necesita mano dura.',
+    target: 1, progress: (s) => s.life.winsCharLevel?.vigilante_afternoon || 0,
+    reward: { chapas: 120 }
+  },
+  {
+    id: 'urrutia', category: 'desafio', icon: '🦉', hidden: true,
+    name: 'Urrutia!', desc: 'Completa el Turno de noche sin recibir daño. ¡Solo para Señores de la noche!',
+    hint: 'Una noche entera sin un solo rasguño.',
+    target: 1, progress: (s) => s.life.noDamageWins?.night || 0,
+    reward: { chapas: 300 }
+  },
+  {
+    id: 'abro_sd', category: 'desafio', icon: '💾', hidden: true,
+    name: '¿Abro SD?', desc: 'Completa el Turno de día con el Técnico.',
+    hint: 'Un turno de día con el del laboratorio.',
+    target: 1, progress: (s) => s.life.winsCharLevel?.tecnico_day || 0,
+    reward: { chapas: 100 }
+  },
+  {
+    // La Defensa y la Torreta se compran en Armas Chang Choo Yo (salvo que el personaje empiece con ellas).
+    id: 'sobrecualificado', category: 'desafio', icon: '🎓', hidden: true,
+    name: 'Sobrecualificado', desc: 'Con un mismo personaje, sube al máximo el Láser Táctico, la Defensa y la Torreta automática en el mismo turno.',
+    hint: 'Láser, porra y torreta… ¡All-In!.',
+    target: 1, progress: (s) => s.life.overqualified || 0,
+    reward: { chapas: 150 }
+  },
+  {
+    // Se cuenta en la pantalla de fichar (js/clockIn.js), con la hora del dispositivo.
+    id: 'noctambulo', category: 'desafio', icon: '🌜', hidden: true,
+    name: 'Noctámbulo', desc: 'Ficha la entrada entre las 00:01 y las 05:59 de la madrugada.',
+    hint: 'Hay quien ficha cuando los demás duermen…',
+    target: 1, progress: (s) => s.life.nightClockIns || 0,
+    reward: { chapas: 50 }
   },
 
   // ---------------- COLECCIÓN ----------------
@@ -235,6 +410,7 @@ export const ACHIEVEMENTS = [
     // expendedora al máximo y haber completado los 4 turnos.
     id: 'cliente_vip', category: 'coleccion', icon: '🛒', hidden: true,
     name: 'Cliente VIP', desc: 'Sube toda la expendedora al máximo y completa los 4 turnos.',
+    hint: 'El mejor cliente de la máquina… y de todos los turnos.',
     target: 2,
     progress: (s) => (s.shop.total > 0 && s.shop.maxed >= s.shop.total ? 1 : 0) +
       (['day', 'afternoon', 'night', 'twelve'].every(id => (s.life.levelsWon[id] || 0) > 0) ? 1 : 0),

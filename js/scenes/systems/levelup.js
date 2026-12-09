@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=123';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=123';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=123';
-import { track } from '../../achievements.js?v=123';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=123';
-import { checkOrientation } from '../../orientation.js?v=123';
-import { formatTime } from '../../utils.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=165';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=165';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
+import { track } from '../../achievements.js?v=165';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=165';
+import { checkOrientation } from '../../orientation.js?v=165';
+import { formatTime } from '../../utils.js?v=165';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -20,11 +20,15 @@ import { formatTime } from '../../utils.js?v=123';
 //   Nivel:      5     10     20     30     40     50
 //   Ahora:    105    244    758  1.966  3.894  6.543
 //   Antes:     92    259  1.138  4.122 14.249 50.000+
-export const XP_CURVE = { base: 15, linear: 20, quadratic: 0.6, lateFrom: 13, late: 1.5 };
+// endFrom / end (7/12/2026): desde el nivel 40 cuesta bastante más subir (+6·(nivel-40)²). Con las
+// oleadas nuevas se llegaba al nivel 95 en la noche y el equipo se completaba hacia el min. 13; desde
+// ahí, todo eran tickets de relleno. Hasta el nivel 40 la curva es la de siempre.
+export const XP_CURVE = { base: 15, linear: 20, quadratic: 0.6, lateFrom: 13, late: 1.5, endFrom: 40, end: 6 };
 export function getXpToNext(level) {
   const n = Math.max(0, level - 1);
   const k = Math.max(0, level - XP_CURVE.lateFrom);
-  return Math.round(XP_CURVE.base + XP_CURVE.linear * n + XP_CURVE.quadratic * n * n + XP_CURVE.late * k * k);
+  const e = Math.max(0, level - XP_CURVE.endFrom);
+  return Math.round(XP_CURVE.base + XP_CURVE.linear * n + XP_CURVE.quadratic * n * n + XP_CURVE.late * k * k + XP_CURVE.end * e * e);
 }
 
 // Sube un nivel y encola su ticket.

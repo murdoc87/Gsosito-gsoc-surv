@@ -636,19 +636,25 @@ h1.game-title {
   line-height: 1;
 }
 
-/* Pestaña "Armas Chang Choo Yo": de momento, cartel de Próximamente con huecos bloqueados */
+/* Pestaña "Armas Chang Choo Yo": el sótano de Chang Choo Yo (img/Menu/chang.jpg) de fondo, oscurecido
+   arriba y abajo para que se lean el título y los huecos de armas. */
 .shop-coming-soon {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Título arriba, ficha del arma abajo y, en medio, el vendedor y su mesa. */
+  justify-content: space-between;
   gap: 18px;
-  min-height: 420px;
+  /* Todo el alto que deja el panel (cabecera y pestañas: ~190 px), sin pasar de lo que pide la
+     proporción de chang.jpg (1264x848 = 1,49) para el ancho de la pestaña. */
+  min-height: max(420px, min(calc(94dvh - 190px), calc((min(1080px, 96vw) - 44px) / 1.49)));
   flex: 1 1 auto;
   background:
-    repeating-linear-gradient(135deg, rgba(250, 204, 21, 0.04) 0 18px, transparent 18px 36px),
-    linear-gradient(165deg, #1e293b 0%, #0f172a 100%);
-  border: 2px dashed #64748b;
+    linear-gradient(180deg, rgba(2, 6, 23, 0.6) 0%, rgba(2, 6, 23, 0.15) 30%, rgba(2, 6, 23, 0.2) 62%, rgba(2, 6, 23, 0.8) 100%),
+    url('../img/Menu/chang.jpg') center 35% / cover no-repeat,
+    #0f172a;
+  image-rendering: pixelated;
+  border: 2px solid #334155;
   border-radius: 12px;
   padding: 24px;
   text-align: center;
@@ -659,19 +665,18 @@ h1.game-title {
   display: flex;
   align-items: center;
   gap: 20px;
-  text-align: left;
-}
-
-.shop-coming-soon-icon {
-  font-size: 72px;
-  line-height: 1;
-  filter: grayscale(0.2) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.7));
+  text-align: center;
+  padding: 10px 22px;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.6);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
 
 .shop-coming-soon-kicker {
   font-family: 'Silkscreen', monospace;
   font-size: 13px;
-  color: #94a3b8;
+  color: #cbd5e1;
+  text-shadow: 0 1px 2px #000;
   letter-spacing: 2px;
   text-transform: uppercase;
 }
@@ -687,7 +692,8 @@ h1.game-title {
 .shop-coming-soon-sub {
   margin-top: 6px;
   font-size: 16px;
-  color: #cbd5e1;
+  color: #e2e8f0;
+  text-shadow: 0 1px 3px #000;
 }
 
 .shop-cs-grid {
@@ -730,6 +736,10 @@ h1.game-title {
 .shop-cs-slot.is-weapon:hover { filter: brightness(1.15); }
 .shop-cs-slot.is-weapon.is-selected { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.4); }
 .shop-cs-slot.is-weapon.is-owned { border-color: #4ade80; }
+/* Bloqueada hasta desbloquear a su personaje (ui.js → getShopWeaponLock) */
+.shop-cs-slot.is-weapon.is-locked { border-color: #475569; }
+.shop-cs-slot.is-weapon.is-locked .shop-cs-icon { filter: grayscale(1) brightness(0.55); }
+.shop-cs-slot.is-weapon.is-locked .shop-cs-price { color: #94a3b8; }
 
 .shop-cs-slot .shop-cs-icon {
   width: 40px;
@@ -767,6 +777,17 @@ h1.game-title {
   flex-shrink: 0;
   image-rendering: pixelated;
 }
+
+/* Armas sin imagen (icono emoji, p. ej. la Torreta): el emoji ocupa la misma caja que la imagen. */
+.shop-cs-icon.is-emoji,
+.shop-weapon-detail-icon.is-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.shop-cs-slot .shop-cs-icon.is-emoji { font-size: 32px; }
+.shop-weapon-detail-icon.is-emoji { font-size: 50px; }
 
 .shop-weapon-detail-text { flex: 1 1 auto; min-width: 0; }
 
@@ -897,8 +918,10 @@ h1.game-title {
 }
 
 .vending-inspector-title {
-  font-family: 'Silkscreen', monospace;
-  font-size: 20px;
+  /* Fuente normal (la pixel se leía peor); solo el contador de chatarra sigue en pixel. */
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+  font-size: 21px;
   color: #f8fafc;
   line-height: 1.2;
 }
@@ -968,8 +991,8 @@ h1.game-title {
   border-radius: 7px;
   padding: 11px 14px;
   margin: 14px 0 6px 0;
-  font-family: 'Silkscreen', monospace;
-  font-size: 16px;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 17px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -1073,6 +1096,18 @@ h1.game-title {
 }
 
 /* Icono de "Horas Extra" (relleno del ticket): símbolo del euro en amarillo */
+/* Cruz roja (icono de la pasiva Restauración, data/upgrades.js) */
+.icon-red-cross {
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  line-height: 1;
+  color: #ef4444;
+  text-shadow: 0 0 1px #7f1d1d, 1px 1px 0 #7f1d1d, -1px -1px 0 #7f1d1d, 1px -1px 0 #7f1d1d, -1px 1px 0 #7f1d1d;
+}
+
 .icon-euro {
   display: inline-block;
   min-width: 1em;
@@ -1159,8 +1194,9 @@ h1.game-title {
   border: 1px solid #facc15;
   border-radius: 4px;
   padding: 1px 5px;
-  font-family: 'Silkscreen', monospace;
-  font-size: 11px;
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
   color: #facc15;
 }
 
@@ -1233,10 +1269,6 @@ body.shop-modal-open #top-right-controls {
     padding: 10px;
   }
 
-  .shop-coming-soon-icon {
-    font-size: 40px;
-  }
-
   .shop-coming-soon-title {
     font-size: 20px;
   }
@@ -1263,6 +1295,8 @@ body.shop-modal-open #top-right-controls {
 
   .shop-weapon-detail { gap: 8px; padding: 6px 8px; }
   .shop-weapon-detail-icon { width: 36px; height: 36px; }
+  .shop-cs-slot .shop-cs-icon.is-emoji { font-size: 19px; }
+  .shop-weapon-detail-icon.is-emoji { font-size: 28px; }
   .shop-weapon-detail-name { font-size: 14px; }
   .shop-weapon-detail-desc { font-size: 10.5px; }
   .shop-weapon-detail-note { font-size: 10px; }
@@ -2722,6 +2756,17 @@ body.shop-modal-open #top-right-controls {
   margin-top: 3px;
 }
 
+/* Palabras clave resaltadas en la descripción (achievements.js → highlightCharDesc). */
+.char-kw-frenzy {
+  color: #ff4d4d;
+  font-weight: 700;
+}
+
+.char-kw-stand {
+  color: #60a5fa;
+  font-weight: 700;
+}
+
 .char-badge {
   flex-shrink: 0;
   font-size: 10.5px;
@@ -3248,7 +3293,7 @@ body.shop-modal-open #top-right-controls {
   border-radius: 999px;
   box-shadow: 0 3px 0 #14532d;
   color: #4ade80;
-  font: 700 11px 'Silkscreen', monospace;
+  font: 700 12px 'Chakra Petch', sans-serif;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;

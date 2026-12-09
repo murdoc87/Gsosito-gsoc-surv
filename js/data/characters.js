@@ -7,13 +7,18 @@
 //   desc        descripción (arma inicial, estilo de juego...).
 //   unlockedBy  id del logro que lo desbloquea (data/achievements.js); null = disponible desde el principio.
 //   cost        chatarra para contratarlo una vez desbloqueado (0 = gratis al desbloquearlo).
-//   startingWeapon  id del arma con la que empieza (js/weapons/: 'laser', 'baton'...). Las demás
+//   startingWeapon  id del arma con la que empieza (js/weapons/: 'laser', 'baton', 'turret'...). Las demás
 //               armas, incluida la de los otros personajes, se consiguen en el ticket.
 //   playable    false = aún no se puede jugar con él (le falta el arte): sale como "Próximamente" y
 //               no se puede contratar todavía. Para probar el contrato, ponlo a true.
 //   mods        ajustes de estadísticas (opcional; lo que falte vale 1):
 //                 meleeDamageMult   daño de las armas cuerpo a cuerpo (Defensa)
 //                 rangedDamageMult  daño de las armas a distancia (Láser, Domo-Fish, Tamper)
+//                 pickupRangeMult   radio de recogida de XP, chatarra y objetos (el Técnico: sus
+//                                   torretas matan lejos de él y así le llega la experiencia)
+//                 turretBonus       torretas de más al empezar (si empieza con la Torreta; máximo 3)
+//                 summonBonus       esqueletos de más al empezar (si empieza con los Esqueletos; máximo 4)
+//                 maxHpMult         vida máxima al empezar (0.85 = −15 %)
 //               (el tipo de cada arma es su `kind` en js/weapons/; Drones y Voceo no cambian)
 //   frenzy      barra de Frenesí (opcional; scenes/systems/frenzy.js). Al llenarse: tinte rojo,
 //               "¡FRENESÍ!" encima y más daño y cadencia durante `duration` segundos.
@@ -21,6 +26,13 @@
 //                 base               puntos para llenarla la primera vez
 //                 growPerUse, max    cada vez cuesta growPerUse puntos más, hasta max
 //                 damageMult, fireRateMult   daño y cadencia mientras dura
+//   standStill  Puesto fijo (opcional; scenes/systems/standStill.js): quieto `delay` segundos, recibe
+//               damageTakenMult del daño y sus armas disparan fireRateMult más rápido hasta que se mueve.
+//   raiseDead   Alzar caídos (opcional; scenes/systems/raiseDead.js): cada baja que no sea un jefe se
+//               levanta como esqueleto aliado con probabilidad `chance`, `max` a la vez, durante `life` s.
+//   assemble    ¡ASSEMBLE! (opcional; scenes/systems/assemble.js): cada baja suma perKill puntos; al llegar
+//               a base (+growPerUse cada vez, hasta max) se levantan `count` esqueletos a su alrededor
+//               con `hp` de vida durante `life` segundos. Barra en el HUD, como el Frenesí.
 //   sprites     gráficos del personaje en partida (sin sprites usa los de Gsosito):
 //                 folder  carpeta con personaje.png (la hoja, ver abajo) y retrato.png
 //                 rate    opcional: fotogramas por segundo al andar { down, up, side } (por defecto
@@ -73,28 +85,45 @@ export const CHARACTERS = [
     cost: 600,
     playable: true,
     mods: { meleeDamageMult: 1.5, rangedDamageMult: 0.85 },
-    frenzy: { perKill: 1, perHit: 5, base: 60, growPerUse: 20, max: 160, duration: 15, damageMult: 1.35, fireRateMult: 1.4 },
+    // duration 12 (antes 15), growPerUse 30 (antes 20), max 300 (antes 160): a final de turno se
+    // recargaba casi al instante y estaba activo casi siempre; con la tienda al máximo arrasaba
+    // (simulaciones 7/12/2026: ~12.000 bajas de noche frente a ~1.500 de Gsosito).
+    frenzy: { perKill: 1, perHit: 5, base: 60, growPerUse: 30, max: 300, duration: 12, damageMult: 1.35, fireRateMult: 1.4 },
     sprites: { folder: 'img/Player/vs' }
   },
   {
     id: 'tecnico',
     name: 'Técnico',
     title: 'Laboratorio CRA',
-    portrait: 'img/Player/gsosito/retrato.png',
-    desc: 'Experto en prototipos de armamento.',
+    desc: 'Arma inicial: Torreta automática (empieza con 2) · Puesto fijo: quieto 1 s, −25 % de daño recibido y +15 % de cadencia · Radio de recogida +50 %.',
+    startingWeapon: 'turret',
+    mods: { pickupRangeMult: 1.5, turretBonus: 1 },
+    standStill: { delay: 1, damageTakenMult: 0.75, fireRateMult: 1.15 },
     unlockedBy: 'laboratorio',
-    cost: 1200,
-    playable: false
+    // 800 (antes 1200): ya pide un logro difícil (5 evoluciones) y es un personaje de nicho.
+    cost: 800,
+    playable: true,
+    // personaje.png: hoja del usuario (164x145) recolocada al formato del juego (160x144, celdas de 32x48).
+    sprites: { folder: 'img/Player/tecnico' }
   },
   {
-    id: 'francotirador',
-    name: 'Francotirador CRA',
-    title: 'Tirador de precisión',
-    portrait: 'img/Player/gsosito/retrato.png',
-    desc: 'Un solo láser, pero bien afinado.',
+    // Personaje SECRETO: logro oculto "Navaja Suiza Táctica" (cada turno solo con el arma inicial).
+    // El NIGROMANTE: invoca operadores esqueleto (weapons/skeletons.js) y algunas bajas se levantan
+    // como esqueletos aliados (raiseDead, scenes/systems/raiseDead.js).
+    id: 'responsable_sala',
+    name: 'Responsable Sala',
+    title: 'Responsable de la Sala CRA',
+    desc: 'Arma inicial: Esqueletos (empieza con 2) · ¡ASSEMBLE!: las bajas llenan su barra y, al llenarse, se levantan 5 esqueletos a su alrededor · Alzar caídos: algunas bajas se levantan como esqueletos aliados · Vida máxima −15 %.',
+    startingWeapon: 'skeletons',
     unlockedBy: 'especialista',
     cost: 0, // premio completo de un logro muy difícil
-    playable: false
+    playable: true,
+    mods: { summonBonus: 1, maxHpMult: 0.85 },
+    // chance: probabilidad por baja (no jefes) · max: levantados a la vez · life: segundos que duran
+    raiseDead: { chance: 0.06, max: 4, life: 6 },
+    // ¡ASSEMBLE!: bajas para llenar la barra (base, +growPerUse cada vez, hasta max) y esqueletos que salen
+    assemble: { perKill: 1, base: 70, growPerUse: 25, max: 220, count: 5, life: 10, hp: 60 },
+    sprites: { folder: 'img/Player/responsable' }
   },
   {
     id: 'reponedora',
@@ -116,9 +145,18 @@ CHARACTERS.forEach(c => {
   if (!c.portrait) c.portrait = `${c.sprites.folder}/retrato.png`;
 });
 
+// Otras hojas con el mismo formato que la de un personaje (CHARACTER_SHEET) que no son personajes:
+// se cargan y animan igual (<key>_sheet y animaciones <key>_down / _up / _side).
+//   file: nombre del PNG dentro de folder (por defecto personaje.png).
+export const EXTRA_SPRITE_SETS = [
+  // Operador esqueleto que invoca el Responsable de Sala (weapons/skeletons.js).
+  { key: 'esqueleto', folder: 'img/Player/responsable', file: 'esqueleto.png' }
+];
+
 // Juegos de gráficos distintos (sin repetir), para cargarlos y crear sus animaciones.
 export function getCharacterSpriteSets() {
   const seen = new Map();
   CHARACTERS.forEach(c => { if (c.sprites && !seen.has(c.sprites.key)) seen.set(c.sprites.key, c.sprites); });
+  EXTRA_SPRITE_SETS.forEach(sp => { if (!seen.has(sp.key)) seen.set(sp.key, sp); });
   return [...seen.values()];
 }

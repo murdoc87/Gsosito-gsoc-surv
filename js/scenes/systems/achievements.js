@@ -3,15 +3,29 @@
 // La lógica (estadísticas, comprobación, recompensas y guardado) está en js/achievements.js
 // y la lista editable, en data/achievements.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=123';
-import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=123';
-import { CHARACTERS, LOCKED_PORTRAIT } from '../../data/characters.js?v=123';
+import { AudioSys } from '../../audio.js?v=165';
+import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=165';
+import { CHARACTERS, LOCKED_PORTRAIT } from '../../data/characters.js?v=165';
 import {
-  tickRun, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
+  tickRun, track, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
   isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter,
   isAchievementUnlocked, claimAchievement, claimAllAchievements, getClaimableAchievements, refreshAchievementBadge
-} from '../../achievements.js?v=123';
-import { loadMeta } from '../../meta.js?v=123';
+} from '../../achievements.js?v=165';
+import { loadMeta } from '../../meta.js?v=165';
+import { isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=165';
+
+// 3.000 en vez de 3000 (toLocaleString('es-ES') no pone el punto en números de 4 cifras).
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+
+// Descripción del personaje con sus palabras clave resaltadas en negrita y con su color (css/style.css):
+// Frenesí (Vigilante) en rojo y Puesto fijo (Técnico) en azul, como sus efectos en la partida.
+const CHAR_KEYWORDS = [
+  ['Frenesí', 'char-kw-frenzy'],
+  ['Puesto fijo', 'char-kw-stand']
+];
+function highlightCharDesc(desc) {
+  return CHAR_KEYWORDS.reduce((text, [word, cls]) => text.split(word).join(`<strong class="${cls}">${word}</strong>`), String(desc || ''));
+}
 
 const TOAST_SECONDS = 3.5;
 const CHECK_INTERVAL = 1;   // comprobación de logros durante la partida (s)
@@ -31,9 +45,13 @@ export const AchievementMethods = {
   updateAchievements(dt) {
     const st = this.player.getData('stats');
     tickRun(dt, st);
+    // "El último en salir": tiempo con la horda mortal activa.
+    if (this.hordeTier === 3) track('deadly_time', { dt });
     this._achvCheckT = (this._achvCheckT ?? CHECK_INTERVAL) - dt;
     if (this._achvCheckT <= 0) {
       this._achvCheckT = CHECK_INTERVAL;
+      // Logro oculto "Sobrecualificado": Láser, Defensa y Torreta al máximo a la vez.
+      if (st && ['laser', 'baton', 'turret'].every(id => isWeaponOwned(id, st) && isWeaponMaxed(id, st))) track('overqualified');
       this.checkAndNotifyAchievements();
     }
     this._achvSaveT = (this._achvSaveT ?? SAVE_INTERVAL) - dt;
@@ -176,13 +194,15 @@ export const AchievementMethods = {
       const a = v.ach;
       const cls = (v.unlocked ? 'is-unlocked' : (v.hiddenLocked ? 'is-hidden' : 'is-locked')) + (v.claimable ? ' is-claimable' : '');
       const name = v.hiddenLocked ? '???' : a.name;
-      const desc = v.hiddenLocked ? 'Logro oculto. Sigue jugando para descubrirlo.' : a.desc;
+      // Secretos: en lugar de la descripción, su pista (hint) si la tienen.
+      const desc = v.hiddenLocked ? (a.hint ? `🔎 ${a.hint}` : 'Logro oculto. Sigue jugando para descubrirlo.') : a.desc;
       const icon = v.hiddenLocked ? '<span class="achv-card-icon">❔</span>' : iconHtml(a.icon, 'achv-card-icon');
       const showBar = !v.unlocked && !v.hiddenLocked && v.target > 1;
       const bar = showBar
-        ? `<div class="achv-bar"><div class="achv-bar-fill" style="width:${Math.round(v.pct * 100)}%"></div><span>${Math.floor(v.value).toLocaleString('es-ES')} / ${v.target.toLocaleString('es-ES')}</span></div>`
+        ? `<div class="achv-bar"><div class="achv-bar-fill" style="width:${Math.round(v.pct * 100)}%"></div><span>${thousands(Math.floor(v.value))} / ${thousands(v.target)}</span></div>`
         : '';
-      const reward = describeReward(a.reward);
+      // secretReward: el personaje del premio sale como "???" hasta conseguir el logro.
+      const reward = describeReward(a.reward, Boolean(a.secretReward) && !v.unlocked);
       let rewardHtml = '';
       if (reward && !v.hiddenLocked) {
         rewardHtml = v.claimable
@@ -264,7 +284,7 @@ export const AchievementMethods = {
         <img class="char-portrait" src="${available ? c.portrait : LOCKED_PORTRAIT}" alt="" width="48" height="48">
         <div class="char-info">
           <div class="char-name">${unlocked ? `${c.name.toUpperCase()} · ${c.title.toUpperCase()}` : '??? · PERSONAJE BLOQUEADO'}</div>
-          <div class="char-desc">${unlocked ? c.desc : 'Consigue su logro para desbloquearlo.'}</div>
+          <div class="char-desc">${unlocked ? highlightCharDesc(c.desc) : 'Consigue su logro para desbloquearlo.'}</div>
         </div>
         ${badge}
       `;

@@ -1,16 +1,19 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=123';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=123';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=123';
-import { checkOrientation } from '../../orientation.js?v=123';
-import { formatTime } from '../../utils.js?v=123';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=123';
-import { getShift } from '../../data/shifts/index.js?v=123';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=123';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=123';
-import { clearPunchFists } from '../../weapons/punch.js?v=123';
+import { AudioSys } from '../../audio.js?v=165';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=165';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=165';
+import { checkOrientation } from '../../orientation.js?v=165';
+import { formatTime, getWorldEntityDepth } from '../../utils.js?v=165';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=165';
+import { getShift } from '../../data/shifts/index.js?v=165';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=165';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=165';
+import { clearPunchFists } from '../../weapons/punch.js?v=165';
+import { clearPciFlames } from '../../weapons/pci.js?v=165';
+import { clearTurrets } from '../../weapons/turret.js?v=165';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=165';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -123,6 +126,8 @@ export const RunMethods = {
 
     this.hideHordeBanner();
     this.clearFrenzyVisuals();
+    if (this.assembleLabel) this.assembleLabel.setVisible(false); // texto ¡ASSEMBLE! (systems/assemble.js)
+    this.clearStandStillVisuals();
     this.clearShiftBossEffects();
     this.clearBossSpeech();
   },
@@ -134,6 +139,8 @@ export const RunMethods = {
     this.kills = 0;
     this.bossKills = 0;
     this.runChapasCollected = 0;
+    this._itemDropAt = {}; // espera entre objetos del mismo tipo (combat.js → ITEM_DROPS)
+    this._finalBossClean = false; // logro oculto "Jefe sin rasguños"
     this.resetRunReport();
     this.bonusChapasEarned = 0;
     this.bossSpawnCount = 0;
@@ -142,6 +149,8 @@ export const RunMethods = {
     this.shift = getShift(this.currentLevelId);
     this.timelineIndex = 0;      // siguiente evento fijo de shift.timeline
     this.finalBossSpawned = false;
+    this.doorCall = null;        // "la puerta roja te está llamando" (releaseFinalBoss)
+    if (this._doorGlow) this._doorGlow.clear();
     this.spawnTimer = 0;
     this.nextGoldenTime = null;
     this.goldenAliveCount = 0;
@@ -158,7 +167,6 @@ export const RunMethods = {
     this.resetCorruptBossState();
 
     this.hordePendingGroups = []; // grupos de horda con retraso (delay)
-    this.postHordeMult = 1;       // presión extra tras las hordas (afterMult en data/hordes.js)
     this.hordeActiveTimer = 0;
     this.hordeTier = 0;
     this.levelCleared = false;
@@ -166,8 +174,15 @@ export const RunMethods = {
     this.victoryFireworksTimer = 0;
     this.resetMapEvents();
     this.resetFrenzy(); // barra de Frenesí del personaje elegido (systems/frenzy.js)
+    this.resetStandStill(); // Puesto fijo del personaje elegido (systems/standStill.js)
+    this.resetRaiseDead(); // Alzar caídos del personaje elegido (systems/raiseDead.js)
+    this.resetAssemble(); // barra ¡ASSEMBLE! del personaje elegido (systems/assemble.js)
     this.resetWaterTrails(); // charcos del personal de limpieza (systems/waterTrail.js)
+    this.resetSpores(); // nubes de esporas de las setas (systems/spores.js)
     clearPunchFists(this); // puños del Puñito que quedaran en el aire (weapons/punch.js)
+    clearPciFlames(this); // llamitas de la Señal PCI que quedaran en el suelo (weapons/pci.js)
+    clearTurrets(this); // torretas del Técnico (weapons/turret.js)
+    clearSkeletons(this); // esqueletos del Responsable de Sala y levantados (weapons/skeletons.js)
   },
 
   // Muestra/oculta los props del mapa exterior y activa/desactiva sus colisiones.
@@ -178,7 +193,6 @@ export const RunMethods = {
       p.setVisible(active);
       if (p.body) p.body.enable = active;
     });
-    (this.decorProps || []).forEach(img => img.setVisible(active));
   },
 
   // Detiene la partida en un estado final (GAMEOVER o VICTORY).
@@ -327,7 +341,8 @@ export const RunMethods = {
     const clearBonusChapas = 30;
     this.bonusChapasEarned = (this.bonusChapasEarned || 0) + clearBonusChapas;
     if (this.runReport) this.runReport.chapas.bonus += clearBonusChapas;
-    track('run_end', { won: true, hpPct: Math.max(0, st.hp) / st.maxHp, levelId: this.currentLevelId });
+    // scrap: chatarra recogida (sin el premio de completar el turno): logro oculto "Pobre pero honrado".
+    track('run_end', { won: true, hpPct: Math.max(0, st.hp) / st.maxHp, levelId: this.currentLevelId, scrap: this.runChapasCollected || 0 });
     this.checkAndNotifyAchievements();
     saveProgress();
     this.submitRunToPayroll(true);
@@ -405,14 +420,68 @@ export const RunMethods = {
       else this.spawnEnemy(true, false, null, null, 1, { tolcrapVariant: ev.variant || 'normal' });
     } else if (ev.type === 'finalBoss') {
       // La tecla I (?debug=1) puede haberlo sacado ya.
-      if (this.finalBossSpawned) return;
-      this.finalBossSpawned = true;
-      // Inspector de EULEN (systems/inspector.js) o un jefe de data/shiftBosses.js.
-      if (ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss);
-      else this.spawnInspectorBoss();
+      if (this.finalBossSpawned || this.doorCall) return;
+      // waitForPlayer (noche): primero "la puerta roja te está llamando"; el jefe sale al llegar tú
+      // a la puerta o a los `timeout` s (updateDoorCall).
+      if (ev.waitForPlayer && ev.spawnAt === 'shed' && this.forestShed?.sprite?.active) {
+        this.doorCall = { ev, until: this.elapsedTime + (ev.waitForPlayer.timeout || 0) };
+        this.showHordeBanner('🚪 LA PUERTA ROJA TE ESTÁ LLAMANDO 🚪', '#ef4444');
+        AudioSys.hordeAlert();
+        this.cameras.main.flash(200, 200, 30, 30, false);
+        return;
+      }
+      this.releaseFinalBoss(ev);
     } else {
       console.warn('[turno] tipo de evento desconocido:', ev);
     }
+  },
+
+  // Sale el jefe final. spawnAt: 'shed' → se abre la puerta roja de la caseta de la finca y sale (o
+  // salen, con ev.partner: primero el compañero y luego él) andando por ella.
+  releaseFinalBoss(ev) {
+    this.finalBossSpawned = true;
+    this.doorCall = null;
+    if (this._doorGlow) this._doorGlow.clear();
+    const door = ev.spawnAt === 'shed' && this.openForestShed ? this.openForestShed() : null;
+    const x = door?.x ?? null;
+    const y = door?.y ?? null;
+    const opts = { entrance: Boolean(door), delay: 0.6 };
+    // Inspector de EULEN (systems/inspector.js) o un jefe de data/shiftBosses.js.
+    if (ev.boss && ev.boss !== 'inspector') {
+      if (ev.partner) this.spawnShiftBossDuo(ev.boss, ev.partner, x, y, opts);
+      else this.spawnShiftBoss(ev.boss, x, y, opts);
+    } else {
+      this.spawnInspectorBoss();
+    }
+    if (door) this.showHordeBanner('🚪 ¡SE ABRE LA PUERTA ROJA! 🚪', '#a855f7');
+  },
+
+  // Mientras la puerta roja te llama: brillo rojo que late en la puerta; los jefes salen cuando
+  // llegas a waitForPlayer.radius px de ella, o al acabar el tiempo.
+  updateDoorCall() {
+    const call = this.doorCall;
+    const shed = this.forestShed;
+    if (!call || !shed) return;
+    // La tecla de pruebas del jefe final (debug.js) ya los ha sacado.
+    if (this.finalBossSpawned) {
+      this.doorCall = null;
+      if (this._doorGlow) this._doorGlow.clear();
+      return;
+    }
+    const w = call.ev.waitForPlayer;
+    const near = Math.hypot(this.player.x - shed.doorX, this.player.y - shed.doorY) <= w.radius;
+    if (near || this.elapsedTime >= call.until) {
+      this.releaseFinalBoss(call.ev);
+      return;
+    }
+    if (!this._doorGlow) this._doorGlow = this.add.graphics();
+    const g = this._doorGlow;
+    const k = 0.5 + 0.5 * Math.sin(this.time.now / 1000 * 5);
+    g.clear().setDepth(getWorldEntityDepth(shed.doorY, 40));
+    g.fillStyle(0xef4444, 0.12 + 0.14 * k);
+    g.fillEllipse(shed.doorX, shed.doorY - 4, 120 + 30 * k, 40 + 10 * k);
+    g.lineStyle(3, 0xef4444, 0.5 + 0.4 * k);
+    g.strokeEllipse(shed.doorX, shed.doorY - 4, 150 + 40 * k, 50 + 14 * k);
   },
 
   // Eventos de la partida por tiempo: fuegos de victoria, portal, hordas y jefes.
@@ -438,6 +507,8 @@ export const RunMethods = {
         this.runTimelineEvent(timeline[this.timelineIndex++]);
       }
       this.updateHordePendingGroups(dt);
+      this.updateDoorCall();
+      this.updatePendingShiftBosses(dt);
     }
 
     if (this.hordeActiveTimer > 0) {

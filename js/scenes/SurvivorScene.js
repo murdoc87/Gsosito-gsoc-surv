@@ -1,56 +1,65 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=123';
-import { AudioSys } from '../audio.js?v=123';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=123';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=123';
-import { loadMeta, getActiveLevels } from '../meta.js?v=123';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=123';
-import { buildAllTextures } from '../textures.js?v=123';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=123';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=123';
-import { buildShiftBossTextures } from '../shiftBossTextures.js?v=123';
-import { getParteMult } from '../data/inspector.js?v=123';
-import { FLOOR } from '../data/floor.js?v=123';
-import { ZDRINK } from '../data/powerups.js?v=123';
-import { installFrameLimiter } from '../frameLimiter.js?v=123';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=123';
-import { RunMethods } from './systems/run.js?v=123';
-import { UiMethods } from './systems/ui.js?v=123';
-import { HudMethods } from './systems/hud.js?v=123';
-import { InputMethods } from './systems/input.js?v=123';
-import { LevelUpMethods } from './systems/levelup.js?v=123';
-import { WeaponMethods } from './systems/weapons.js?v=123';
-import { CombatMethods } from './systems/combat.js?v=123';
-import { EnemyMethods } from './systems/enemies.js?v=123';
-import { BossMethods } from './systems/bosses.js?v=123';
-import { DimensionMethods } from './systems/dimension.js?v=123';
-import { CrowdMethods } from './systems/crowd.js?v=123';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=123';
-import { DebugMethods } from './systems/debug.js?v=123';
-import { FloorMethods } from './systems/floor.js?v=123';
-import { FactoryFloorMethods } from './systems/factoryFloor.js?v=123';
-import { FactoryPropMethods } from './systems/factoryProps.js?v=123';
-import { FrenzyMethods } from './systems/frenzy.js?v=123';
-import { WaterTrailMethods } from './systems/waterTrail.js?v=123';
-import { ShiftBossMethods } from './systems/shiftBosses.js?v=123';
-import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=123';
-import { PropMethods } from './systems/props.js?v=123';
-import { PuppetMethods } from './systems/puppet.js?v=123';
-import { InspectorMethods } from './systems/inspector.js?v=123';
-import { MapEventMethods } from './systems/mapEvents.js?v=123';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=123';
-import { BlackoutMethods } from './systems/eventBlackout.js?v=123';
-import { PopupEventMethods } from './systems/eventPopup.js?v=123';
-import { BossSpeechMethods } from './systems/bossSpeech.js?v=123';
-import { POPUP } from '../data/mapEvents.js?v=123';
-import { AchievementMethods } from './systems/achievements.js?v=123';
-import { BibleMethods } from './systems/bible.js?v=123';
-import { RunReportMethods } from './systems/runReport.js?v=123';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=123';
-import { applyStartingWeapon } from '../data/upgrades.js?v=123';
-import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=123';
-import { getSelectedCharacter } from '../achievements.js?v=123';
+import Phaser from '../phaser.js?v=165';
+import { AudioSys } from '../audio.js?v=165';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=165';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=165';
+import { loadMeta, getActiveLevels } from '../meta.js?v=165';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=165';
+import { buildAllTextures } from '../textures.js?v=165';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=165';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=165';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=165';
+import { getParteMult } from '../data/inspector.js?v=165';
+import { FLOOR } from '../data/floor.js?v=165';
+import { ZDRINK } from '../data/powerups.js?v=165';
+import { installFrameLimiter } from '../frameLimiter.js?v=165';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=165';
+import { RunMethods } from './systems/run.js?v=165';
+import { UiMethods } from './systems/ui.js?v=165';
+import { HudMethods } from './systems/hud.js?v=165';
+import { InputMethods } from './systems/input.js?v=165';
+import { LevelUpMethods } from './systems/levelup.js?v=165';
+import { WeaponMethods } from './systems/weapons.js?v=165';
+import { CombatMethods } from './systems/combat.js?v=165';
+import { EnemyMethods } from './systems/enemies.js?v=165';
+import { BossMethods } from './systems/bosses.js?v=165';
+import { DimensionMethods } from './systems/dimension.js?v=165';
+import { CrowdMethods } from './systems/crowd.js?v=165';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=165';
+import { DebugMethods } from './systems/debug.js?v=165';
+import { FloorMethods } from './systems/floor.js?v=165';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=165';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=165';
+import { FrenzyMethods } from './systems/frenzy.js?v=165';
+import { StandStillMethods } from './systems/standStill.js?v=165';
+import { RaiseDeadMethods } from './systems/raiseDead.js?v=165';
+import { AssembleMethods } from './systems/assemble.js?v=165';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=165';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=165';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=165';
+import { buildForestBaseTexture, buildForestPropTextures } from '../forestTextures.js?v=165';
+import { ForestFloorMethods } from './systems/forestFloor.js?v=165';
+import { ForestPropMethods } from './systems/forestProps.js?v=165';
+import { NightAmbienceMethods } from './systems/nightAmbience.js?v=165';
+import { SporeMethods } from './systems/spores.js?v=165';
+import { buildNightTextures } from '../nightTextures.js?v=165';
+import { PropMethods } from './systems/props.js?v=165';
+import { PuppetMethods } from './systems/puppet.js?v=165';
+import { InspectorMethods } from './systems/inspector.js?v=165';
+import { MapEventMethods } from './systems/mapEvents.js?v=165';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=165';
+import { BlackoutMethods } from './systems/eventBlackout.js?v=165';
+import { PopupEventMethods } from './systems/eventPopup.js?v=165';
+import { BossSpeechMethods } from './systems/bossSpeech.js?v=165';
+import { POPUP } from '../data/mapEvents.js?v=165';
+import { AchievementMethods } from './systems/achievements.js?v=165';
+import { BibleMethods } from './systems/bible.js?v=165';
+import { RunReportMethods } from './systems/runReport.js?v=165';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=165';
+import { applyStartingWeapon } from '../data/upgrades.js?v=165';
+import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=165';
+import { getSelectedCharacter } from '../achievements.js?v=165';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -84,8 +93,12 @@ export class SurvivorScene extends Phaser.Scene {
     this.load.image('corrupt_operator_img', 'img/Bosses/corrupt_operator.png');
     this.load.image('inspector_img', 'img/Bosses/inspector.png'); // Técnico Owlen (tarde)
     this.load.image('rrhh_img', 'img/Bosses/rrhh.png');           // Chicote (jefe final del día)
+    this.load.image('union_img', 'img/Bosses/director_union.png'); // Director de UNION (noche)
+    this.load.image('union_minion_img', 'img/Bosses/esbirro.png'); // Esbirro de UNION (noche)
     this.load.image('rabito_img', 'img/Bosses/rabito.png');
     this.load.image('limpiesa_img', 'img/Bosses/limpiesa.png');
+    this.load.image('anaconda_img', 'img/Bosses/anaconda.png'); // El Anaconda (noche)
+    this.load.image('ciervan_img', 'img/Bosses/deer.png');      // El Ciervan Gogh (noche)
     // Sin barrera en la mano: la barrera se dibuja aparte (la sujeta y es la misma que golpea).
     this.load.image('mantenimiento_img', 'img/Bosses/mantenimiento_sin_barrera.png');
     this.load.image('cra_white_floor_img', 'img/World/cra_white_floor.png');
@@ -96,7 +109,7 @@ export class SurvivorScene extends Phaser.Scene {
     // personaje.png: celdas iguales; ver CHARACTER_SHEET y registerCharacterSheets).
     CHARACTERS.forEach(c => { if (c.portrait) this.load.image(`portrait_${c.id}`, c.portrait); });
     getCharacterSpriteSets().forEach(sp => {
-      this.load.spritesheet(`${sp.key}_sheet`, `${sp.folder}/personaje.png`, {
+      this.load.spritesheet(`${sp.key}_sheet`, `${sp.folder}/${sp.file || 'personaje.png'}`, {
         frameWidth: CHARACTER_SHEET.cellW, frameHeight: CHARACTER_SHEET.cellH
       });
     });
@@ -128,6 +141,7 @@ export class SurvivorScene extends Phaser.Scene {
     buildAllTextures(this);
     buildInspectorTextures(this);
     buildShiftBossTextures(this); // jefes del turno de tarde (provisionales)
+    buildNightTextures(this); // animales, esporas y jefes del turno de noche (provisionales)
     this.createAnimations();
     this.initFloatingLabels();
     this.setupDebugOverlay();
@@ -170,6 +184,9 @@ export class SurvivorScene extends Phaser.Scene {
     // Nave logística (turno de tarde): suelo y obstáculos generados (js/factoryTextures.js).
     buildFactoryBaseTexture(this);
     buildFactoryPropTextures(this);
+    // Finca del VIP (turno de noche): suelo, obstáculos y caseta generados (js/forestTextures.js).
+    buildForestBaseTexture(this);
+    buildForestPropTextures(this);
 
     this.bgTile = this.add.tileSprite(0, 0, 1280, 720, groundTex)
       .setOrigin(0, 0)
@@ -291,6 +308,17 @@ export class SurvivorScene extends Phaser.Scene {
     const mods = character?.mods || {};
     stats.meleeDamageMult = mods.meleeDamageMult || 1;
     stats.rangedDamageMult = mods.rangedDamageMult || 1;
+    if (mods.pickupRangeMult) stats.pickupRange = Math.round(stats.pickupRange * mods.pickupRangeMult);
+    // Torretas extra desde el principio (el Técnico). El máximo sigue en 3 (weapons/turret.js).
+    if (mods.turretBonus && stats.turret?.enabled) stats.turret.count = (stats.turret.count || 1) + mods.turretBonus;
+    // Esqueletos extra desde el principio (el Responsable de Sala). Máximo 4 (weapons/skeletons.js).
+    if (mods.summonBonus && stats.skeletons?.enabled) stats.skeletons.count = Math.min(4, (stats.skeletons.count || 1) + mods.summonBonus);
+    // Vida máxima del personaje (el Responsable de Sala: −15 %).
+    if (mods.maxHpMult) {
+      stats.maxHp = Math.round(stats.maxHp * mods.maxHpMult);
+      stats.hp = Math.min(stats.hp, stats.maxHp);
+    }
+    stats.standStillActive = false;
     stats.frenzyTimer = 0;
     stats.frenzyDamageMult = 1;
     // Armas compradas en Armas Chang Choo Yo (data/weaponShop.js): pueden salir en el ticket. Siguen
@@ -403,6 +431,24 @@ export class SurvivorScene extends Phaser.Scene {
       sg.drawImage(p.img, p.a, 0, gw, H, dx, 0, gw, H);
       return [i * frameW, 0, frameW, H];
     });
+    // opts.tint: el dibujo entero teñido de ese color (p. ej. el Director de UNION, el dibujo de
+    // Chicote en morado). Se tiñe el lienzo, así se ve igual con WebGL y con Canvas.
+    if (opts.tint) {
+      const tg = sheet.getContext('2d');
+      const orig = document.createElement('canvas');
+      orig.width = sheet.width;
+      orig.height = sheet.height;
+      orig.getContext('2d').drawImage(sheet, 0, 0);
+      // 'color': conserva las luces y sombras del dibujo y le pone el tono y la saturación del tinte.
+      tg.globalCompositeOperation = 'color';
+      tg.globalAlpha = opts.tintStrength ?? 0.75;
+      tg.fillStyle = opts.tint;
+      tg.fillRect(0, 0, sheet.width, sheet.height);
+      tg.globalAlpha = 1;
+      tg.globalCompositeOperation = 'destination-in';
+      tg.drawImage(orig, 0, 0);
+      tg.globalCompositeOperation = 'source-over';
+    }
     this.textures.remove(texKey);
     const sheetTex = this.textures.addCanvas(texKey, sheet);
     ['front', 'side', 'back'].forEach((name, i) => sheetTex.add(name, 0, ...rects[i]));
@@ -656,11 +702,15 @@ export class SurvivorScene extends Phaser.Scene {
     this.registerEnemyImageFrames();
     this.registerPortalFrames();
     // Jefes con 3 poses (frente, lado, espaldas): Operador Corrupto e Inspector.
-    this.registerThreePoseFrames('corrupt_operator_img');
+    this.registerThreePoseFrames('corrupt_operator_img', { walk: true }); // anda entre ataques (corruptOperator.js)
     this.registerThreePoseFrames('inspector_img', { walk: true });
     this.registerThreePoseFrames('rrhh_img', { walk: true }); // Chicote
+    this.registerThreePoseFrames('union_img', { walk: true }); // Director de UNION (noche)
+    this.registerThreePoseFrames('union_minion_img', { walk: true }); // Esbirro de UNION (noche)
     this.registerThreePoseFrames('rabito_img', { walk: true }); // Rabito (mini-jefe de la tarde)
     this.registerThreePoseFrames('limpiesa_img', { walk: true }); // Técnico de limpieza (mini-jefe de la tarde)
+    this.registerThreePoseFrames('anaconda_img', { walk: true }); // El Anaconda (mini-jefe de la noche)
+    this.registerThreePoseFrames('ciervan_img', { walk: true }); // El Ciervan Gogh (mini-jefe de la noche)
     this.registerThreePoseFrames('mantenimiento_img', { walk: true }); // Jefe de mantenimiento (final de la tarde)
     // Personajes: animaciones de andar <key>_down/_up/_side y fotogramas de "quieto".
     this.registerCharacterSheets();
@@ -672,13 +722,22 @@ export class SurvivorScene extends Phaser.Scene {
       { key: 'rat2_walk', prefix: 'rat2', rate: 11 },
       { key: 'rat1_walk', prefix: 'rat1', rate: 11 },
       { key: 'thief_walk', prefix: 'thief', rate: 7 },
+      { key: 'thiefNight_walk', prefix: 'thiefNight', rate: 7 },
       { key: 'logistics_walk', prefix: 'logistics', rate: 6 },
       { key: 'foreman_walk', prefix: 'foreman', rate: 5 },
       { key: 'crow_walk', prefix: 'crow', rate: 11 },
       { key: 'eagle_walk', prefix: 'eagle', rate: 11 },
       { key: 'execSuit_walk', prefix: 'execSuit', rate: 5 },
       { key: 'forklift_walk', prefix: 'forklift', rate: 12 },
-      { key: 'cleaner_walk', prefix: 'cleaner', rate: 5 }
+      { key: 'cleaner_walk', prefix: 'cleaner', rate: 5 },
+      // Turno de noche (js/nightTextures.js)
+      { key: 'fox_walk', prefix: 'fox', rate: 11 },
+      { key: 'boar_walk', prefix: 'boar', rate: 9 },
+      { key: 'deer_walk', prefix: 'deer', rate: 9 },
+      { key: 'vulture_walk', prefix: 'vulture', rate: 8 },
+      { key: 'shroom_walk', prefix: 'shroom', rate: 6 },
+      { key: 'tractor_walk', prefix: 'tractor', rate: 8 },
+      { key: 'snake_walk', prefix: 'snake', rate: 12 } // serpientes de El Anaconda
     ];
 
     animsList.forEach(a => {
@@ -723,6 +782,8 @@ export class SurvivorScene extends Phaser.Scene {
   update(time, delta) {
     const dt = delta / 1000;
     this.updateFloorDecals();
+    // Penumbra de la finca (turno de noche): systems/nightAmbience.js.
+    this.updateNightAmbience();
     this.updateFireworks(dt);
     this.syncWorldClock();
     // Los textos flotantes siguen animándose en tickets y modales (como hacían sus tweens), no en pausa.
@@ -755,14 +816,18 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateRunReport(dt);
     if (!this.updatePlayer(st, dt)) return this.updateHUD();
     this.updateFrenzy(st, dt);
+    this.updateAssemble(dt); // ¡ASSEMBLE! del Responsable de Sala (systems/assemble.js)
     this.updateEnemySpawning(dt);
 
     const enemies = this.collectActiveEnemies();
     this.updateCrowdCollisions(enemies);
     this.updatePlayerWeapons(st, dt, enemies);
+    this.updateRaiseDead(st, dt, enemies); // esqueletos levantados (Responsable de Sala: systems/raiseDead.js)
     this.updateEnemies(time, dt, enemies);
     // Charcos del personal de limpieza (ralentizan al jugador): systems/waterTrail.js.
     this.updateWaterTrails(dt);
+    // Nubes de esporas de las setas (ralentizan y hacen daño): systems/spores.js.
+    this.updateSpores(dt);
     // Sala CRA: avisos, runas y efectos del Operador Corrupto, y su cofre (puede expulsar al jugador).
     this.updateCorruptRoom(dt);
     // Inspector de EULEN (jefe final): sellos, zonas de protocolo, marcas y efectos.
@@ -810,7 +875,7 @@ export class SurvivorScene extends Phaser.Scene {
     // y los partes del Inspector y sus marcas DENEGADO la reducen.
     this.updatePartes(st, dt);
     const speed = st.speed * (st.zdrinkTimer > 0 ? ZDRINK.speedMult : 1) *
-      getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1) * (this._waterSlowMult || 1);
+      getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1) * Math.min(this._waterSlowMult || 1, this._sporeSlowMult || 1, this._peeSlowMult || 1, this._layoffSlowMult || 1);
     // Paralizado (Técnico Owlen, "Asistencia técnica Nivel 3"): no se mueve ni dispara, pero recibe daño.
     if (st.paralyzeTimer > 0) {
       st.paralyzeTimer = Math.max(0, st.paralyzeTimer - dt);
@@ -830,6 +895,8 @@ export class SurvivorScene extends Phaser.Scene {
     }
     this.player.setVelocity(vx, vy);
     this.updateZdrink(st, dt, mx !== 0 || my !== 0);
+    // Puesto fijo (el Técnico): quieto un momento, menos daño y más cadencia (systems/standStill.js).
+    this.updateStandStill(st, dt, vx !== 0 || vy !== 0);
 
     if (this.inCraDimension && this.dimensionRoomBounds) {
       const b = this.dimensionRoomBounds;
@@ -962,7 +1029,14 @@ Object.assign(
   FactoryFloorMethods,
   PropMethods,
   FactoryPropMethods,
+  ForestFloorMethods,
+  ForestPropMethods,
+  NightAmbienceMethods,
+  SporeMethods,
   FrenzyMethods,
+  StandStillMethods,
+  RaiseDeadMethods,
+  AssembleMethods,
   WaterTrailMethods,
   ShiftBossMethods,
   PuppetMethods,

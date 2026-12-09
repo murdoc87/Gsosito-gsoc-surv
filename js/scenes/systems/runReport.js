@@ -11,11 +11,11 @@
 // El botón 📋 copia todos los datos en JSON (también salen en la consola) para pegarlos donde sea.
 // La chatarra de la partida se suma SIEMPRE con addRunChapas(cantidad, origen), haya informe o no.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=123';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=123';
-import { removeDomElement } from '../../dom.js?v=123';
-import { formatTime } from '../../utils.js?v=123';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=123';
+import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=165';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
+import { removeDomElement } from '../../dom.js?v=165';
+import { formatTime } from '../../utils.js?v=165';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=165';
 
 const REPORT_ID = 'run-report';
 const SAMPLE_EVERY = 60; // segundos entre filas de la tabla "minuto a minuto"
@@ -28,13 +28,14 @@ const SOURCE_LABELS = {
   bonus: 'Bonus de victoria'
 };
 // Daño hecho que no viene de un arma.
-const DEALT_LABELS = { bomb: '💥 Bomba', revive: '💖 Onda de Revivir', other: '❔ Otros' };
+const DEALT_LABELS = { bomb: '💥 Bomba', revive: '💖 Onda de Revivir', raise_dead: '💀 Alzar caídos', assemble: '🦸 Assemble', other: '❔ Otros' };
 
 // Nombre de cada tipo de enemigo en el informe (daño recibido por origen y bajas).
 const ENEMY_LABELS = {
-  catOrange: 'Gatos', catGray: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas grises', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones',
+  catOrange: 'Gatos', catGray: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones', thiefNight: 'Ladrones',
   logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados',
-  cleaner: 'Limpieza'
+  cleaner: 'Limpieza',
+  fox: 'Zorros', boar: 'Jabalíes', deer: 'Ciervos', vulture: 'Buitres', shroom: 'Setas', tractor: 'Tractores', snake: 'Serpientes'
 };
 
 const isDebug = () => {
@@ -139,6 +140,7 @@ export const RunReportMethods = {
   },
 
   getDamageSourceLabel(eData) {
+    if (eData.anacondaSnake) return 'Serpientes de El Anaconda';
     if (eData.isStampede) return 'Estampida (¡EVACUACIÓN!)';
     if (eData.isTolcrap) return eData.tolcrapVariant === 'heavy' ? 'Tolcrap Pesado' : 'Tolcrap';
     if (eData.isInspector) return 'Chicote';

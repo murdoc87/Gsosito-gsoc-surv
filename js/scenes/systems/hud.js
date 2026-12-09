@@ -1,11 +1,12 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=123';
-import { PARTES } from '../../data/inspector.js?v=123';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=165';
+import { PARTES } from '../../data/inspector.js?v=165';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=165';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -34,6 +35,12 @@ const HUD_BAR_SEGMENT = 10; // separación de las muescas de las barras
 const FRENZY_BAR = { x: 62, y: 60, w: 128, h: 7 };
 const FRENZY_ROW = 12;
 const FRENZY_ROWS = [0xfecaca, 0xf87171, 0xdc2626, 0xb91c1c, 0x991b1b, 0x7f1d1d, 0x450a0a];
+// La misma barra sirve para el ¡ASSEMBLE! del Responsable de Sala (systems/assemble.js), en morado.
+// Un personaje solo tiene una de las dos.
+const CHARACTER_BARS = {
+  frenzy: { label: 'FRENESÍ', rows: FRENZY_ROWS, bg: 0x1c0a0a, text: '#fca5a5', textActive: '#ff4d4d', border: 0xff4d4d },
+  assemble: { label: 'ASSEMBLE', rows: [0xede9fe, 0xc4b5fd, 0xa78bfa, 0x8b5cf6, 0x7c3aed, 0x6d28d9, 0x2e1065], bg: 0x140a1f, text: '#c4b5fd', textActive: '#ede9fe', border: 0xa78bfa }
+};
 const HP_ROWS = [0xfecaca, 0xf87171, 0xef4444, 0xef4444, 0xdc2626, 0xdc2626, 0xb91c1c, 0x991b1b, 0x7f1d1d];
 const XP_ROWS = [0xe0f2fe, 0x7dd3fc, 0x38bdf8, 0x38bdf8, 0x0ea5e9, 0x0284c7, 0x2563eb, 0x1d4ed8, 0x1e3a8a];
 
@@ -181,6 +188,18 @@ export const HudMethods = {
       fontSize: '10px',
       color: '#ffffff'
     }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+
+    // Segunda barra (jefes en pareja: el Director de UNION y su esbirro), encima de la primera.
+    this.bossHud2NameText = this.add.text(0, 0, '', {
+      ...hudInfoStyle,
+      fontSize: '12px',
+      color: '#e9d5ff'
+    }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+    this.bossHud2HpText = this.add.text(0, 0, '', {
+      ...fontStyle,
+      fontSize: '10px',
+      color: '#ffffff'
+    }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
   },
 
   // Huecos de armas y pasivas: un Graphics para los marcos y, por hueco, un texto con el icono y
@@ -234,6 +253,7 @@ export const HudMethods = {
     const g = this.hudSlotPulseGraphics;
     if (!g) return;
     g.clear();
+    this.drawHudSlotCooldowns();
     if (!this.hudReadySlots.length) return;
     const t = (this.time.now || 0) / 1000;
     const k = 0.5 + 0.5 * Math.sin(t * 6);
@@ -244,6 +264,28 @@ export const HudMethods = {
       g.strokeRect(it.sx - 1, it.sy - 1, size + 2, size + 2);
       g.lineStyle(1, 0xffffff, 0.25 * k);
       g.strokeRect(it.sx - 2.5, it.sy - 2.5, size + 5, size + 5);
+    });
+  },
+
+  // Espera de las armas que la tienen (ficha con hudCooldown, p. ej. la Torreta): un velo oscuro
+  // tapa el hueco desde arriba y baja a medida que se recarga. Por encima de los iconos.
+  drawHudSlotCooldowns() {
+    const g = this.hudSlotCdGraphics || (this.hudSlotCdGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 3));
+    g.clear();
+    if (!this.hudSlotItems || !this.isInActiveRun()) return;
+    const st = this.player?.getData('stats');
+    const size = HUD_SLOTS.size;
+    this.hudSlotItems.forEach(it => {
+      if (!it.weaponId) return;
+      const w = WEAPON_BY_ID.get(it.weaponId);
+      if (!w || typeof w.hudCooldown !== 'function') return;
+      const k = w.hudCooldown(this, st);
+      if (!(k > 0)) return;
+      const h = Math.round(size * k);
+      g.fillStyle(0x000000, 0.62);
+      g.fillRect(it.sx, it.sy, size, h);
+      g.fillStyle(0xf59e0b, 0.9);
+      g.fillRect(it.sx, it.sy + h, size, 1); // línea del nivel de carga
     });
   },
 
@@ -263,6 +305,8 @@ export const HudMethods = {
     const size = HUD_SLOTS.size;
     this.hudSlotItems.forEach(it => {
       const info = it.kind === 'weapon' ? weapons[wi++] : passives[pi++];
+      // Arma de este hueco (para el indicador de espera: drawHudSlotPulse)
+      it.weaponId = it.kind === 'weapon' && info ? info.id : null;
       const colors = SLOT_COLORS[it.kind];
       // Sombra + fondo
       g.fillStyle(0x000000, 0.55);
@@ -287,7 +331,7 @@ export const HudMethods = {
           it.iconImg.setTexture(info.iconKey).setDisplaySize(16, 16).setVisible(true);
           it.icon.setVisible(false);
         } else {
-          it.icon.setText(info.icon).setVisible(true);
+          it.icon.setText(info.icon).setColor(info.iconColor || '#ffffff').setVisible(true);
           it.iconImg.setVisible(false);
         }
         const label = info.evolved ? 'EVO' : (info.maxed ? 'MAX' : String(info.level));
@@ -485,7 +529,8 @@ export const HudMethods = {
     });
   },
 
-  // Barra de Frenesí: se llena en rojo oscuro; activa, se vacía con el tiempo y late en rojo vivo.
+  // Barra del personaje (Frenesí o ¡ASSEMBLE!): se llena con las bajas; el Frenesí activo se vacía
+  // con el tiempo y late. fz.kind elige textos y colores (CHARACTER_BARS); fz.flash: parpadeo blanco.
   drawFrenzyBar(g, fz, now) {
     if (!this.hudFrenzyText) {
       this.hudFrenzyText = this.add.text(10, FRENZY_BAR.y - 3, 'FRENESÍ', {
@@ -500,25 +545,34 @@ export const HudMethods = {
     }
     this.hudFrenzyText.setVisible(Boolean(fz));
     if (!fz) return;
+    const look = CHARACTER_BARS[fz.kind] || CHARACTER_BARS.frenzy;
+    if (this.hudFrenzyText.text !== look.label) this.hudFrenzyText.setText(look.label);
     const { x, y, w, h } = FRENZY_BAR;
     g.fillStyle(0x000000, 0.75);
     g.fillRect(x - 2, y - 2, w + 4, h + 4);
-    g.fillStyle(0x1c0a0a, 1);
+    g.fillStyle(look.bg, 1);
     g.fillRect(x, y, w, h);
+    if (fz.flash) {
+      // Recién disparado (¡ASSEMBLE!): la barra entera en blanco un momento.
+      g.fillStyle(0xffffff, 0.9);
+      g.fillRect(x, y, w, h);
+      this.hudFrenzyText.setColor(look.textActive);
+      return;
+    }
     const fillW = Math.round(w * Math.max(0, Math.min(1, fz.ratio)));
     const pulse = fz.active ? 0.75 + 0.25 * Math.sin(now * 0.02) : (fz.ratio >= 0.85 ? 0.8 + 0.2 * Math.sin(now * 0.012) : 1);
     for (let r = 0; r < h; r++) {
-      g.fillStyle(FRENZY_ROWS[Math.min(FRENZY_ROWS.length - 1, r)], fz.active ? pulse : 0.85 * pulse);
+      g.fillStyle(look.rows[Math.min(look.rows.length - 1, r)], fz.active ? pulse : 0.85 * pulse);
       g.fillRect(x, y + r, fillW, 1);
     }
     // Muescas cada 16 px
     g.fillStyle(0x000000, 0.35);
     for (let nx = x + 16; nx < x + fillW; nx += 16) g.fillRect(nx, y, 1, h);
     if (fz.active) {
-      g.lineStyle(1, 0xff4d4d, 0.5 + 0.5 * Math.sin(now * 0.02));
+      g.lineStyle(1, look.border, 0.5 + 0.5 * Math.sin(now * 0.02));
       g.strokeRect(x - 2, y - 2, w + 4, h + 4);
     }
-    this.hudFrenzyText.setColor(fz.active ? '#ff4d4d' : '#fca5a5');
+    this.hudFrenzyText.setColor(fz.active ? look.textActive : look.text);
   },
 
   updateHUD() {
@@ -572,9 +626,9 @@ export const HudMethods = {
       }
     }
 
-    // --- Frenesí (solo personajes con frenzy en data/characters.js; systems/frenzy.js) ---
+    // --- Frenesí o ¡ASSEMBLE! (personajes con frenzy / assemble en data/characters.js) ---
     // Barra fina bajo el panel; lo que va debajo (bajas, chatarra...) baja FRENZY_ROW px.
-    const fz = this.isInActiveRun() ? this.getFrenzyHudState(st) : null;
+    const fz = this.isInActiveRun() ? (this.getFrenzyHudState(st) || this.getAssembleHudState()) : null;
     const yo = fz ? FRENZY_ROW : 0;
     this.drawFrenzyBar(g, fz, now);
 
@@ -695,28 +749,53 @@ export const HudMethods = {
     g.clear();
 
     const bossData = this.isInActiveRun() ? this.getActiveBossForHUD() : null;
+    // Jefes en pareja (systems/shiftBosses.js, duo): si la pareja sigue viva, su barra va encima.
+    const partner = bossData?.duoPartner;
+    const partnerData = partner && partner.active ? partner.getData('enemy') : null;
+    const second = partnerData && partnerData.hp > 0 ? partnerData : null;
 
     if (!bossData) {
       this.bossHudNameText.setVisible(false);
       this.bossHudHpText.setVisible(false);
+      this.bossHud2NameText?.setVisible(false);
+      this.bossHud2HpText?.setVisible(false);
       this.updateBossSpeech(null);
       return;
     }
 
-    const barW = Math.min(440, this.scale.width - 60);
     const barH = 16;
-    const barX = Math.round((this.scale.width - barW) / 2);
     const barY = this.scale.height - 30;
+    // En pareja, orden fijo (duoIndex): la del que salió primero, abajo.
+    const [low, high] = second && (bossData.duoIndex || 0) > (second.duoIndex || 0) ? [second, bossData] : [bossData, second];
+    this.drawBossHudBar(g, low, barY, barH, this.bossHudNameText, this.bossHudHpText);
+    let topY = barY;
+    if (high && this.bossHud2NameText) {
+      topY = barY - 40;
+      this.drawBossHudBar(g, high, topY, barH, this.bossHud2NameText, this.bossHud2HpText);
+    } else {
+      this.bossHud2NameText?.setVisible(false);
+      this.bossHud2HpText?.setVisible(false);
+    }
+    // Bocadillo de lo que dice el jefe (systems/bossSpeech.js), encima de la barra.
+    this.updateBossSpeech(topY);
+  },
+
+  // Una barra de vida de jefe (con su nombre encima y la vida dentro). Con el aura encendida
+  // (eData.auraColor: dúo final), el marco va de ese color.
+  drawBossHudBar(g, bossData, barY, barH, nameText, hpText) {
+    const barW = Math.min(440, this.scale.width - 60);
+    const barX = Math.round((this.scale.width - barW) / 2);
     const pct = Math.max(0, Math.min(1, bossData.hp / bossData.maxHp));
+    const enraged = bossData.empowered;
 
     g.fillStyle(0x090d14, 0.92);
     g.fillRect(barX - 3, barY - 3, barW + 6, barH + 6);
-    g.lineStyle(1.5, 0xc084fc, 1);
+    g.lineStyle(enraged ? 2.5 : 1.5, enraged ? (bossData.auraColor ?? 0xc084fc) : 0xc084fc, 1);
     g.strokeRect(barX - 3, barY - 3, barW + 6, barH + 6);
 
     g.fillStyle(0x3b0764, 1);
     g.fillRect(barX, barY, barW, barH);
-    g.fillStyle(0xa855f7, 1);
+    g.fillStyle(enraged && bossData.auraColor === 0xef4444 ? 0xdc2626 : 0xa855f7, 1);
     g.fillRect(barX, barY, Math.round(barW * pct), barH);
 
     g.fillStyle(0xd8b4fe, 0.35);
@@ -728,18 +807,15 @@ export const HudMethods = {
       g.fillRect(barX + Math.round(barW * 0.5) - 1, barY - 3, 2, barH + 6);
     }
 
-    const bossTitle = bossData.name || 'JEFE PERIMETRAL';
-    this.bossHudNameText
+    nameText
       .setPosition(this.scale.width / 2, barY - 5)
-      .setText(bossTitle)
+      .setText(bossData.name || 'JEFE PERIMETRAL')
       .setVisible(true);
 
-    this.bossHudHpText
+    hpText
       .setPosition(this.scale.width / 2, barY + barH / 2)
       .setText(`${Math.ceil(bossData.hp)} / ${bossData.maxHp}`)
       .setVisible(true);
-    // Bocadillo de lo que dice el jefe (systems/bossSpeech.js), encima de la barra.
-    this.updateBossSpeech(barY);
   },
 
   // Objetivo al que apunta la brújula: cofre de jefe > puerta de salida > portal.
@@ -758,6 +834,12 @@ export const HudMethods = {
     }
     if (this.levelCleared && this.exitDoorPos && this.exitDoorSprite && this.exitDoorSprite.active) {
       return { x: this.exitDoorSprite.x, y: this.exitDoorSprite.y, color: 0xfacc15, halfH: this.exitDoorSprite.displayHeight / 2 };
+    }
+    // Finca (turno de noche): mientras "la puerta roja te está llamando" (systems/run.js, doorCall),
+    // flecha ROJA a la caseta. Cuando salen los jefes ya no hace falta: van a por ti.
+    const shed = this.forestShed;
+    if (this.doorCall && shed && shed.sprite?.active && !this.levelCleared && !this.inCraDimension) {
+      return { x: shed.doorX, y: shed.doorY - 60, color: 0xef4444, halfH: 60 };
     }
     const portal = this.dimensionPortalSprite;
     if (this.dimensionPortalSpawned && portal && portal.active && portal.visible) {

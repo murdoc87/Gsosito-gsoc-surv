@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=123';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=123';
-import { isShopWeapon } from './weaponShop.js?v=123';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=165';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=165';
+import { isShopWeapon } from './weaponShop.js?v=165';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -55,8 +55,12 @@ export const PASSIVE_UPGRADES = [
   {
     id: 'maxhp',
     maxLevel: 5,
-    icon: '❤️',
-    title: 'Blindaje Reforzado',
+    // Cruz roja: no hay emoji, así que es el símbolo ✚ en rojo (estilo .icon-red-cross en
+    // style.css). En el HUD (texto del juego, no HTML) se usa hudIcon con el color hudColor.
+    icon: '<span class="icon-red-cross">✚</span>',
+    hudIcon: '✚',
+    hudColor: '#ef4444',
+    title: 'Restauración',
     desc: '+25 salud máxima y recupera 25 de salud',
     // Antes curaba por completo: con 5 niveles eran 5 botiquines gratis.
     apply: (p) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }
@@ -204,7 +208,11 @@ export function getWeaponSlotInfo(weaponId, stats) {
 export function getPassiveSlotInfo(upgId, stats) {
   const upg = UPGRADE_BY_ID.get(upgId);
   const level = Number(stats?.upgradeCounts?.[upgId]) || 0;
-  return { id: upgId, icon: upg?.icon || '?', name: upg?.title || upgId, level, maxed: Boolean(upg?.maxLevel && level >= upg.maxLevel) };
+  // hudIcon / hudColor: para iconos que en HTML llevan estilo (p. ej. la cruz roja de Restauración).
+  return {
+    id: upgId, icon: upg?.hudIcon || upg?.icon || '?', iconColor: upg?.hudColor || null,
+    name: upg?.title || upgId, level, maxed: Boolean(upg?.maxLevel && level >= upg.maxLevel)
+  };
 }
 
 // ¿Se puede ofrecer esta mejora en el ticket?

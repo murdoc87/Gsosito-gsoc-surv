@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=123';
-import { AudioSys } from '../audio.js?v=123';
-import { HUD_BASE_DEPTH } from '../utils.js?v=123';
+import Phaser from '../phaser.js?v=165';
+import { AudioSys } from '../audio.js?v=165';
+import { HUD_BASE_DEPTH } from '../utils.js?v=165';
 
 const ICON = '📡';
 
@@ -14,6 +14,10 @@ const ICON = '📡';
 //   dim        oscurecimiento de la pantalla (0-1) y su duración: sutil, para no desorientar
 //              (antes, un fundido a casi negro de toda la pantalla)
 const BLACKOUT = { cooldown: 20, maxStun: 2.5, screenPad: 40, dim: 0.18, dimMs: 260 };
+
+// Pérdida de comunicación (sin evolucionar): solo aturde a enemigos a menos de COMM_RANGE px del
+// jugador (× Sentidos). Antes elegía al azar entre TODOS los del mapa, también fuera de la pantalla.
+const COMM_RANGE = 300;
 
 // Aturde a un enemigo. Devuelve false si no se ha podido (Operador Corrupto inmune).
 function stunEnemy(scene, target, baseStun, showText) {
@@ -36,10 +40,17 @@ function stunEnemy(scene, target, baseStun, showText) {
 
 function fireCommLossAttack(scene, st, enemies) {
   const cl = st.commLoss;
+  const px = scene.player.x;
+  const py = scene.player.y;
+  const range = COMM_RANGE * (st.areaMult || 1);
+  const maxSq = range * range;
   const candidates = enemies.filter(e => {
     if (!e.active) return false;
     const d = e.getData('enemy');
-    return d && d.hp > 0;
+    if (!d || d.hp <= 0) return false;
+    const dx = e.x - px;
+    const dy = e.y - py;
+    return dx * dx + dy * dy <= maxSq;
   });
   if (candidates.length === 0) return;
 

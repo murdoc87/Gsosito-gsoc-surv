@@ -3,7 +3,14 @@
 // El organizador está en scenes/systems/mapEvents.js; cada evento, en su propio archivo
 // (scenes/systems/eventEvacuation.js, scenes/systems/eventPopup.js...).
 
-// Cuándo puede salir cada evento lo decide el guion de cada turno (mapEvents en js/data/shifts/).
+// Cuántos eventos salen, cuáles y entre qué segundos lo decide el guion de cada turno (mapEvents en
+// js/data/shifts/; formato explicado en js/data/shifts/index.js). Se sortea al empezar cada partida:
+// no se sabe cuándo saldrán ni cuántos.
+
+// Segundos que dura, más o menos, el combate con un jefe (los eventos no caen en ese rato).
+export const EVENT_BOSS_FIGHT = 60;
+// Segundos que dura, más o menos, una horda (los eventos la evitan, salvo con `chaos`).
+export const EVENT_HORDE_SPAN = 30;
 
 // Segundos mínimos entre dos eventos (nunca hay dos a la vez).
 export const MIN_EVENT_GAP = 25;
@@ -39,15 +46,15 @@ export const EVACUATION = {
   minLead: 420
 };
 
-// ¡CORTE DE LUZ!: se va la luz unos segundos. La pantalla se oscurece (sin llegar a negro: molesta,
-// pero se sigue viendo algo) salvo un círculo de visión alrededor del jugador. Las luces parpadean
-// al irse y al volver.
+// ¡CORTE DE LUZ!: se va la luz unos segundos. La pantalla se oscurece casi del todo salvo un círculo
+// de visión alrededor del jugador (que no se pierde: no desorienta). Las luces parpadean al irse y
+// al volver.
 export const BLACKOUT = {
   duration: 10,     // segundos que dura, parpadeos incluidos
   flicker: 0.7,     // segundos de parpadeo al irse y al volver la luz
   radius: 105,      // radio (px) del círculo que se ve con total claridad...
-  softRadius: 230,  // ...y donde ya está oscuro del todo (entre los dos, se difumina)
-  alpha: 0.72       // oscuridad fuera del círculo (0 = nada, 1 = negro)
+  softRadius: 200,  // ...y donde ya está oscuro del todo (entre los dos, se difumina). Antes 230.
+  alpha: 0.9        // oscuridad fuera del círculo (0 = nada, 1 = negro). Antes 0,72: se veía demasiado.
 };
 
 // POP-UP GILI-VISION: una ventana que tapa casi toda la pantalla. Mientras está abierta todo se

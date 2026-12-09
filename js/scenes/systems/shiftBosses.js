@@ -9,11 +9,12 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=123';
-import { getShiftToughness } from '../../data/shifts/index.js?v=123';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN } from '../../utils.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=165';
+import { STAR_KEYS } from '../../nightTextures.js?v=165';
+import { getShiftToughness } from '../../data/shifts/index.js?v=165';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=165';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -22,6 +23,15 @@ const OVER_DEPTH = getWorldEntityDepth(WORLD_Y_SPAN, 20000);
 const SHOCK_COLOR = 0xfacc15; // descarga del Técnico de limpieza
 const TAU = Math.PI * 2;
 const SCRAP_KEYS = ['scrap_nut', 'scrap_bolt', 'scrap_gear', 'scrap_plate', 'scrap_hubcap'];
+// Ataques de embestida: el jefe se mueve durante el ataque (no se le para al empezar).
+const CHARGES = new Set(['bull', 'lunge', 'gore', 'sketch', 'rampage']);
+// Colores del Bote de pintura (El Ciervan Gogh).
+const FILL_COLORS = [0x3b82f6, 0xfacc15, 0xef4444, 0x22c55e, 0xec4899];
+// Salida por la puerta roja (jefe final de la noche): segundos que tarda y px que baja.
+const ENTRANCE_TIME = 1.2;
+const ENTRANCE_DIST = 70;
+// Meadita de El Anaconda: segundos que tarda el chorro en cortarse (se recoge desde el jefe).
+const STREAM_CUT = 0.15;
 // Bandera de España para la trayectoria de la embestida: rojo, amarillo (el doble de ancho) y rojo.
 const FLAG_BANDS = [[-0.5, -0.25, 0xc60b1e], [-0.25, 0.25, 0xffc400], [0.25, 0.5, 0xc60b1e]];
 
@@ -37,15 +47,28 @@ function angleDiff(a, b) {
   return d;
 }
 
+// Mancha irregular (Bote de pintura): contorno de radio r que ondula según la semilla.
+function blobPoints(x, y, r, seed) {
+  const pts = [];
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * TAU;
+    const k = 1 + 0.14 * Math.sin(3 * a + seed) + 0.08 * Math.sin(5 * a + seed * 2.3);
+    pts.push({ x: x + Math.cos(a) * r * k, y: y + Math.sin(a) * r * k * 0.85 });
+  }
+  return pts;
+}
+
 export const ShiftBossMethods = {
   // ---------------------------------------------------------------------------
   // APARICIÓN Y LIMPIEZA
   // ---------------------------------------------------------------------------
-  spawnShiftBoss(id, x = null, y = null) {
+  // opts.entrance: sale andando por una puerta (baja ENTRANCE_DIST px; mientras, ni ataca ni recibe daño).
+  spawnShiftBoss(id, x = null, y = null, opts = {}) {
     const cfg = SHIFT_BOSSES[id];
     if (!cfg) { console.warn('[jefes] no existe el jefe', id); return null; }
     const pos = (typeof x === 'number' && typeof y === 'number') ? { x, y } : this.computeCutOffSpawnPosition(0, 1);
-    const diff = 1 + this.elapsedTime / 270;
+    // Vida según el nivel del jugador al aparecer (utils.js → getBossHpScale).
+    const diff = getBossHpScale(this.player?.getData('stats')?.level);
     // Con imagen de 3 poses (cfg.sprite), se anima como el Inspector; si no, el gráfico provisional.
     const useSprite = Boolean(cfg.sprite && this.hasValidTexture(cfg.sprite.texture) && this.textures.get(cfg.sprite.texture).has('front'));
     const boss = useSprite
@@ -88,7 +111,7 @@ export const ShiftBossMethods = {
       const fh = boss.frame.height;
       const r = Math.round(fh * (cfg.sprite.bodyRadius || 0.2));
       const img = this.setupBossPuppet(boss, eData, cfg.sprite.texture, true, {
-        scale: 1,
+        scale: cfg.sprite.scale || 1,
         bodyCircle: [r, Math.round(fw / 2 - r), Math.round(fh * 0.72 - r)]
       });
       eData.puppet = img;
@@ -97,15 +120,128 @@ export const ShiftBossMethods = {
       const held = hb ? this.add.image(boss.x, boss.y, 'boss_barrier_arm').setOrigin(0.03, 0.5) : null;
       this._sb.puppets.push({ boss, img, held, hb });
     }
+    // Tinte (p. ej. el Director de UNION, morado). baseTint: vuelve tras el parpadeo de golpe; la
+    // marioneta copia el tinte del sprite.
+    if (cfg.tint != null) {
+      boss.setTint(cfg.tint);
+      boss.getData('enemy').baseTint = cfg.tint;
+    }
+    // Cuerpo en segmentos que siguen a la cabeza (El Anaconda): solo se dibuja, no choca.
+    if (cfg.segments) {
+      const sg = cfg.segments;
+      const imgs = [];
+      for (let i = 0; i < sg.count; i++) {
+        const k = 1 - (i / sg.count) * (1 - (sg.tailScale || 0.5));
+        imgs.push(this.add.image(boss.x, boss.y, sg.texture).setScale((cfg.scale || 1) * k));
+      }
+      this._sb.chains.push({ boss, imgs, trail: [{ x: boss.x, y: boss.y }], spacing: sg.spacing });
+    }
+    // Aura que late a sus pies (cfg.aura; el dúo final la cambia al empoderarse).
+    if (cfg.aura != null) boss.getData('enemy').auraColor = cfg.aura;
+    if (opts.entrance) boss.getData('enemy').entranceT = ENTRANCE_TIME;
+    // Logro oculto "Jefe sin rasguños": se vigila desde que aparece el jefe final (en pareja, desde
+    // el primero: el segundo no lo vuelve a poner a true).
+    if (cfg.final && !opts.keepClean) this._finalBossClean = true;
     this.lastHitBossSprite = boss;
     AudioSys.hordeAlert();
-    this.addFloatingText(this.player.x, this.player.y - 38, cfg.announce, '#facc15');
+    if (!opts.quiet) this.addFloatingText(this.player.x, this.player.y - 38, opts.announce || cfg.announce, '#facc15');
     return boss;
+  },
+
+  // Jefe con pareja (dúo final de la noche): sale `partnerId` y luego `id` (opts.delay s después,
+  // con el reloj de la partida) y quedan enlazados (eData.duoPartner).
+  spawnShiftBossDuo(id, partnerId, x, y, opts = {}) {
+    this.ensureShiftBossFx();
+    const first = this.spawnShiftBoss(partnerId, x, y, { ...opts, announce: SHIFT_BOSSES[id]?.duoAnnounce });
+    // duoIndex: orden fijo de las barras de vida (la del primero, abajo).
+    const link = (second) => {
+      if (!first || !second) return;
+      Object.assign(first.getData('enemy'), { duoPartner: second, duoIndex: 0 });
+      Object.assign(second.getData('enemy'), { duoPartner: first, duoIndex: 1 });
+    };
+    const secondOpts = { ...opts, keepClean: true, quiet: true };
+    if (opts.delay > 0) this._sb.pending.push({ t: opts.delay, id, x, y, opts: secondOpts, then: link });
+    else link(this.spawnShiftBoss(id, x, y, secondOpts));
+    return first;
+  },
+
+  // ¿Sigue vivo el otro jefe de la pareja?
+  isDuoPartnerAlive(eData) {
+    const p = eData && eData.duoPartner;
+    if (p && p.active && p.getData('enemy')?.hp > 0) return true;
+    // El segundo aún no ha salido de la puerta (spawnShiftBossDuo con delay).
+    return Boolean(eData?.shiftBoss && this._sb?.pending.length && SHIFT_BOSSES[eData.shiftBoss]?.duo);
+  },
+
+  // Jefes que esperan para salir (spawnShiftBossDuo). Desde updateRunEvents.
+  updatePendingShiftBosses(dt) {
+    const list = this._sb?.pending;
+    if (!list || !list.length) return;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      p.t -= dt;
+      if (p.t > 0) continue;
+      list.splice(i, 1);
+      const boss = this.spawnShiftBoss(p.id, p.x, p.y, p.opts);
+      if (p.then) p.then(boss);
+    }
+  },
+
+  // Al morir uno de la pareja (combat.js): sin cofre ni victoria; suelta experiencia y el otro se
+  // empodera.
+  onDuoBossDefeated(x, y, eData) {
+    const xpDrop = this.rollXpTierDrop(eData);
+    const gem = this.gems.create(x, y, 'bolt').setDepth(getWorldEntityDepth(y, -5)).setTint(xpDrop.tint).setScale(xpDrop.scale);
+    gem.setData('gem', { type: 'xp_tier', tier: xpDrop.tier, value: xpDrop.value });
+    this.cameras.main.shake(260, 0.01);
+    this._sb.rings.push({ x, y, r0: 10, r1: 120, t: 0, dur: 0.5, color: eData.auraColor ?? 0xa855f7 });
+    const partner = eData.duoPartner;
+    if (partner && partner.active) this.empowerShiftBoss(partner);
+  },
+
+  // El que queda de la pareja: se cura, crece, va más rápido y cambia de ataques (cfg.duo.empowered).
+  empowerShiftBoss(boss) {
+    const eData = boss.getData('enemy');
+    const cfg = SHIFT_BOSSES[eData?.shiftBoss];
+    const emp = cfg?.duo?.empowered;
+    if (!emp || eData.empowered) return;
+    this.cancelShiftBossAction(boss, eData);
+    eData.empowered = true;
+    const ai = eData.ai;
+    ai.phase = 2;          // (no vuelve a avisar de "¡SE HA CABREADO!")
+    ai.index = 0;
+    ai.gap = 1.0;
+    ai.rareAt = this.elapsedTime + (emp.rare?.first ?? 8);
+    eData.speed = pick(cfg.speed, 1) * (emp.speedMult || 1);
+    eData.gapMult = emp.gapMult || 1;
+    if (emp.aura != null) eData.auraColor = emp.aura;
+    if (emp.unstoppable) { eData.unstoppable = true; eData.stunTimer = 0; eData.slowTimer = 0; }
+    // Crece (también su círculo de colisión, que va con la escala del sprite).
+    const k = emp.scale || 1;
+    eData.scale = (eData.scale || 1) * k;
+    if (eData.puppetState) {
+      eData.puppetState.baseScale *= k;
+      boss.setScale(eData.puppetState.baseScale);
+    } else {
+      boss.setScale(boss.scaleX * k);
+    }
+    // Se cura
+    const heal = Math.round(eData.maxHp * (emp.heal || 0));
+    eData.hp = Math.min(eData.maxHp, eData.hp + heal);
+    if (heal > 0) this.addFloatingText(boss.x, boss.y - boss.displayHeight / 2 - 16, `+${heal} 💚`, '#4ade80');
+    const [r, g, b] = emp.flash || [168, 85, 247];
+    this.cameras.main.flash(260, r, g, b, false);
+    this.cameras.main.shake(300, 0.01);
+    this._sb.rings.push({ x: boss.x, y: boss.y, r0: 20, r1: 160, t: 0, dur: 0.6, color: eData.auraColor ?? 0xa855f7 });
+    if (eData.puppet) this.puppetPop(eData, 0.3);
+    AudioSys.hordeAlert();
+    this.bossSay(boss, emp.announce, '#f87171');
+    this.lastHitBossSprite = boss;
   },
 
   ensureShiftBossFx() {
     if (this._sb) return;
-    this._sb = { tele: [], bolts: [], drops: [], swings: [], tools: [], puppets: [], rings: [], skel: null };
+    this._sb = { tele: [], bolts: [], drops: [], swings: [], tools: [], puppets: [], rings: [], chains: [], streams: [], jets: [], stains: [], clones: [], pending: [], skel: null };
     this._sbGround = this.add.graphics().setDepth(GROUND_DEPTH);
     this._sbAir = this.add.graphics().setDepth(AIR_DEPTH);
     this._sbOver = this.add.graphics().setDepth(OVER_DEPTH);
@@ -120,7 +256,18 @@ export const ShiftBossMethods = {
     sb.tele.forEach(t => { if (t.bucket?.img) t.bucket.img.destroy(); if (t.bomb?.img) t.bomb.img.destroy(); });
     sb.puppets.forEach(p => { if (p.img) p.img.destroy(); if (p.held) p.held.destroy(); });
     sb.puppets.length = 0;
+    sb.chains.forEach(ch => ch.imgs.forEach(im => im.destroy()));
+    sb.chains.length = 0;
     sb.tele.length = 0; sb.bolts.length = 0; sb.drops.length = 0; sb.rings.length = 0;
+    sb.streams.length = 0; sb.jets.length = 0;
+    sb.stains.length = 0; sb.pending.length = 0;
+    sb.clones.forEach(c => c.img && c.img.destroy());
+    sb.clones.length = 0;
+    this.clearChargeGhosts();
+    this._peeSlowMult = 1;
+    this._peeSlowT = 0;
+    this._layoffSlowMult = 1;
+    this._layoffSlowT = 0;
     sb.swings.forEach(w => { if (w.hand) w.hand.owner.swinging = false; });
     sb.swings.length = 0; sb.tools.length = 0;
     this.endSkeletonShock();
@@ -130,11 +277,23 @@ export const ShiftBossMethods = {
     this._sbArm.setVisible(false);
   },
 
+  // Despido masivo (Director de UNION): una carta te deja a `mult` de tu velocidad `time` s (otra
+  // carta lo renueva). Lo llama onEnemyProjectileHit (combat.js) con el `slow` del proyectil.
+  applyLayoffSlow(slow) {
+    const fresh = !(this._layoffSlowT > 0);
+    this._layoffSlowMult = slow.mult;
+    this._layoffSlowT = slow.time;
+    this._layoffSlowDur = slow.time;
+    if (fresh) this.addFloatingText(this.player.x, this.player.y - 46, slow.text || '📄 ¡DESPEDIDO!', '#cbd5e1');
+  },
+
   // Si lo aturden, cancela el ataque en curso (las zonas ya marcadas siguen).
   cancelShiftBossAction(boss, eData) {
     const ai = eData.ai;
     if (!ai || !ai.action) return;
-    if (ai.action.type === 'bull') eData.damage = eData.baseDamage;
+    if (CHARGES.has(ai.action.type)) eData.damage = eData.baseDamage;
+    // La Meadita se corta si lo aturden.
+    if (this._sb) this._sb.streams = this._sb.streams.filter(s => s.boss !== boss);
     // La descarga cancelada no deja su círculo de aviso.
     if (ai.action.tele && this._sb) {
       const i = this._sb.tele.indexOf(ai.action.tele);
@@ -150,6 +309,17 @@ export const ShiftBossMethods = {
   updateShiftBossAI(boss, eData, dt) {
     const cfg = SHIFT_BOSSES[eData.shiftBoss];
     const ai = eData.ai;
+    // Saliendo por la puerta: baja andando, sin atacar.
+    if (eData.entranceT > 0) {
+      eData.entranceT = Math.max(0, eData.entranceT - dt);
+      boss.setVelocity(0, ENTRANCE_DIST / ENTRANCE_TIME);
+      ai.moving = true;
+      if (!eData.puppet) boss.setTexture(cfg.texture);
+      return;
+    }
+    // Empoderado (dúo final, al caer su pareja): sus propios ataques y su ataque raro.
+    const emp = eData.empowered ? cfg.duo?.empowered : null;
+    const rare = emp ? emp.rare : cfg.rare;
     if (ai.phase === 1 && eData.hp <= eData.maxHp * 0.5) {
       ai.phase = 2;
       eData.speed = pick(cfg.speed, 1);
@@ -168,11 +338,13 @@ export const ShiftBossMethods = {
     } else {
       // Andar: hacia ti, o mantenerse a su distancia (el de mantenimiento pega desde lejos).
       let vx = 0;
-      const keep = cfg.keepDistance || 0;
+      const keep = emp && emp.keepDistance != null ? emp.keepDistance : (cfg.keepDistance || 0);
+      // Sin ataduras (esbirro libre): cuanta menos vida, más rápido (emp.rageSpeed: hasta +x).
+      const spd = eData.speed * (emp?.rageSpeed ? 1 + emp.rageSpeed * (1 - eData.hp / eData.maxHp) : 1);
       if (keep && dist < keep - 30) {
-        vx = this.steerEnemyTowards(boss, eData.speed * 0.7, boss.x - dx, boss.y - dy);
+        vx = this.steerEnemyTowards(boss, spd * 0.7, boss.x - dx, boss.y - dy);
       } else if (!keep || dist > keep + 30) {
-        vx = this.steerEnemyTowards(boss, eData.speed, px, py);
+        vx = this.steerEnemyTowards(boss, spd, px, py);
       } else {
         boss.setVelocity(0, 0);
       }
@@ -184,17 +356,17 @@ export const ShiftBossMethods = {
       }
       ai.gap -= dt;
       if (ai.gap <= 0 && dist < 560) {
-        const list = cfg.rotation[ph];
+        const list = emp ? emp.rotation : cfg.rotation[ph];
         let type;
         // Ataque raro (cfg.rare) cuando le toca; si no, el siguiente de la rotación.
-        const rareDue = cfg.rare && this.elapsedTime >= (ai.rareAt ??= this.elapsedTime + cfg.rare.first);
+        const rareDue = rare && this.elapsedTime >= (ai.rareAt ??= this.elapsedTime + rare.first);
         // minMissing: si aún no le falta tanta vida, lo deja para dentro de unos segundos.
-        if (rareDue && cfg.rare.minMissing && eData.hp > eData.maxHp * (1 - cfg.rare.minMissing)) {
+        if (rareDue && rare.minMissing && eData.hp > eData.maxHp * (1 - rare.minMissing)) {
           ai.rareAt = this.elapsedTime + 4;
           type = list[ai.index++ % list.length];
         } else if (rareDue) {
-          type = cfg.rare.type;
-          const [mn, mx] = pick(cfg.rare.every, ph);
+          type = rare.type;
+          const [mn, mx] = pick(rare.every, ph);
           ai.rareAt = this.elapsedTime + Phaser.Math.FloatBetween(mn, mx);
         } else {
           type = list[ai.index++ % list.length];
@@ -216,7 +388,9 @@ export const ShiftBossMethods = {
     }
     ai.walkT += dt * (moving ? 9 : 2);
     boss.setRotation(Math.sin(ai.walkT) * (moving ? 0.06 : 0.015));
-    if (!ai.action || ai.action.type !== 'bull') boss.setFlipX(dx < 0);
+    if (!ai.action || !CHARGES.has(ai.action.type)) boss.setFlipX(dx < 0);
+    // Pasos con dos dibujos (cfg.walkFrames, p. ej. El Ciervan Gogh).
+    if (cfg.walkFrames && moving) boss.setTexture(cfg.walkFrames[Math.floor(ai.walkT / Math.PI) % cfg.walkFrames.length]);
 
     // El técnico de limpieza también va fregando.
     if (cfg.waterTrail) this.dropWaterTrail(boss, eData, cfg.footY * eData.scale, this.shiftTrailOpts(cfg));
@@ -240,16 +414,25 @@ export const ShiftBossMethods = {
   runShiftBossAction(boss, eData, cfg, a, dt, ph) {
     a.t += dt;
     const ai = eData.ai;
+    const emp = eData.empowered ? cfg.duo?.empowered : null;
     const end = () => {
+      // Ya no obedece (emp.chain): tras `after`, sigue con `then` sin descansar.
+      if (emp?.chain && a.type === emp.chain.after) {
+        ai.action = { type: emp.chain.then, t: 0, step: 0, aim: a.aim };
+        return;
+      }
       ai.action = null;
-      ai.gap = pick(cfg.attackGap, ph);
+      ai.gap = pick(cfg.attackGap, ph) * (eData.gapMult || 1);
     };
     const toPlayer = () => Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
     const dmg = (mult) => Math.max(1, Math.round(eData.baseDamage * mult));
+    // Sombra del esbirro (emp.linger): estos ataques dejan charcos que hacen daño.
+    const lg = emp?.linger && emp.linger.attacks.includes(a.type) ? emp.linger : null;
+    const linger = lg ? { time: lg.time, color: lg.color, damage: dmg(lg.damageMult), tick: lg.tick || 0.5 } : null;
     const src = cfg.report;
     const sc = eData.scale || 1;                  // tamaño del jefe (los ataques salen de su cuerpo)
     const top = boss.displayHeight / 2 + 8;       // altura de los textos sobre su cabeza
-    if (a.type !== 'bull') boss.setVelocity(0, 0);
+    if (!CHARGES.has(a.type)) boss.setVelocity(0, 0);
 
     switch (a.type) {
       // --- TÉCNICO DE LIMPIEZA ---------------------------------------------------
@@ -328,6 +511,26 @@ export const ShiftBossMethods = {
       case 'shock': {
         const c = cfg.shock;
         const charge = pick(c.charge, ph);
+        // Variante "chispazos" (50 %): círculos pequeños que parpadean alrededor del jugador y
+        // descargan al llenarse (resolveShiftTelegraph, t.shockSpot).
+        if (a.step === 0 && c.spots && Math.random() < 0.5) {
+          a.step = 9;
+          AudioSys.tamperZap();
+          this.bossSay(boss, '📱 «Cargar móvil, ¿sí?»', '#facc15');
+          const sp = c.spots;
+          const n = between(sp.count, ph);
+          const warn = pick(sp.warn, ph);
+          for (let i = 0; i < n; i++) {
+            const ang = Math.random() * TAU;
+            const d = i === 0 ? 0 : 45 + Math.random() * sp.spread;
+            this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d, radius: sp.radius, warn: warn + i * sp.stagger, color: SHOCK_COLOR, owner: boss, damage: dmg(c.damageMult), source: src, blink: true, shockSpot: { wetMult: c.wetMult, skeleton: c.skeleton } });
+          }
+        }
+        if (a.step === 9) {
+          this.drawSparks(boss.x, boss.y, 26 * sc, Math.min(1, a.t));
+          if (a.t < 0.6) return;
+          return end();
+        }
         if (a.step === 0) {
           a.step = 1;
           AudioSys.tamperZap();
@@ -352,7 +555,7 @@ export const ShiftBossMethods = {
           const hit = this.damagePlayer(dmg(c.damageMult) * (wet ? c.wetMult : 1), { source: src, color: '#facc15' });
           if (hit && wet) {
             this.startSkeletonShock(c.skeleton);
-            this.addFloatingText(px, py - 40, '⚡ ¡ELECTROCUTADO! ×2', '#facc15');
+            this.addFloatingText(px, py - 40, `⚡ ¡ELECTROCUTADO! ×${String(c.wetMult).replace('.', ',')}`, '#facc15');
           }
         }
         this.cameras.main.flash(90, 255, 240, 150, false);
@@ -361,11 +564,14 @@ export const ShiftBossMethods = {
       }
 
       // --- RABITO ---------------------------------------------------------------
-      case 'scrap': {
-        const c = cfg.scrap;
+      // spit (El Anaconda): el mismo abanico, con sus propios proyectiles (keys) y frase (say).
+      case 'scrap':
+      case 'spit': {
+        const c = cfg[a.type];
+        const keys = c.keys || SCRAP_KEYS;
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, '🔘 ¡DALE AL BOTONCITO!!', '#fbbf24');
+          this.bossSay(boss, c.say || '🔘 ¡DALE AL BOTONCITO!!', '#fbbf24');
         }
         this.drawChargeRing(boss, a.t / c.charge, 0xf59e0b, sc);
         if (a.t < c.charge) return;
@@ -374,7 +580,7 @@ export const ShiftBossMethods = {
         const base = toPlayer();
         for (let i = 0; i < n; i++) {
           const ang = base + (i / (n - 1) - 0.5) * spread + (Math.random() - 0.5) * 0.12;
-          this.spawnEnemyProjectile(boss.x + Math.cos(ang) * 26 * sc, boss.y + Math.sin(ang) * 26 * sc, SCRAP_KEYS[i % SCRAP_KEYS.length], ang, between(c.speed, ph), dmg(c.damageMult), c.lifeMs, {
+          this.spawnEnemyProjectile(boss.x + Math.cos(ang) * 26 * sc, boss.y + Math.sin(ang) * 26 * sc, keys[i % keys.length], ang, between(c.speed, ph), dmg(c.damageMult), c.lifeMs, {
             depth: getEnemyDepth(boss, true) + 2, bodyCircle: [5, 1, 1], angularVelocity: 520
           });
         }
@@ -382,9 +588,13 @@ export const ShiftBossMethods = {
         AudioSys.sawShoot();
         return end();
       }
-      case 'bombs': {
+      // desk (esbirro de UNION): lo mismo con la mesa del Director (c.tex) y sus colores.
+      // cashrain (Director de UNION, ¡Bonus para nadie!): el fajo de billetes.
+      case 'bombs':
+      case 'desk':
+      case 'cashrain': {
         // ¡VIVA ESPAÑA!: áreas rojas que parpadean y, a los 3 s, bombas con la bandera.
-        const c = cfg.bombs;
+        const c = cfg[a.type];
         if (a.step === 0) {
           a.step = 1;
           const n = between(c.count, ph);
@@ -393,28 +603,32 @@ export const ShiftBossMethods = {
             const d = i === 0 ? 0 : 50 + Math.random() * c.spread;
             const x = this.player.x + Math.cos(ang) * d;
             const y = this.player.y + 12 + Math.sin(ang) * d;
-            const img = this.add.image(x, y, 'flag_bomb').setScale(1.6).setVisible(false).setDepth(AIR_DEPTH - 2);
+            const img = this.add.image(x, y, c.tex || 'flag_bomb').setScale(c.texScale ?? (c.tex ? 2.4 : 1.6)).setVisible(false).setDepth(AIR_DEPTH - 2);
             this.addShiftTelegraph({
-              kind: 'circle', x, y, radius: c.radius, warn: c.warn + i * c.stagger, color: 0xdc2626, owner: null,
-              damage: dmg(c.damageMult), source: src, blink: true, bomb: { img, fall: c.fall }
+              kind: 'circle', x, y, radius: c.radius, warn: c.warn + i * c.stagger, color: c.color ?? 0xdc2626, owner: null,
+              damage: dmg(c.damageMult), source: src, blink: true, bomb: { img, fall: c.fall, rings: c.rings, burst: c.burst }, linger
             });
           }
-          this.bossSay(boss, '🇪🇸 ¡VIVA ESPAÑA!', '#facc15');
+          this.bossSay(boss, c.say || '🇪🇸 ¡VIVA ESPAÑA!', '#facc15');
           if (eData.puppet) this.puppetPop(eData);
           AudioSys.evacuationSiren();
         }
         if (a.t < 0.6) return;
         return end();
       }
-      case 'bull': {
-        const c = cfg.bull;
-        const warn = pick(c.warn, ph);
+      // lunge (El Anaconda) y gore (El Ciervan Gogh): la misma embestida, con su color (sin la
+      // bandera: flag: false) y su frase (say).
+      case 'bull':
+      case 'lunge':
+      case 'gore': {
+        const c = cfg[a.type];
+        const warn = a.warn ?? pick(c.warn, ph); // a.warn: embestida ordenada (¡A por él!)
         const len = c.speed * c.duration;
         if (a.step === 0) {
           a.step = 1;
           a.aim = toPlayer();
-          // Trayectoria marcada con la bandera de España.
-          this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y, aim: a.aim, length: len, width: cfg.bodyRadius * 2 * sc + 18, warn, color: 0xc60b1e, flag: true, owner: boss, damage: 0, visualOnly: true });
+          // Trayectoria marcada (la de Rabito, con la bandera de España).
+          this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y, aim: a.aim, length: len, width: cfg.bodyRadius * 2 * sc + 18, warn, color: c.color ?? 0xc60b1e, flag: c.flag !== false, owner: boss, damage: 0, visualOnly: true, ghostOf: boss });
         }
         if (a.step === 1) {
           boss.setVelocity(0, 0);
@@ -423,7 +637,7 @@ export const ShiftBossMethods = {
           a.step = 2;
           a.t = 0;
           eData.damage = dmg(c.damageMult);
-          this.bossSay(boss, '🐂 ¡EH, TORO!!', '#f87171');
+          this.bossSay(boss, c.say || '🐂 ¡EH, TORO!!', '#f87171');
           AudioSys.corruptDash();
         }
         boss.setVelocity(Math.cos(a.aim) * c.speed, Math.sin(a.aim) * c.speed);
@@ -432,39 +646,46 @@ export const ShiftBossMethods = {
         eData.damage = eData.baseDamage;
         return end();
       }
-      case 'ole': {
-        const c = cfg.ole;
-        this.drawChargeRing(boss, a.t / c.charge, 0xdc2626, sc);
-        if (a.step === 0 && a.t >= c.charge) { a.step = 1; this.bossSay(boss, '🇪🇸 ¡VIVA LA CHATARRA!', '#facc15'); }
+      // layoff (Director de UNION, Despido masivo): los mismos anillos con cartas de despido.
+      case 'ole':
+      case 'layoff': {
+        const c = cfg[a.type];
+        const keys = c.keys || SCRAP_KEYS;
+        const pulses = (emp && emp.layoffPulses) || c.pulses; // más anillos al quedarse solo
+        this.drawChargeRing(boss, a.t / c.charge, c.color ?? 0xdc2626, sc);
+        if (a.step === 0 && a.t >= c.charge) { a.step = 1; this.bossSay(boss, c.say || '🇪🇸 ¡VIVA LA CHATARRA!', '#facc15'); }
         const fired = a.step - 1;
-        if (a.step >= 1 && fired < c.pulses && a.t >= c.charge + fired * c.gap) {
+        if (a.step >= 1 && fired < pulses && a.t >= c.charge + fired * c.gap) {
           const off = fired * (Math.PI / c.count);
           for (let i = 0; i < c.count; i++) {
             const ang = off + (i / c.count) * TAU;
-            this.spawnEnemyProjectile(boss.x + Math.cos(ang) * 26 * sc, boss.y + Math.sin(ang) * 26 * sc, SCRAP_KEYS[(i + fired) % SCRAP_KEYS.length], ang, c.speed, dmg(c.damageMult), 3000, {
-              depth: getEnemyDepth(boss, true) + 2, bodyCircle: [5, 1, 1], angularVelocity: 480
+            this.spawnEnemyProjectile(boss.x + Math.cos(ang) * 26 * sc, boss.y + Math.sin(ang) * 26 * sc, keys[(i + fired) % keys.length], ang, c.speed, dmg(c.damageMult), 3000, {
+              depth: getEnemyDepth(boss, true) + 2, bodyCircle: [5, 1, 1], angularVelocity: c.spin ?? 480, slow: c.slow
             });
           }
           AudioSys.sawShoot();
           a.step++;
         }
-        if (a.step - 1 >= c.pulses) return end();
+        if (a.step - 1 >= pulses) return end();
         return;
       }
 
       // --- TÉCNICO OWLEN ---------------------------------------------------------
-      case 'cable': {
-        const c = cfg.cable;
+      // glare (esbirro de UNION, Destello): rayo recto de las gafas (beam: su color, sin chispas).
+      case 'cable':
+      case 'glare': {
+        const c = cfg[a.type];
         const warn = pick(c.warn, ph);
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, '🔌 ¡Tirando cable!', '#facc15');
-          const n = between(c.count, ph);
+          this.bossSay(boss, c.say || '🔌 ¡Tirando cable!', c.sayColor || '#facc15');
+          if (c.beam != null && eData.puppet) this.puppetPop(eData);
+          const n = (a.type === 'glare' && emp?.glareCount) || between(c.count, ph); // glareCount: abanico al quedarse solo
           const spread = pick(c.spread, ph);
           const base = toPlayer();
           for (let i = 0; i < n; i++) {
             const aim = base + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0);
-            this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y + 10, aim, length: c.length, width: c.width, warn, color: 0xfacc15, owner: boss, damage: dmg(c.damageMult), source: src, zap: true });
+            this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y + (c.beam != null ? -18 * sc : 10), aim, length: c.length, width: c.width, warn, color: c.color ?? 0xfacc15, owner: boss, damage: dmg(c.damageMult), source: src, zap: c.beam == null, beam: c.beam });
           }
         }
         if (a.t < warn + 0.2) return;
@@ -487,13 +708,15 @@ export const ShiftBossMethods = {
         if (a.t < 0.5) return;
         return end();
       }
-      case 'megaphone': {
-        const c = cfg.megaphone;
+      // stomp (El Ciervan Gogh): la misma onda que empuja, con su frase y color.
+      case 'megaphone':
+      case 'stomp': {
+        const c = cfg[a.type];
         const warn = pick(c.warn, ph);
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, '📢 ¡Prueba de megafonía!', '#fb923c');
-          this.addShiftTelegraph({ kind: 'circle', x: boss.x, y: boss.y + 12, radius: c.radius, warn, color: 0xf97316, owner: boss, damage: dmg(c.damageMult), source: src, push: { speed: c.push, time: c.pushTime } });
+          this.bossSay(boss, c.say || '📢 ¡Prueba de megafonía!', '#fb923c');
+          this.addShiftTelegraph({ kind: 'circle', x: boss.x, y: boss.y + 12, radius: c.radius, warn, color: c.color ?? 0xf97316, owner: boss, damage: dmg(c.damageMult), source: src, push: { speed: c.push, time: c.pushTime } });
         }
         if (a.t < warn + 0.25) return;
         return end();
@@ -502,7 +725,7 @@ export const ShiftBossMethods = {
         const c = cfg.level3;
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, '🛠️ ¡ASISTENCIA TÉCNICA NIVEL 3!', '#facc15');
+          this.bossSay(boss, c.say || '🛠️ ¡ASISTENCIA TÉCNICA NIVEL 3!', c.sayColor || '#facc15');
           this.cameras.main.shake(220, 0.006);
           AudioSys.hordeAlert();
           this.spawnLevel3Grid(c);
@@ -550,7 +773,7 @@ export const ShiftBossMethods = {
         const c = cfg.summon;
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, '📣 ¡EMPRESA MANTENEDORA!', '#f87171');
+          this.bossSay(boss, c.say || '📣 ¡EMPRESA MANTENEDORA!', '#f87171');
           this.cameras.main.shake(180, 0.006);
           AudioSys.hordeAlert();
         }
@@ -576,6 +799,310 @@ export const ShiftBossMethods = {
         if (a.t < c.slashes * c.interval + c.warn + 0.2) return;
         return end();
       }
+      // --- EL ANACONDA ------------------------------------------------------------
+      // ¡Te voy a estrujar!: un círculo alrededor de ti que se va cerrando; si sigues dentro al
+      // cerrarse, te estruja (daño y te deja inmóvil un momento).
+      case 'coil': {
+        const c = cfg.coil;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say || '🐍 ¡TE VOY A ESTRUJAR!', '#a3e635');
+          this.addShiftTelegraph({ kind: 'circle', x: this.player.x, y: this.player.y + 12, radius: c.radius, warn: pick(c.warn, ph), color: 0x65a30d, owner: boss, damage: dmg(c.damageMult), source: src, constrict: c.hold });
+        }
+        if (a.t < 0.6) return;
+        return end();
+      }
+
+      // Meadita: chorro corto hacia ti. Lo hace crecer, girar, golpear y dibuja updateShiftBossFx
+      // (sb.streams); aquí solo se queda quieto mientras dura.
+      case 'pee': {
+        const c = cfg.pee;
+        const hold = pick(c.hold, ph);
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say || '💦 ¡Joder, me meo!', '#facc15');
+          this._sb.streams.push({
+            boss, sc, aim: toPlayer(), t: 0, grow: c.grow, hold, len: c.length, width: c.width,
+            tick: c.tick, tickT: 0, damage: dmg(c.damageMult), source: src,
+            slowMult: c.slowMult, slowLinger: c.slowLinger, turn: c.turn
+          });
+          AudioSys.pciFlame();
+        }
+        if (a.t < c.grow + hold + STREAM_CUT) return;
+        return end();
+      }
+      // Chorrazo: abanico (cono) amarillo hacia ti que se carga; al llenarse, un abanico de chorros
+      // (resolveShiftTelegraph, t.jet) hace daño y te empuja lejos de él.
+      case 'jet': {
+        const c = cfg.jet;
+        const warn = pick(c.warn, ph);
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say || '💦 ¡Toma esto!', '#facc15');
+          const o = this.shiftStreamOrigin(boss, toPlayer(), sc);
+          this.addShiftTelegraph({ kind: 'sector', x: o.x, y: o.y, aim: o.aim, radius: c.radius, arc: c.arcDeg * Math.PI / 180, warn, color: 0xfacc15, owner: boss, damage: dmg(c.damageMult), source: src, jet: { speed: c.push, time: c.pushTime } });
+        }
+        if (a.t < warn + 0.3) return;
+        return end();
+      }
+      // ¡Serpientes a mí!: cruzan la pantalla en horizontal. Usan el movimiento de la estampida de
+      // ¡EVACUACIÓN! (isStampede: recto por su carril, atraviesan obstáculos y se retiran al salir).
+      case 'snakes': {
+        const c = cfg.snakes;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say || '🐍 ¡Serpientes a mí!', '#a3e635');
+          this.cameras.main.shake(180, 0.006);
+          AudioSys.hordeAlert();
+        }
+        this.drawChargeRing(boss, a.t / c.charge, 0x65a30d, sc);
+        if (a.t < c.charge) return;
+        this.spawnAnacondaSnakes(c, ph);
+        if (eData.puppet) this.puppetPop(eData);
+        return end();
+      }
+
+      // --- EL CIERVAN GOGH ---------------------------------------------------------
+      // "La noche estrellada": se carga y suelta estrellas de colores en espiral durante `duration` s.
+      case 'starry': {
+        const c = cfg.starry;
+        if (a.step === 0) {
+          a.step = 1;
+          a.shot = 0;
+          a.spin = Math.random() * TAU;
+          this.bossSay(boss, c.say || '🌌 ¡LA NOCHE ESTRELLADA!', '#93c5fd');
+        }
+        this.drawChargeRing(boss, a.t / c.charge, 0x60a5fa, sc);
+        if (a.t < c.charge) return;
+        const shots = Math.floor((a.t - c.charge) / c.every);
+        const arms = pick(c.arms, ph);
+        while (a.shot <= shots && a.shot * c.every < c.duration) {
+          const base = a.spin + a.shot * c.turn;
+          for (let i = 0; i < arms; i++) {
+            const ang = base + (i / arms) * TAU;
+            this.spawnEnemyProjectile(boss.x + Math.cos(ang) * 24 * sc, boss.y + Math.sin(ang) * 24 * sc, STAR_KEYS[(a.shot + i) % STAR_KEYS.length], ang, c.speed, dmg(c.damageMult), c.lifeMs, {
+              depth: getEnemyDepth(boss, true) + 2, bodyCircle: [6, 3, 3], angularVelocity: 300
+            });
+          }
+          a.shot++;
+        }
+        if (a.shot % 4 === 1) AudioSys.bossOrbShoot();
+        if (a.t < c.charge + c.duration) return;
+        return end();
+      }
+      // Trazo a mano alzada: zigzag a lápiz en el suelo (2-3 tramos que acaban más allá de ti) y,
+      // tras el aviso, embiste recorriéndolo tramo a tramo.
+      case 'sketch': {
+        const c = cfg.sketch;
+        const warn = pick(c.warn, ph);
+        if (a.step === 0) {
+          a.step = 1;
+          const n = between(c.segs, ph);
+          const ang = toPlayer();
+          const far = Math.hypot(this.player.x - boss.x, this.player.y - boss.y) + c.overshoot;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          let side = Math.random() < 0.5 ? 1 : -1;
+          a.path = [];
+          let x0 = boss.x;
+          let y0 = boss.y;
+          for (let i = 1; i <= n; i++) {
+            const k = i / n;
+            const off = i < n ? side * c.zig * (0.7 + Math.random() * 0.6) : 0;
+            side = -side;
+            const x = boss.x + ca * far * k - sa * off;
+            const y = boss.y + sa * far * k + ca * off;
+            const len = Math.hypot(x - x0, y - y0);
+            a.path.push({ x, y, max: len / c.speed + 0.15 });
+            this.addShiftTelegraph({ kind: 'line', x: x0, y: y0, aim: Math.atan2(y - y0, x - x0), length: len, width: cfg.bodyRadius * 2 * sc + 18, warn, color: 0x94a3b8, pencil: true, owner: boss, damage: 0, visualOnly: true, ghostOf: boss, ghostCount: 1 });
+            x0 = x;
+            y0 = y;
+          }
+          a.seg = 0;
+          a.aim = Math.atan2(a.path[0].y - boss.y, a.path[0].x - boss.x);
+          this.bossSay(boss, c.say, '#e2e8f0');
+        }
+        if (a.step === 1) {
+          boss.setVelocity(0, 0);
+          boss.setFlipX(Math.cos(a.aim) < 0);
+          if (a.t < warn) return;
+          a.step = 2;
+          a.t = 0;
+          eData.damage = dmg(c.damageMult);
+          AudioSys.corruptDash();
+        }
+        const p = a.path[a.seg];
+        const dx = p.x - boss.x;
+        const dy = p.y - boss.y;
+        if (Math.hypot(dx, dy) <= c.speed * dt * 1.2 || a.t > p.max) {
+          a.seg++;
+          a.t = 0;
+          if (a.seg >= a.path.length) {
+            boss.setVelocity(0, 0);
+            eData.damage = eData.baseDamage;
+            return end();
+          }
+          return;
+        }
+        a.aim = Math.atan2(dy, dx);
+        boss.setVelocity(Math.cos(a.aim) * c.speed, Math.sin(a.aim) * c.speed);
+        return;
+      }
+      // Bote de pintura: manchas de color alrededor de ti que se rellenan y, al llenarse, hacen daño
+      // (dibujo: drawTelegraph con t.blob; pintura que queda: sb.stains).
+      case 'fill': {
+        const c = cfg.fill;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say, '#facc15');
+          const n = between(c.count, ph);
+          const warn = pick(c.warn, ph);
+          const off = Math.floor(Math.random() * FILL_COLORS.length);
+          for (let i = 0; i < n; i++) {
+            const ang = Math.random() * TAU;
+            const d = i === 0 ? 0 : 55 + Math.random() * c.spread;
+            this.addShiftTelegraph({
+              kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d,
+              radius: between(c.radius, ph), warn: warn + i * c.stagger, color: FILL_COLORS[(off + i) % FILL_COLORS.length],
+              owner: null, damage: dmg(c.damageMult), source: src, blob: Math.random() * TAU, paint: c.linger
+            });
+          }
+          if (eData.puppet) this.puppetPop(eData);
+        }
+        if (a.t < 0.5) return;
+        return end();
+      }
+      // Selección + Supr: rectángulo de selección a tu alrededor (borde de hormigas); al acabar el
+      // aviso, "SUPR": si sigues dentro, daño fuerte.
+      case 'select': {
+        const c = cfg.select;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say, '#7dd3fc');
+          const n = between(c.count, ph);
+          const warn = pick(c.warn, ph);
+          for (let i = 0; i < n; i++) {
+            const w = c.w * (0.85 + Math.random() * 0.3);
+            const h = c.h * (0.85 + Math.random() * 0.3);
+            this.addShiftTelegraph({
+              kind: 'rect', x: this.player.x + (Math.random() - 0.5) * w * 0.5, y: this.player.y + 12 + (Math.random() - 0.5) * h * 0.5,
+              w, h, warn: warn + i * c.stagger, color: 0x38bdf8, owner: null, damage: dmg(c.damageMult), source: src, ants: true
+            });
+          }
+        }
+        if (a.t < 0.6) return;
+        return end();
+      }
+      // Copiar y pegar: copias suyas en boceto que marcan su línea y embisten una vez (sb.clones).
+      case 'paste': {
+        const c = cfg.paste;
+        if (a.step === 0) {
+          a.step = 1;
+          this.bossSay(boss, c.say, '#e2e8f0');
+          const n = between(c.count, ph);
+          const off = Math.random() * TAU;
+          const pup = eData.puppet;
+          const tex = pup ? pup.texture.key : boss.texture.key;
+          const frame = pup && eData.puppetState?.hasPoses ? 'side' : undefined;
+          const texKey = pup && eData.puppetState?.hasPoses ? eData.puppetState.texKey : tex;
+          const scale = pup ? eData.puppetState.baseScale : boss.scaleX;
+          for (let i = 0; i < n; i++) {
+            const ang = off + (i / n) * TAU;
+            const x = this.player.x + Math.cos(ang) * c.dist;
+            const y = this.player.y + Math.sin(ang) * c.dist;
+            const aim = Math.atan2(this.player.y - y, this.player.x - x);
+            const img = this.add.image(x, y, texKey, frame).setScale(scale).setAlpha(0).setFlipX(Math.cos(aim) < 0);
+            img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+            const warn = c.warn + i * c.stagger;
+            this._sb.clones.push({ img, x, y, aim, t: 0, warn, speed: c.speed, dur: c.duration, radius: c.radius * sc, damage: dmg(c.damageMult), source: src, hit: false });
+            this.addShiftTelegraph({ kind: 'line', x, y, aim, length: c.speed * c.duration, width: 40, warn, color: 0xe2e8f0, owner: boss, damage: 0, visualOnly: true, ghostOf: boss, ghostCount: 2 });
+          }
+          AudioSys.voceoPulse();
+          if (eData.puppet) this.puppetPop(eData);
+        }
+        if (a.t < 0.7) return;
+        return end();
+      }
+
+      // --- DIRECTOR DE UNION Y SU ESBIRRO (dúo final de la noche) --------------------
+      // Firma aquí: círculos seguidos donde estás en cada momento (te persiguen).
+      case 'signhere': {
+        const c = cfg.signhere;
+        if (a.step === 0) {
+          a.step = 1;
+          a.n = 0;
+          this.bossSay(boss, c.say, '#c084fc');
+        }
+        const count = (emp && c.empCount) || c.count; // empCount: más círculos al quedarse solo
+        while (a.n < count && a.t >= a.n * c.interval) {
+          this.addShiftTelegraph({ kind: 'circle', x: this.player.x, y: this.player.y + 12, radius: c.radius, warn: c.warn, color: 0xa855f7, owner: null, damage: dmg(c.damageMult), source: src, alarm: true, linger });
+          a.n++;
+        }
+        if (a.t < (count - 1) * c.interval + c.warn + 0.2) return;
+        return end();
+      }
+      // ¡A por él! (Director, en pareja): te señala y su esbirro embiste hacia ti al momento, aunque
+      // estuviera haciendo otra cosa. Si el esbirro ya no está, pasa al siguiente ataque.
+      case 'order': {
+        const c = cfg.order;
+        const mate = eData.duoPartner;
+        const md = mate?.active ? mate.getData('enemy') : null;
+        if (a.step === 0) {
+          if (!md || md.hp <= 0 || md.entranceT > 0 || md.stunTimer > 0) { ai.action = null; ai.gap = 0.3; return; }
+          a.step = 1;
+          this.bossSay(boss, c.say, '#c084fc');
+          this.cancelShiftBossAction(mate, md);
+          md.ai.action = { type: c.attack || 'lunge', t: 0, step: 0, aim: 0, warn: c.warn };
+          mate.setVelocity(0, 0);
+          if (eData.puppet) this.puppetPop(eData);
+          boss.setFlipX(this.player.x < boss.x);
+        }
+        if (a.t < 0.6) return;
+        return end();
+      }
+      // Embestidas en cadena (esbirro libre): `dashes` seguidas, cada una con su aviso corto.
+      case 'rampage': {
+        const c = cfg.rampage;
+        const len = c.speed * c.duration;
+        if (a.step === 0) {
+          a.step = 1;
+          a.t = 0;
+          a.aim = toPlayer();
+          this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y, aim: a.aim, length: len, width: cfg.bodyRadius * 2 * sc + 18, warn: c.warn, color: c.color, owner: boss, damage: 0, visualOnly: true, ghostOf: boss });
+          if (!a.rep) this.bossSay(boss, c.say, '#f87171');
+        }
+        if (a.step === 1) {
+          boss.setVelocity(0, 0);
+          boss.setFlipX(Math.cos(a.aim) < 0);
+          if (a.t < c.warn) return;
+          a.step = 2;
+          a.t = 0;
+          eData.damage = dmg(c.damageMult);
+          AudioSys.corruptDash();
+        }
+        boss.setVelocity(Math.cos(a.aim) * c.speed, Math.sin(a.aim) * c.speed);
+        if (a.t < c.duration) return;
+        boss.setVelocity(0, 0);
+        eData.damage = eData.baseDamage;
+        a.rep = (a.rep || 0) + 1;
+        if (a.rep < c.dashes) { a.step = 0; return; }
+        return end();
+      }
+      // Rabieta (esbirro libre): ondas alrededor de él, cada vez más grandes, que dañan y empujan.
+      case 'tantrum': {
+        const c = cfg.tantrum;
+        if (a.step === 0) {
+          a.step = 1;
+          a.n = 0;
+          this.bossSay(boss, c.say, '#f87171');
+        }
+        while (a.n < c.pulses && a.t >= a.n * c.gap) {
+          this.addShiftTelegraph({ kind: 'circle', x: boss.x, y: boss.y + 12, radius: c.radius[a.n] ?? c.radius[c.radius.length - 1], warn: c.warn, color: c.color, owner: boss, damage: dmg(c.damageMult), source: src, push: { speed: c.push, time: c.pushTime } });
+          a.n++;
+        }
+        if (a.t < (c.pulses - 1) * c.gap + c.warn + 0.25) return;
+        return end();
+      }
       default:
         return end();
     }
@@ -584,14 +1111,95 @@ export const ShiftBossMethods = {
   // ---------------------------------------------------------------------------
   // AVISOS DEL SUELO
   // ---------------------------------------------------------------------------
-  // t: { kind: 'circle'|'sector'|'line', x, y, radius, aim, arc, length, width, warn, color,
+  // t: { kind: 'circle'|'sector'|'line'|'rect', x, y, radius, aim, arc, length, width, w, h, warn, color,
   //      owner (si muere antes, se cancela), damage, source, puddle, tool, swing, thrust, visualOnly,
-//      blink (parpadea), bomb ({ img, fall }: bomba de Rabito que cae y explota) }
+//      blink (parpadea), bomb ({ img, fall }: bomba de Rabito que cae y explota),
+//      El Ciervan Gogh: pencil (trazo a lápiz), blob (mancha irregular; semilla) + paint (s que queda
+//      la pintura), ants (rectángulo de selección con borde de hormigas: "SUPR") }
   addShiftTelegraph(t) {
     this.ensureShiftBossFx();
     t.t = 0;
     t.flash = 0;
     this._sb.tele.push(t);
+    // Embestidas (ghostOf: el jefe): en vez de un rectángulo, siluetas del jefe a lo largo del
+    // recorrido (spawnChargeGhosts). Bandera de Rabito: siluetas rojas y amarillas; lápiz: gris.
+    if (t.ghostOf && t.kind === 'line') {
+      const sb = this._sb;
+      const colors = t.flag ? [0xc60b1e, 0xffc400] : [t.pencil ? 0x475569 : t.color];
+      this.spawnChargeGhosts(this.chargeGhostLook(t.ghostOf, t.ghostOf.getData('enemy'), t.aim), t.x, t.y, t.aim, t.length, colors, {
+        count: t.ghostCount || 3,
+        progress: () => (sb.tele.includes(t) ? (t.flash > 0 ? 1 : Math.min(1, t.t / t.warn)) : null)
+      });
+    }
+  },
+
+  // Cómo se ve el jefe al embestir en dirección `aim`: textura, pose, volteo y escala. Con marioneta
+  // de 3 poses, la pose de lado (o de frente / de espaldas si va en vertical).
+  chargeGhostLook(boss, eData, aim) {
+    const ca = Math.cos(aim);
+    const sa = Math.sin(aim);
+    const ps = eData?.puppetState;
+    if (ps && ps.hasPoses) {
+      const side = Math.abs(ca) > Math.abs(sa) * 0.6;
+      const frame = side ? 'side' : (sa < 0 ? 'back' : 'front');
+      const flip = side ? (ps.sideFacesLeft ? ca > 0 : ca < 0) : false;
+      return { key: ps.texKey, frame, flip, scale: ps.baseScale, depth: boss.depth - 1 };
+    }
+    const flip = eData?.facingLeftByDefault ? ca > 0 : ca < 0;
+    return { key: boss.texture.key, frame: boss.frame.name, flip, scale: boss.scaleX, depth: boss.depth - 1 };
+  },
+
+  // Siluetas de aviso de una embestida: `count` copias del jefe rellenas de color a lo largo del
+  // recorrido (la última, donde acaba). opts.progress(): 0-1 mientras avisa, null cuando termina
+  // (entonces se borran). Las anima updateChargeGhosts.
+  spawnChargeGhosts(look, x, y, aim, length, colors, opts = {}) {
+    const n = Math.max(1, opts.count || 3);
+    const ca = Math.cos(aim);
+    const sa = Math.sin(aim);
+    const imgs = [];
+    for (let i = 1; i <= n; i++) {
+      const d = (length * i) / n;
+      const img = this.add.image(x + ca * d, y + sa * d, look.key, look.frame)
+        .setScale(look.scale).setFlipX(look.flip).setDepth(look.depth).setAlpha(0);
+      img.setTint(colors[(i - 1) % colors.length]);
+      if (typeof img.setTintMode === 'function' && Phaser.TintModes && Phaser.TintModes.FILL !== undefined) {
+        img.setTintMode(Phaser.TintModes.FILL);
+      }
+      imgs.push(img);
+    }
+    if (!Array.isArray(this._chargeGhosts)) this._chargeGhosts = [];
+    this._chargeGhosts.push({ imgs, colors, progress: opts.progress || (() => null) });
+  },
+
+  // Cada frame: las siluetas se van marcando más según se acerca la embestida; la última parpadea
+  // en blanco al final. Se llama desde updateShiftBossFx y updateCorruptRoom (no depende de dt).
+  updateChargeGhosts() {
+    const list = this._chargeGhosts;
+    if (!list || !list.length) return;
+    const blinkOn = Math.floor(this.time.now / 70) % 2 === 0;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const g = list[i];
+      const p = g.progress();
+      if (p == null) {
+        g.imgs.forEach(im => im.destroy());
+        list.splice(i, 1);
+        continue;
+      }
+      const n = g.imgs.length;
+      g.imgs.forEach((im, k) => {
+        if (!im.scene) return;
+        const last = k === n - 1;
+        const w = n > 1 ? 0.45 + 0.55 * (k / (n - 1)) : 1;
+        im.setAlpha(Math.min(0.85, (0.14 + 0.5 * p) * w * (last ? 1.2 : 1)));
+        const col = last && p > 0.7 && blinkOn ? 0xffffff : g.colors[k % g.colors.length];
+        if (im.tintTopLeft !== col) im.setTint(col);
+      });
+    }
+  },
+
+  clearChargeGhosts() {
+    (this._chargeGhosts || []).forEach(g => g.imgs.forEach(im => im.destroy()));
+    this._chargeGhosts = [];
   },
 
   // ¿El jugador (sus pies) está dentro de la zona?
@@ -604,6 +1212,7 @@ export const ShiftBossMethods = {
     const dx = px - t.x;
     const dy = py - t.y;
     if (t.kind === 'circle') return dx * dx + dy * dy <= (t.radius + pr) ** 2;
+    if (t.kind === 'rect') return Math.abs(dx) <= t.w / 2 + pr && Math.abs(dy) <= t.h / 2 + pr;
     if (t.kind === 'sector') {
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d > t.radius + pr) return false;
@@ -621,12 +1230,22 @@ export const ShiftBossMethods = {
       this._sb.bolts.push({ x0: t.x, y0: t.y, x1: t.x + Math.cos(t.aim) * t.length, y1: t.y + Math.sin(t.aim) * t.length, t: 0, dur: 0.3 });
       AudioSys.tamperZap();
     }
+    if (t.beam != null) {
+      // Destello (esbirro): rayo recto de su color.
+      this._sb.bolts.push({ x0: t.x, y0: t.y, x1: t.x + Math.cos(t.aim) * t.length, y1: t.y + Math.sin(t.aim) * t.length, t: 0, dur: 0.35, beam: t.beam, width: t.width });
+      AudioSys.corruptDash();
+    }
+    if (t.linger) {
+      // Sombra del esbirro: el golpe deja un charco de sombra que hace daño si lo pisas.
+      const l = t.linger;
+      this._sb.stains.push({ x: t.x, y: t.y, r: t.radius * 0.9, seed: Math.random() * 10, color: l.color, t: 0, dur: l.time, damage: l.damage, tick: l.tick, tickT: 0, source: t.source });
+    }
     if (t.alarm) {
       this._sb.rings.push({ x: t.x, y: t.y, r0: t.radius * 0.4, r1: t.radius * 1.25, t: 0, dur: 0.3, color: 0xef4444 });
       AudioSys.voceoPulse();
     }
     if (t.push) {
-      this._sb.rings.push({ x: t.x, y: t.y, r0: 20, r1: t.radius * 1.15, t: 0, dur: 0.35, color: 0xf97316 });
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 20, r1: t.radius * 1.15, t: 0, dur: 0.35, color: t.color ?? 0xf97316 });
       AudioSys.voceoPulse();
       if (this.isPlayerInTelegraph(t)) {
         const dx = this.player.x - t.x;
@@ -638,6 +1257,44 @@ export const ShiftBossMethods = {
     }
     if (t.paralyze) {
       if (this.isPlayerInTelegraph(t)) this.paralyzePlayer(t.paralyze);
+      return;
+    }
+    if (t.shockSpot) {
+      // Técnico de limpieza, "chispazos": rayo desde arriba; con los pies mojados, daño ×wetMult y esqueleto.
+      this._sb.bolts.push({ x0: t.x + (Math.random() - 0.5) * 30, y0: t.y - 150, x1: t.x, y1: t.y, t: 0, dur: 0.3 });
+      AudioSys.tamperZap();
+      if (this.isPlayerInTelegraph(t)) {
+        const wet = Boolean(this.playerIsWet);
+        const hit = this.damagePlayer(t.damage * (wet ? t.shockSpot.wetMult : 1), { source: t.source, color: '#facc15' });
+        if (hit && wet) {
+          this.startSkeletonShock(t.shockSpot.skeleton);
+          this.addFloatingText(this.player.x, this.player.y - 40, `⚡ ¡ELECTROCUTADO! ×${String(t.shockSpot.wetMult).replace('.', ',')}`, '#facc15');
+        }
+      }
+      return;
+    }
+    if (t.jet) {
+      // El Anaconda, Chorrazo: abanico de chorros por el cono; si estás dentro, daño y te empuja
+      // lejos de él.
+      this._sb.jets.push({ x0: t.x, y0: t.y, aim: t.aim, arc: t.arc, length: t.radius, t: 0, dur: 0.45 });
+      AudioSys.pciFlame();
+      if (this.isPlayerInTelegraph(t)) {
+        this.damagePlayer(t.damage, { source: t.source, color: '#facc15' });
+        const st = this.player.getData('stats');
+        const pa = Math.atan2(this.player.y + 12 - t.y, this.player.x - t.x);
+        if (st) st.knockback = { vx: Math.cos(pa) * t.jet.speed, vy: Math.sin(pa) * t.jet.speed, t: t.jet.time };
+        this.cameras.main.shake(110, 0.006);
+      }
+      return;
+    }
+    if (t.constrict) {
+      // El Anaconda: el anillo se cierra.
+      this._sb.rings.push({ x: t.x, y: t.y, r0: t.radius * 1.1, r1: 8, t: 0, dur: 0.3, color: 0x65a30d });
+      if (this.isPlayerInTelegraph(t)) {
+        this.damagePlayer(t.damage, { source: t.source, color: '#a3e635' });
+        this.paralyzePlayer(t.constrict);
+      }
+      AudioSys.batonHit();
       return;
     }
     if (t.bucket) {
@@ -653,13 +1310,35 @@ export const ShiftBossMethods = {
       this.spawnPuddle(t.x, t.y, { scale: 1.9, life: 7 });
       return;
     }
+    if (t.paint) {
+      // Bote de pintura: la mancha se queda pintada un momento (solo se ve).
+      this._sb.stains.push({ x: t.x, y: t.y, r: t.radius, seed: t.blob, color: t.color, t: 0, dur: t.paint });
+      AudioSys.voceoPulse();
+    }
+    if (t.ants) {
+      // Selección + Supr: el interior parpadea en blanco.
+      t.color = 0xffffff;
+      this.addFloatingText(t.x, t.y - t.h / 2 - 6, '⌫ ¡SUPR!', '#7dd3fc');
+      AudioSys.batonHit();
+      this.cameras.main.shake(90, 0.005);
+    }
     if (t.bomb) {
       // Bomba de Rabito: explota al tocar el suelo (el daño, abajo, como los demás avisos).
       if (t.bomb.img) { t.bomb.img.destroy(); t.bomb.img = null; }
-      this._sb.rings.push({ x: t.x, y: t.y, r0: 8, r1: t.radius * 1.3, t: 0, dur: 0.35, color: 0xffc400 });
-      this._sb.rings.push({ x: t.x, y: t.y, r0: 4, r1: t.radius * 0.9, t: 0, dur: 0.28, color: 0xc60b1e });
+      const [c1, c2] = t.bomb.rings || [0xffc400, 0xc60b1e];
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 8, r1: t.radius * 1.3, t: 0, dur: 0.35, color: c1 });
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 4, r1: t.radius * 0.9, t: 0, dur: 0.28, color: c2 });
       this.cameras.main.shake(110, 0.007);
       AudioSys.bombExplosion();
+      // ¡Bonus para nadie!: el fajo revienta en billetes que salen volando (solo se ven).
+      if (t.bomb.burst && !this.inCraDimension) {
+        for (let i = 0; i < t.bomb.burst; i++) {
+          const ang = Math.random() * TAU;
+          const d = t.radius * (0.6 + Math.random() * 0.7);
+          const bill = this.add.image(t.x, t.y - 4, 'cash_bill').setScale(1.6).setDepth(AIR_DEPTH - 2).setRotation(Math.random() * TAU);
+          this.tweens.add({ targets: bill, x: t.x + Math.cos(ang) * d, y: t.y + Math.sin(ang) * d * 0.7 - 10, rotation: bill.rotation + (Math.random() - 0.5) * 6, alpha: 0, duration: 650 + Math.random() * 300, ease: 'Cubic.easeOut', onComplete: () => bill.destroy() });
+        }
+      }
     }
     const sc = t.owner?.getData('enemy')?.scale || 1;
     // Si lleva la barrera en la mano (heldBarrier), el golpe sale de su mano y con su grosor.
@@ -684,6 +1363,7 @@ export const ShiftBossMethods = {
   // EFECTOS (cada frame, desde update)
   // ---------------------------------------------------------------------------
   updateShiftBossFx(dt) {
+    this.updateChargeGhosts();
     const sb = this._sb;
     if (!sb) return;
     const gG = this._sbGround;
@@ -692,6 +1372,29 @@ export const ShiftBossMethods = {
     gA.clear();
     this._sbOver.clear();
     const now = this.time.now / 1000;
+
+    // Cuerpos en segmentos (El Anaconda): cada segmento va por el rastro que deja la cabeza.
+    for (let i = sb.chains.length - 1; i >= 0; i--) {
+      const ch = sb.chains[i];
+      if (!ch.boss.active) {
+        ch.imgs.forEach(im => im.destroy());
+        sb.chains.splice(i, 1);
+        continue;
+      }
+      const head = ch.trail[0];
+      if (Math.hypot(ch.boss.x - head.x, ch.boss.y - head.y) >= 3) {
+        ch.trail.unshift({ x: ch.boss.x, y: ch.boss.y });
+        const maxLen = Math.ceil((ch.imgs.length + 1) * ch.spacing / 3) + 4;
+        if (ch.trail.length > maxLen) ch.trail.length = maxLen;
+      }
+      const bodyDepth = getEnemyDepth(ch.boss, true) - 1;
+      ch.imgs.forEach((im, k) => {
+        const p = ch.trail[Math.min(ch.trail.length - 1, Math.round(((k + 1) * ch.spacing) / 3))];
+        // Ondulación lateral suave, como si reptara.
+        const wob = Math.sin(now * 6 - k * 0.7) * 3;
+        im.setPosition(p.x + wob, p.y + 6).setDepth(bodyDepth - k * 0.01);
+      });
+    }
 
     // Avisos: se rellenan poco a poco y, al llenarse, golpean.
     for (let i = sb.tele.length - 1; i >= 0; i--) {
@@ -739,8 +1442,18 @@ export const ShiftBossMethods = {
       const b = sb.bolts[i];
       b.t += dt;
       if (b.t >= b.dur) { sb.bolts.splice(i, 1); continue; }
-      this.drawBolt(gA, b.x0, b.y0, b.x1, b.y1, 1 - b.t / b.dur);
+      if (b.beam != null) {
+        const k = 1 - b.t / b.dur;
+        gA.lineStyle((b.width || 20) * (0.6 + 0.4 * k), b.beam, 0.5 * k);
+        gA.lineBetween(b.x0, b.y0, b.x1, b.y1);
+        gA.lineStyle(4, 0xffffff, k);
+        gA.lineBetween(b.x0, b.y0, b.x1, b.y1);
+      } else {
+        this.drawBolt(gA, b.x0, b.y0, b.x1, b.y1, 1 - b.t / b.dur);
+      }
     }
+
+    this.updateShiftStreams(dt, gA);
 
     // Barrera: barrido o estocada (una a la vez). Si sale de la mano del jefe (s.hand), mientras
     // dura se esconde la que lleva en la mano y al acabar vuelve a ella sin desvanecerse.
@@ -795,12 +1508,104 @@ export const ShiftBossMethods = {
       gA.strokeCircle(r.x, r.y, (r.r0 + (r.r1 - r.r0) * k) * 0.8);
     }
 
+    // Pintura del Bote de pintura: se queda en el suelo y se desvanece.
+    for (let i = sb.stains.length - 1; i >= 0; i--) {
+      const st = sb.stains[i];
+      st.t += dt;
+      if (st.t >= st.dur) { sb.stains.splice(i, 1); continue; }
+      gG.fillStyle(st.color, (st.damage ? 0.6 : 0.45) * (1 - st.t / st.dur));
+      gG.fillPoints(blobPoints(st.x, st.y, st.r, st.seed), true);
+      if (st.damage && !this.inCraDimension) {
+        // Charco de sombra: borde que late y daño cada `tick` s mientras lo pisas.
+        gG.lineStyle(2, 0xe9d5ff, 0.5 * (1 - st.t / st.dur) * (0.6 + 0.4 * Math.sin(now * 8)));
+        gG.strokePoints(blobPoints(st.x, st.y, st.r, st.seed), true);
+        st.tickT -= dt;
+        const ddx = this.player.x - st.x;
+        const ddy = (this.player.y + 12 - st.y) / 0.85;
+        if (st.tickT <= 0 && ddx * ddx + ddy * ddy < st.r * st.r) {
+          st.tickT = st.tick;
+          this.damagePlayer(st.damage, { source: st.source, color: '#c084fc' });
+        }
+      }
+    }
+
+    // Despido masivo: las cartas te dejan muy lento un rato (applyLayoffSlow).
+    if (this._layoffSlowT > 0) {
+      this._layoffSlowT = Math.max(0, this._layoffSlowT - dt);
+      if (this._layoffSlowT <= 0) this._layoffSlowMult = 1;
+      else if (this.player?.active) {
+        const p = this.player;
+        gA.lineStyle(3, 0x94a3b8, 0.8);
+        gA.beginPath();
+        gA.arc(p.x, p.y - 34, 9, -Math.PI / 2, -Math.PI / 2 + TAU * (this._layoffSlowT / (this._layoffSlowDur || 1)), false);
+        gA.strokePath();
+        gG.fillStyle(0x64748b, 0.25);
+        gG.fillEllipse(p.x, p.y + 14, 40, 14);
+      }
+    }
+
+    this.updateShiftClones(dt);
+    this.drawShiftBossAuras(gG, gA, now);
+
     // Jugador paralizado: chispas amarillas a su alrededor
     const pst = this.player?.getData('stats');
     if (pst && pst.paralyzeTimer > 0) this.drawSparks(this.player.x, this.player.y, 24, 1);
 
     this.updateShiftBossPuppets(dt, now);
     this.updateSkeletonShock(dt, now);
+  },
+
+  // Copiar y pegar (El Ciervan Gogh): copias en boceto. Aparecen, esperan su aviso y embisten una vez;
+  // si te tocan, daño (una vez cada una). No son enemigos: no se les puede pegar.
+  updateShiftClones(dt) {
+    const list = this._sb.clones;
+    const hidden = Boolean(this.inCraDimension);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i];
+      c.t += dt;
+      const run = c.t - c.warn;
+      if (run > c.dur + 0.3) { c.img.destroy(); list.splice(i, 1); continue; }
+      if (run > 0 && run <= c.dur) {
+        c.x += Math.cos(c.aim) * c.speed * dt;
+        c.y += Math.sin(c.aim) * c.speed * dt;
+        if (!hidden && !c.hit && Math.hypot(this.player.x - c.x, this.player.y - c.y) < c.radius + 14) {
+          c.hit = true;
+          this.damagePlayer(c.damage, { source: c.source });
+        }
+      }
+      const alpha = run < 0 ? Math.min(0.6, (c.t / 0.3) * 0.6) : run <= c.dur ? 0.6 : 0.6 * (1 - (run - c.dur) / 0.3);
+      // Temblor de boceto
+      const wob = Math.sin(c.t * 40) * 1.2;
+      c.img.setPosition(c.x + wob, c.y).setAlpha(alpha).setVisible(!hidden).setDepth(getEnemyDepth({ y: c.y }, true));
+    }
+  },
+
+  // Aura de los jefes con eData.auraColor (dúo final): óvalo que late a los pies y chispas que suben.
+  drawShiftBossAuras(gG, gA, now) {
+    if (this.inCraDimension) return;
+    const list = this._sb.puppets;
+    for (let i = 0; i < list.length; i++) {
+      const { boss, img } = list[i];
+      if (!boss.active || !img) continue;
+      const eData = boss.getData('enemy');
+      const col = eData?.auraColor;
+      if (col == null) continue;
+      const k = 0.5 + 0.5 * Math.sin(now * 6 + i);
+      const fx = img.x;
+      const fy = img.y - 4;
+      const w = img.displayWidth * 0.55;
+      gG.fillStyle(col, 0.16 + 0.12 * k);
+      gG.fillEllipse(fx, fy, w + 10 * k, (w + 10 * k) * 0.36);
+      gG.fillStyle(col, 0.22 + 0.12 * k);
+      gG.fillEllipse(fx, fy, w * 0.6, w * 0.2);
+      const h = img.displayHeight;
+      for (let n = 0; n < 7; n++) {
+        const u = (now * 0.7 + n / 7) % 1;
+        const x = fx + Math.sin(n * 2.4 + now * 1.5) * w * 0.4;
+        gA.fillStyle(col, 0.75 * (1 - u));
+        gA.fillCircle(x, fy - u * h * 0.9, 2.2 * (1 - u * 0.5));
+      }
+    }
   },
 
   // ¡VITAMINA!: se cura c.healPct de la vida máxima, con mandarinas saltando y sonido curativo.
@@ -848,7 +1653,7 @@ export const ShiftBossMethods = {
     near.slice(0, 2).forEach(cell => { cell.gap = true; });
     cells.forEach(cell => {
       if (cell.gap) return;
-      this.addShiftTelegraph({ kind: 'circle', x: cell.x, y: cell.y, radius: c.radius, warn: c.warn, color: 0xfacc15, owner: null, damage: 0, paralyze: c.paralyze });
+      this.addShiftTelegraph({ kind: 'circle', x: cell.x, y: cell.y, radius: c.radius, warn: c.warn, color: c.color ?? 0xfacc15, owner: null, damage: 0, paralyze: c.paralyze });
     });
   },
 
@@ -871,9 +1676,20 @@ export const ShiftBossMethods = {
     const a = flashAlpha > 0 ? flashAlpha : (0.12 + 0.16 * fill) * blink;
     // El contorno va en la capa de encima (se ve aunque haya enemigos encima del aviso).
     this.strokeTelegraphOver(t, fill, flashAlpha);
-    if (t.kind === 'circle') {
+    if (t.kind === 'circle' && t.blob != null) {
+      // Bote de pintura: mancha irregular que se rellena de dentro afuera (más opaca que los demás).
+      const r = t.radius * (flashAlpha > 0 ? 1 : 0.2 + 0.8 * fill);
+      g.fillStyle(col, 0.1);
+      g.fillPoints(blobPoints(t.x, t.y, t.radius, t.blob), true);
+      g.fillStyle(col, flashAlpha > 0 ? Math.min(1, flashAlpha * 1.5) : 0.25 + 0.35 * fill);
+      g.fillPoints(blobPoints(t.x, t.y, r, t.blob), true);
+    } else if (t.kind === 'circle') {
       g.fillStyle(col, a);
       g.fillCircle(t.x, t.y, t.radius * (flashAlpha > 0 ? 1 : 0.25 + 0.75 * fill));
+    } else if (t.kind === 'rect') {
+      // Selección: se va oscureciendo; al golpear, parpadeo blanco.
+      g.fillStyle(col, flashAlpha > 0 ? flashAlpha : 0.06 + 0.16 * fill);
+      g.fillRect(t.x - t.w / 2, t.y - t.h / 2, t.w, t.h);
     } else if (t.kind === 'sector') {
       const r = flashAlpha > 0 ? t.radius : t.radius * (0.2 + 0.8 * fill);
       g.fillStyle(col, a);
@@ -889,6 +1705,35 @@ export const ShiftBossMethods = {
         { x: t.x + nx, y: t.y + ny }, { x: t.x + ca * len + nx, y: t.y + sa * len + ny },
         { x: t.x + ca * len - nx, y: t.y + sa * len - ny }, { x: t.x - nx, y: t.y - ny }
       ];
+      if (t.pencil) {
+        // Trazo a lápiz: franja tenue y una línea de grafito que se va dibujando, con la punta.
+        g.fillStyle(0x94a3b8, flashAlpha > 0 ? flashAlpha * 0.5 : 0.1);
+        g.fillPoints(pts(t.length), true);
+        const ex = t.x + ca * L;
+        const ey = t.y + sa * L;
+        g.lineStyle(5, 0x0f172a, 0.55);
+        g.lineBetween(t.x, t.y, ex, ey);
+        g.lineStyle(3, 0x475569, 0.95);
+        g.lineBetween(t.x, t.y, ex, ey);
+        if (flashAlpha <= 0 && fill < 1) {
+          // Punta del lápiz
+          g.fillStyle(0xfacc15, 1);
+          g.fillCircle(ex, ey, 4);
+          g.fillStyle(0x1e293b, 1);
+          g.fillCircle(ex + ca * 3, ey + sa * 3, 2);
+        }
+        return;
+      }
+      if (t.ghostOf) {
+        // Embestida: las siluetas marcan el recorrido; aquí solo una línea de puntos por el centro.
+        const step = 14;
+        const cols = t.flag ? [0xc60b1e, 0xffc400] : [col];
+        for (let d = 0, k = 0; d <= L; d += step, k++) {
+          g.fillStyle(cols[k % cols.length], flashAlpha > 0 ? flashAlpha : 0.45 + 0.4 * fill);
+          g.fillCircle(t.x + ca * d, t.y + sa * d, 3);
+        }
+        return;
+      }
       if (t.flag) {
         // Bandera de España: tres franjas a lo largo de la trayectoria (más opaca que los otros avisos).
         const fa = flashAlpha > 0 ? flashAlpha : 0.3 + 0.35 * fill;
@@ -916,6 +1761,7 @@ export const ShiftBossMethods = {
   strokeTelegraphOver(t, fill, flashAlpha) {
     const g = this._sbOver;
     if (!g) return;
+    if (t.ghostOf && t.kind === 'line') return; // embestida: sin rectángulo (siluetas)
     let col = t.color;
     let alpha = 0.9;
     let width = 3;
@@ -925,11 +1771,42 @@ export const ShiftBossMethods = {
       width = 4;
       if (Math.floor(this.time.now / 70) % 2 === 0) col = 0xffffff;
     }
+    if (t.ants) {
+      // Rectángulo de selección: borde negro y "hormigas" (rayas blancas que avanzan). Al ir a
+      // golpear, las rayas parpadean en rojo.
+      const x0 = t.x - t.w / 2;
+      const y0 = t.y - t.h / 2;
+      g.lineStyle(width + 1, 0x000000, 0.8 * alpha);
+      g.strokeRect(x0, y0, t.w, t.h);
+      const P = 2 * (t.w + t.h);
+      const at = (u) => {
+        u = ((u % P) + P) % P;
+        if (u < t.w) return [x0 + u, y0];
+        u -= t.w;
+        if (u < t.h) return [x0 + t.w, y0 + u];
+        u -= t.h;
+        if (u < t.w) return [x0 + t.w - u, y0 + t.h];
+        return [x0, y0 + t.h - (u - t.w)];
+      };
+      const off = (this.time.now / 1000 * 40) % 16;
+      g.lineStyle(width - 1, col === t.color ? 0xffffff : 0xef4444, alpha);
+      for (let u = off; u < P + off; u += 16) {
+        const p0 = at(u);
+        const p1 = at(u + 4);
+        const p2 = at(u + 8);
+        g.strokePoints([{ x: p0[0], y: p0[1] }, { x: p1[0], y: p1[1] }, { x: p2[0], y: p2[1] }], false);
+      }
+      return;
+    }
     // Sombra oscura debajo para que destaque sobre cualquier suelo
     const draw = (w, c, al) => {
       g.lineStyle(w, c, al);
-      if (t.kind === 'circle') {
+      if (t.kind === 'circle' && t.blob != null) {
+        g.strokePoints(blobPoints(t.x, t.y, t.radius, t.blob), true);
+      } else if (t.kind === 'circle') {
         g.strokeCircle(t.x, t.y, t.radius);
+      } else if (t.kind === 'rect') {
+        g.strokeRect(t.x - t.w / 2, t.y - t.h / 2, t.w, t.h);
       } else if (t.kind === 'sector') {
         g.slice(t.x, t.y, t.radius, t.aim - t.arc / 2, t.aim + t.arc / 2, false);
         g.strokePath();
@@ -975,14 +1852,15 @@ export const ShiftBossMethods = {
       const opts = { fast: ai.phase === 2 };
       if (eData.stunTimer > 0) {
         mode = 'stunned';
-      } else if (a && a.type === 'bull') {
+      } else if (a && CHARGES.has(a.type) && a.aim != null) {
+        // Embestidas (Rabito, El Anaconda, El Ciervan Gogh, el esbirro): se agacha y se lanza.
         look = { dx: Math.cos(a.aim), dy: Math.sin(a.aim) };
         if (a.step >= 2) {
           mode = 'dash';
           opts.dashDir = Math.abs(look.dx) > 0.3 ? Math.sign(look.dx) : 0;
         } else {
           mode = 'charge';
-          opts.chargeK = a.t / Math.max(0.01, pick(cfg.bull.warn, ai.phase === 2 ? 1 : 0));
+          opts.chargeK = a.t / Math.max(0.01, pick(cfg[a.type].warn, ai.phase === 2 ? 1 : 0));
         }
       } else if (a && cfg[a.type]?.charge && a.t < cfg[a.type].charge) {
         mode = 'charge';
@@ -1020,6 +1898,148 @@ export const ShiftBossMethods = {
       .setScale(hb.length / tex, hb.thickness)
       .setDepth(pose === 'back' ? pup.depth - 0.5 : pup.depth + 0.5)
       .setVisible(pup.visible && !eData.swinging);
+  },
+
+  // De dónde sale el chorro de El Anaconda (de la cintura, hacia `aim`).
+  shiftStreamOrigin(boss, aim, sc = 1) {
+    return { x: boss.x + Math.cos(aim) * 10 * sc, y: boss.y + 6 * sc + Math.sin(aim) * 6 * sc, aim };
+  },
+
+  // Meadita (sb.streams) y chorro del Chorrazo (sb.jets) de El Anaconda: mueve, golpea y dibuja.
+  updateShiftStreams(dt, g) {
+    const sb = this._sb;
+    // Lentitud de la Meadita: sigue un poco después de salir del chorro.
+    this._peeSlowT = Math.max(0, (this._peeSlowT || 0) - dt);
+    if (!(this._peeSlowT > 0)) this._peeSlowMult = 1;
+    const hidden = Boolean(this.inCraDimension);
+    for (let i = sb.streams.length - 1; i >= 0; i--) {
+      const s = sb.streams[i];
+      s.t += dt;
+      const total = s.grow + s.hold + STREAM_CUT;
+      if (!s.boss.active || s.t >= total) { sb.streams.splice(i, 1); continue; }
+      // Gira despacio hacia ti.
+      const want = Math.atan2(this.player.y - s.boss.y, this.player.x - s.boss.x);
+      const d = angleDiff(want, s.aim);
+      s.aim += Math.sign(d) * Math.min(Math.abs(d), s.turn * dt);
+      const o = this.shiftStreamOrigin(s.boss, s.aim, s.sc);
+      // Crece (gana terreno) y, al cortarse, se recoge desde el jefe hacia la punta.
+      const tip = s.len * Math.min(1, s.t / s.grow);
+      const cut = s.t > s.grow + s.hold ? s.len * (s.t - s.grow - s.hold) / STREAM_CUT : 0;
+      const ca = Math.cos(s.aim);
+      const sa = Math.sin(s.aim);
+      if (!hidden) this.drawPeeStream(g, s, o, ca, sa, cut, tip);
+      // ¿Te toca? (la parte del chorro que hay ahora, con tus pies)
+      const line = { kind: 'line', x: o.x + ca * cut, y: o.y + sa * cut, aim: s.aim, length: Math.max(0, tip - cut), width: s.width };
+      s.tickT -= dt;
+      if (!hidden && line.length > 4 && this.isPointInTelegraph(line, this.player.x, this.player.y + 6, 10)) {
+        this._peeSlowT = s.slowLinger;
+        this._peeSlowMult = s.slowMult;
+        if (s.tickT <= 0) {
+          s.tickT = s.tick;
+          this.damagePlayer(s.damage, { source: s.source, color: '#facc15' });
+          // Logro oculto "Huelo tu miedo": este Anaconda ya te ha salpicado.
+          const bd = s.boss.getData('enemy');
+          if (bd) bd.peeHit = true;
+        }
+      }
+    }
+    // Chorrazo: abanico de 7 chorros de líquido (como la Meadita) que salen de golpe y se recogen.
+    for (let i = sb.jets.length - 1; i >= 0; i--) {
+      const j = sb.jets[i];
+      j.t += dt;
+      if (j.t >= j.dur) { sb.jets.splice(i, 1); continue; }
+      if (hidden) continue;
+      const k = j.t / j.dur;
+      const tip = j.length * Math.min(1, j.t / 0.12);
+      const cut = j.length * Math.max(0, (k - 0.55) / 0.45);
+      const N = 7;
+      for (let n = 0; n < N; n++) {
+        const ang = j.aim + (n / (N - 1) - 0.5) * j.arc;
+        const fake = { t: j.t + n * 0.37, aim: ang, width: 14 };
+        this.drawPeeStream(g, fake, { x: j.x0, y: j.y0 }, Math.cos(ang), Math.sin(ang), cut, tip);
+      }
+    }
+  },
+
+  // Dibujo de la Meadita: un hilo de líquido amarillo fosforito que hace un pequeño arco (sale de la
+  // cintura y cae al suelo), ondula, lleva gotitas que viajan por él hacia la punta y salpica al caer.
+  // Solo es el dibujo: lo que hace daño es la franja recta del suelo (updateShiftStreams).
+  drawPeeStream(g, s, o, ca, sa, cut, tip) {
+    const len = tip - cut;
+    if (len <= 2) return;
+    const now = s.t;
+    const nx = -sa;                         // perpendicular al chorro (para la ondulación)
+    const ny = ca;
+    const arc = Math.min(22, len * 0.12);   // altura del arco
+    // Punto del chorro a la fracción u (0 = jefe, 1 = punta), con arco hacia arriba y ondulación.
+    const at = (u, extraWob = 0) => {
+      const d = cut + len * u;
+      const wob = Math.sin(u * 9 - now * 22) * (1.2 + 1.8 * u) + extraWob;
+      return {
+        x: o.x + ca * d + nx * wob,
+        y: o.y + sa * d + ny * wob - Math.sin(Math.PI * u) * arc
+      };
+    };
+    const N = Math.max(8, Math.round(len / 10));
+    // Hilo: tres pasadas (halo, cuerpo y brillo), más fino hacia la punta.
+    const pass = (width, color, alpha) => {
+      for (let i = 0; i < N; i++) {
+        const u0 = i / N;
+        const u1 = (i + 1) / N;
+        const p0 = at(u0);
+        const p1 = at(u1);
+        g.lineStyle(Math.max(1, width * (1 - u0 * 0.55)), color, alpha);
+        g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      }
+    };
+    pass(s.width * 0.75, 0xa3e635, 0.35);   // halo verdoso
+    pass(s.width * 0.42, 0xeaff00, 0.95);   // amarillo fosforito
+    pass(2, 0xfefce8, 0.85);                // brillo
+    // Gotitas que viajan por el chorro hacia la punta (y alguna que se separa un poco).
+    for (let k = 0; k < 14; k++) {
+      const u = ((k / 14) + now * 1.6) % 1;
+      const side = Math.sin(k * 12.9898) * (2 + 5 * u);
+      const p = at(u, side);
+      g.fillStyle(k % 3 ? 0xeaff00 : 0xfef08a, 0.95);
+      g.fillCircle(p.x, p.y, 1.4 + (k % 3) * 0.7);
+    }
+    // Salpicadura al caer: gotitas que saltan alrededor de la punta y un charquito.
+    const end = at(1);
+    g.fillStyle(0xd9f99d, 0.35);
+    g.fillEllipse(end.x, end.y + 2, 26, 9);
+    g.fillStyle(0xeaff00, 0.95);
+    for (let k = 0; k < 6; k++) {
+      const an = s.aim + Math.PI + (Math.random() - 0.5) * 3;
+      const r = 4 + Math.random() * 12;
+      g.fillCircle(end.x + Math.cos(an) * r, end.y + Math.sin(an) * r * 0.5 - Math.random() * 8, 1.2 + Math.random() * 1.6);
+    }
+  },
+
+  // ¡Serpientes a mí! (El Anaconda): `count` serpientes entran por un lado de la pantalla (izquierdo o
+  // derecho al azar, cada una el suyo) a distintas alturas alrededor de ti y la cruzan en horizontal.
+  // Se marca su trayectoria `warn` s antes de que entren; salen escalonadas (`stagger` s).
+  spawnAnacondaSnakes(c, ph) {
+    const view = this.cameras.main.worldView;
+    const halfW = view.width / 2 + 40;
+    const cx = view.centerX;
+    const n = between(c.count, ph);
+    for (let i = 0; i < n; i++) {
+      const dirX = Math.random() < 0.5 ? 1 : -1;
+      const y = this.player.y + (n > 1 ? (i / (n - 1) - 0.5) * 2 * c.spread : 0) + (Math.random() - 0.5) * 30;
+      const delay = c.warn + i * c.stagger;
+      // Fuera de la pantalla, tan lejos como para llegar al borde justo cuando acaba su aviso.
+      const x = cx - dirX * (halfW + c.speed * delay);
+      this.addShiftTelegraph({ kind: 'line', x: cx - dirX * halfW, y, aim: dirX > 0 ? 0 : Math.PI, length: halfW * 2, width: 26, warn: delay, color: 0x65a30d, owner: null, damage: 0, visualOnly: true });
+      const enemy = this.spawnEnemy(false, false, x, y, 1, { forceType: 'snake', noGolden: true });
+      if (!enemy) continue;
+      const eData = enemy.getData('enemy');
+      eData.isStampede = true;
+      eData.anacondaSnake = true;
+      eData.speed = c.speed;
+      eData.stampede = { cx, cy: y, dirX, dirY: 0, end: halfW + 60 };
+      enemy._noCrowd = true;
+      enemy.body.setCircle(7, enemy.width / 2 - 7, enemy.height / 2 - 7);
+    }
   },
 
   // Anillo que se cierra alrededor del jefe mientras carga un ataque.
@@ -1083,10 +2103,11 @@ export const ShiftBossMethods = {
     if (!s) return;
     s.t += dt;
     if (s.t >= s.dur) { this.endSkeletonShock(); return; }
-    // Parpadeo de dibujos animados: jugador / esqueleto, unas 14 veces por segundo.
-    const bones = Math.floor(s.t * 14) % 2 === 0;
+    // Parpadeo de dibujos animados: jugador / esqueleto (rayos X), 7 veces por segundo (antes 14: no
+    // daba tiempo a verlo). Mismo tamaño que el dibujo del personaje.
+    const bones = Math.floor(s.t * 7) % 2 === 0;
     this._sbSkel.setVisible(bones).setPosition(this.player.x, this.player.y).setDepth(this.player.depth + 1)
-      .setFlipX(this.player.flipX);
+      .setFlipX(this.player.flipX).setScale(this.player.displayHeight / this._sbSkel.height);
     this.player.setVisible(!bones);
     // Chispas alrededor
     this.drawSparks(this.player.x, this.player.y, 22, 1);

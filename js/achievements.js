@@ -11,12 +11,12 @@
 // codex: armas, pasivas y evoluciones descubiertas, para La Biblia por Excelencia (scenes/systems/bible.js):
 //   { weapons: { idArma: true }, passives: { idPasiva: true }, evolutions: { idEvolución: true } }. No se borra al cambiar de
 //   temporada de logros (solo con "Borrar logros y estadísticas").
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=123';
-import { LEVELS } from './data/levels.js?v=123';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=123';
-import { SHOP_UPGRADES } from './data/shop.js?v=123';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=123';
-import { notifyLocalSaved } from './cloud/cloud.js?v=123';
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=165';
+import { LEVELS } from './data/levels.js?v=165';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=165';
+import { SHOP_UPGRADES } from './data/shop.js?v=165';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=165';
+import { notifyLocalSaved } from './cloud/cloud.js?v=165';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;
@@ -26,13 +26,19 @@ function emptyLife() {
     runs: 0, wins: 0, kills: 0, killsByType: {}, goldenKills: 0, bossKills: 0, revives: 0,
     goldenTickets: 0, popupsClosed: 0, popupFastest: null, evacClean: 0, tolcrapFast: 0,
     corruptDefeated: 0, evolutions: {}, winsLowHp: 0, winsLaserOnly: 0, winsNoPassive: 0, winsNoShop: 0,
-    best: { runKills: 0, level: 0, noHit: 0 },
-    levelsWon: {} // veces que se ha completado cada turno
+    best: { runKills: 0, level: 0, noHit: 0, deadlyTime: 0, frenzies: 0 },
+    levelsWon: {}, // veces que se ha completado cada turno
+    winsByChar: {}, // turnos completados con cada personaje
+    oneWeaponWins: {}, // turnos completados solo con el arma inicial (Navaja Suiza Táctica)
+    anacondaClean: 0, winsNoScrap: 0, bossNoHit: 0, overqualified: 0, nightClockIns: 0,
+    evacCleanWins: 0, // turnos completados con alguna evacuación y sin que te golpee ninguna
+    winsCharLevel: {}, // turnos completados con cada personaje en cada turno ('vigilante_afternoon'...)
+    noDamageWins: {} // turnos completados sin recibir ningún daño
   };
 }
 
 function emptyRun() {
-  return { kills: 0, noHit: 0, newWeapons: 0, passivesPicked: 0, noShop: false, evacHit: false };
+  return { kills: 0, noHit: 0, newWeapons: 0, passivesPicked: 0, noShop: false, evacHit: false, evacSeen: false, evacHitAny: false, deadlyTime: 0, frenzies: 0, tookDamage: false, overqualified: false };
 }
 
 function emptyProgress() {
@@ -61,13 +67,17 @@ export function loadProgress() {
     p.claimed = parsed.claimed && typeof parsed.claimed === 'object' ? { ...parsed.claimed } : { ...p.unlocked };
     const life = parsed.life || {};
     Object.keys(p.life).forEach(k => {
-      if (k === 'best' || k === 'killsByType' || k === 'evolutions' || k === 'levelsWon') return;
+      if (k === 'best' || k === 'killsByType' || k === 'evolutions' || k === 'levelsWon' || k === 'winsByChar' || k === 'oneWeaponWins' || k === 'winsCharLevel' || k === 'noDamageWins') return;
       if (life[k] !== undefined) p.life[k] = life[k];
     });
     p.life.killsByType = { ...(life.killsByType || {}) };
     p.life.evolutions = { ...(life.evolutions || {}) };
     p.life.best = { ...p.life.best, ...(life.best || {}) };
     p.life.levelsWon = { ...(life.levelsWon || {}) };
+    p.life.winsByChar = { ...(life.winsByChar || {}) };
+    p.life.oneWeaponWins = { ...(life.oneWeaponWins || {}) };
+    p.life.winsCharLevel = { ...(life.winsCharLevel || {}) };
+    p.life.noDamageWins = { ...(life.noDamageWins || {}) };
     // Guardados de antes de contar turnos: las victorias eran todas del Turno de día.
     if (!life.levelsWon && p.life.wins > 0) p.life.levelsWon.day = p.life.wins;
     p.hiredCharacters = parsed.hiredCharacters && typeof parsed.hiredCharacters === 'object' ? { ...parsed.hiredCharacters } : {};
@@ -153,12 +163,36 @@ export function track(type, d = {}) {
       if (d.boss) life.bossKills++;
       if (d.tolcrapFast) life.tolcrapFast++;
       if (d.corrupt) life.corruptDefeated++;
+      if (d.anacondaClean) life.anacondaClean++;
+      if (d.bossNoHit) life.bossNoHit++;
+      break;
+    case 'deadly_time':
+      // Segundos seguidos con la horda mortal activa ("El último en salir").
+      run.deadlyTime += d.dt || 0;
+      if (run.deadlyTime > (life.best.deadlyTime || 0)) life.best.deadlyTime = run.deadlyTime;
+      break;
+    case 'frenzy':
+      run.frenzies++;
+      if (run.frenzies > (life.best.frenzies || 0)) life.best.frenzies = run.frenzies;
       break;
     case 'hit':
       run.noHit = 0;
+      run.tookDamage = true;
+      break;
+    case 'night_clockin':
+      // Fichar de madrugada en la pantalla de inicio (logro oculto "Noctámbulo").
+      life.nightClockIns = (life.nightClockIns || 0) + 1;
+      break;
+    case 'overqualified':
+      // Láser, Defensa y Torreta al máximo a la vez (una vez por turno).
+      if (!run.overqualified) {
+        run.overqualified = true;
+        life.overqualified = (life.overqualified || 0) + 1;
+      }
       break;
     case 'stampede_hit':
       run.evacHit = true;
+      run.evacHitAny = true; // "Simulacro superado": ninguna evacuación del turno te puede golpear
       break;
     case 'revive':
       life.revives++;
@@ -189,6 +223,7 @@ export function track(type, d = {}) {
       break;
     case 'evacuation_start':
       run.evacHit = false;
+      run.evacSeen = true;
       break;
     case 'evacuation_done':
       if (!run.evacHit) life.evacClean++;
@@ -202,8 +237,21 @@ export function track(type, d = {}) {
           const cleared = getData().levelsCleared;
           cleared[d.levelId] = (cleared[d.levelId] || 0) + 1;
         }
+        // Turnos completados con cada personaje (logros "Mano dura" y "Trabajo de campo").
+        const charId = getSelectedCharacter();
+        life.winsByChar[charId] = (life.winsByChar[charId] || 0) + 1;
+        if (d.levelId) {
+          const key = `${charId}_${d.levelId}`;
+          life.winsCharLevel[key] = (life.winsCharLevel[key] || 0) + 1;
+          if (!run.tookDamage) life.noDamageWins[d.levelId] = (life.noDamageWins[d.levelId] || 0) + 1;
+        }
         if (d.hpPct < 0.1) life.winsLowHp++;
-        if (run.newWeapons === 0) life.winsLaserOnly++;
+        if (run.newWeapons === 0) {
+          life.winsLaserOnly++;
+          if (d.levelId) life.oneWeaponWins[d.levelId] = (life.oneWeaponWins[d.levelId] || 0) + 1;
+        }
+        if (d.scrap === 0) life.winsNoScrap++;
+        if (run.evacSeen && !run.evacHitAny) life.evacCleanWins = (life.evacCleanWins || 0) + 1;
         if (run.passivesPicked === 0) life.winsNoPassive++;
         if (run.noShop) life.winsNoShop++;
       }
@@ -360,14 +408,15 @@ export function getAchievementView() {
   });
 }
 
-// Texto de la recompensa ("+100 chatarra · 👤 Vigilante").
-export function describeReward(reward) {
+// Texto de la recompensa ("+100 chatarra · 👤 Vigilante"). secret: el personaje sale como "???"
+// (logros con secretReward que aún no se han conseguido).
+export function describeReward(reward, secret = false) {
   if (!reward) return '';
   const parts = [];
   if (reward.chapas) parts.push(`+${reward.chapas} chatarra`);
   if (reward.character) {
     const c = CHARACTERS.find(ch => ch.id === reward.character);
-    parts.push(`👤 ${c ? c.name : reward.character}`);
+    parts.push(`👤 ${secret ? '???' : (c ? c.name : reward.character)}`);
   }
   return parts.join(' · ');
 }

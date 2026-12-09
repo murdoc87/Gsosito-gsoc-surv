@@ -11,9 +11,11 @@ const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, v
 // Volumen de los efectos (Opciones). Se guarda en este dispositivo, no en la nube.
 const VOLUME_STORAGE_KEY = 'gsosito_survivor_audio_v1';
 
-// Música del menú principal (Opciones → Música). Los fundidos valen para todas las pistas;
-// la música de cada turno está en data/levels.js (music).
-const MENU_MUSIC = { src: 'audio/main.mp3', defaultVolume: 0.5, fadeIn: 1.5, fadeOut: 1.2 };
+// Música del menú principal (Opciones → Música). Cada vez que se llega al menú (al abrir el juego
+// o al volver de una partida) suena uno de `tracks` al azar. Para añadir otro tema, añade su ruta.
+// Los fundidos valen para todas las pistas; la música de cada turno está en data/levels.js (music).
+const MENU_MUSIC = { tracks: ['audio/main.mp3', 'audio/main_2.mp3'], defaultVolume: 0.5, fadeIn: 1.5, fadeOut: 1.2 };
+const isMenuTrack = (src) => MENU_MUSIC.tracks.includes(src);
 
 const clamp01 = (v, def) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : def);
 
@@ -144,9 +146,16 @@ export const AudioSys = {
     this.fadeOutTrack(this.music);
   },
 
-  // Menú principal.
-  playMenuMusic() { this.playMusic(MENU_MUSIC.src); },
-  stopMenuMusic() { if (this.musicWanted === MENU_MUSIC.src) this.stopMusic(); },
+  // Menú principal: un tema al azar. Si ya está sonando uno del menú (al abrir el juego se llama
+  // más de una vez), se deja el mismo; al elegir uno nuevo, empieza desde el principio.
+  playMenuMusic() {
+    if (isMenuTrack(this.musicWanted)) return this.playMusic(this.musicWanted);
+    const src = MENU_MUSIC.tracks[Math.floor(Math.random() * MENU_MUSIC.tracks.length)];
+    const t = this._tracks[src];
+    if (t && t.el.paused) { try { t.el.currentTime = 0; } catch (e) {} }
+    this.playMusic(src);
+  },
+  stopMenuMusic() { if (isMenuTrack(this.musicWanted)) this.stopMusic(); },
 
   // Pestaña oculta o móvil bloqueado: todo en pausa (y al volver, sigue la que tocaba).
   pauseAllMusic() { Object.values(this._tracks).forEach(t => t.el.pause()); },
@@ -286,6 +295,11 @@ export const AudioSys = {
   powerCut() {
     this.playTone(240, 'sawtooth', 0.55, 0.05, 40);
     setTimeout(() => this.playTone(90, 'square', 0.08, 0.06, 50), 420);
+  },
+  // Señal PCI: pitido corto de alarma y "fuuu" de la llama.
+  pciFlame() {
+    this.playTone(1180, 'square', 0.06, 0.03);
+    setTimeout(() => this.playTone(260, 'sawtooth', 0.22, 0.035, 120), 70);
   },
   hordeAlert() {
     [220, 180, 220].forEach((f, i) => {

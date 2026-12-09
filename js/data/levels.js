@@ -24,8 +24,8 @@ export const LEVELS = [
     img: 'img/Menu/turno_dia.jpg',
     music: 'audio/dia.mp3',
     gradient: 'linear-gradient(160deg, #fde68a 0%, #f59e0b 55%, #b45309 100%)',
-    desc: 'El perímetro de siempre. Sobrevive 12 minutos y derrota al Jefe Supremo.',
-    victoryText: '¡Has sobrevivido al perímetro y has superado la inspección!',
+    desc: 'El perímetro de siempre. Sobrevive 12 minutos y derrota al Director de RRHH.',
+    victoryText: '¡Has sobrevivido al perímetro!',
     available: true,
     unlockedBy: null
   },
@@ -39,9 +39,8 @@ export const LEVELS = [
     // el original está en backup/audio/tarde_original.mp3 (no se sube a git).
     music: 'audio/tarde.mp3',
     gradient: 'linear-gradient(160deg, #fdba74 0%, #ea580c 50%, #7c2d12 100%)',
-    desc: 'La nave logística por dentro. Sobrevive 15 minutos y derrota al Jefe Supremo.',
-    badge: 'BETA',
-    victoryText: '¡Has sobrevivido a la nave logística y has superado la inspección!',
+    desc: 'La nave logística por dentro. Sobrevive 15 minutos y derrota al Jefe de Mantenimiento.',
+    victoryText: '¡Has sobrevivido a la nave logística!',
     available: true,
     unlockedBy: { level: 'day' }
   },
@@ -51,9 +50,14 @@ export const LEVELS = [
     hours: '22:00 – 06:00',
     icon: '🌙',
     img: 'img/Menu/turno_noche.jpg',
+    // Bajada 16 dB respecto al original (como la de tarde: sonaba mucho más alta que la de día);
+    // el original está en backup/audio/noche_original.mp3 (no se sube a git).
+    music: 'audio/noche.mp3',
     gradient: 'linear-gradient(160deg, #6366f1 0%, #1e1b4b 60%, #020617 100%)',
-    desc: 'Próximamente.',
-    available: false,
+    desc: 'La finca del VIP, de noche. Sobrevive 20 minutos y derrota al Director de UNION.',
+    badge: 'BETA',
+    victoryText: '¡Has sobrevivido a la noche en la finca!',
+    available: true,
     unlockedBy: { level: 'afternoon' }
   },
   {
@@ -61,7 +65,7 @@ export const LEVELS = [
     name: 'Turno de 12 horas',
     hours: '06:00 – 18:00\n18:00 – 06:00', // dos turnos: se muestran en dos líneas
     icon: '⏱️',
-    img: 'img/Menu/turno_12h.jpg',
+    img: 'img/Menu/12h.jpg',
     gradient: 'linear-gradient(160deg, #f87171 0%, #b91c1c 55%, #450a0a 100%)',
     desc: 'Próximamente.',
     available: false,

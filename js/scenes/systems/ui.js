@@ -1,23 +1,25 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=123';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=123';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=123';
-import { LEVELS } from '../../data/levels.js?v=123';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=123';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge } from '../../achievements.js?v=123';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=123';
-import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=123';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=123';
-import { CHARACTERS } from '../../data/characters.js?v=123';
-import { isInstallAvailable } from '../../install.js?v=123';
+import { AudioSys } from '../../audio.js?v=165';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=165';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=165';
+import { LEVELS } from '../../data/levels.js?v=165';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=165';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked } from '../../achievements.js?v=165';
+import { ACHIEVEMENTS } from '../../data/achievements.js?v=165';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=165';
+import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=165';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
+import { CHARACTERS } from '../../data/characters.js?v=165';
+import { isInstallAvailable } from '../../install.js?v=165';
+import { FEEDBACK_URL } from '../../data/feedback.js?v=165';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 // Mensaje en Opciones tras borrar, según lo que se haya marcado (ventana #confirm-reset-modal).
+// (No hay "solo logros": se podrían volver a cobrar las recompensas de chatarra. Ver index.html.)
 const RESET_DONE = {
   meta: '✓ Chatarra y mejoras reiniciadas a 0.',
-  progress: '✓ Logros y estadísticas borrados.',
   both: '✓ Borrado todo: chatarra, mejoras, logros y estadísticas.'
 };
 
@@ -57,6 +59,8 @@ export const UiMethods = {
     document.getElementById('inrun-options-actions')?.classList.toggle('hidden', !inRun);
     optionsModal.querySelector('.reset-data-box')?.classList.toggle('hidden', inRun);
     document.getElementById('install-section')?.classList.toggle('hidden', inRun || !isInstallAvailable());
+    // Opinión de los jugadores (js/data/feedback.js): solo si hay enlace al formulario.
+    document.getElementById('feedback-section')?.classList.toggle('hidden', !FEEDBACK_URL);
     const feedbackEl = document.getElementById('reset-data-feedback');
     if (feedbackEl && !inRun) feedbackEl.textContent = '';
   },
@@ -345,17 +349,26 @@ export const UiMethods = {
       };
     }
 
+    // Botón de opinión (Opciones): abre el formulario en otra pestaña (js/data/feedback.js).
+    const feedbackBtn = document.getElementById('feedback-btn');
+    if (feedbackBtn) {
+      feedbackBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (FEEDBACK_URL) window.open(FEEDBACK_URL, '_blank', 'noopener');
+      };
+    }
+
     const resetDataBtn = document.getElementById('reset-data-btn');
     const confirmResetYesBtn = document.getElementById('confirm-reset-yes-btn');
     const confirmResetNoBtn = document.getElementById('confirm-reset-no-btn');
     const resetOptMeta = document.getElementById('reset-opt-meta');
-    const resetOptProgress = document.getElementById('reset-opt-progress');
+    const resetOptAll = document.getElementById('reset-opt-all');
 
-    // "Sí, borrar" solo se puede pulsar con alguna casilla marcada.
+    // "Sí, borrar" solo se puede pulsar con una opción elegida.
     const syncResetChoice = () => {
-      if (confirmResetYesBtn) confirmResetYesBtn.disabled = !(resetOptMeta?.checked || resetOptProgress?.checked);
+      if (confirmResetYesBtn) confirmResetYesBtn.disabled = !(resetOptMeta?.checked || resetOptAll?.checked);
     };
-    [resetOptMeta, resetOptProgress].forEach(box => {
+    [resetOptMeta, resetOptAll].forEach(box => {
       if (!box) return;
       box.onchange = syncResetChoice;
       box.onclick = (e) => e.stopPropagation();
@@ -367,7 +380,7 @@ export const UiMethods = {
         e.stopPropagation();
         if (this.isInActiveRun() || !confirmResetModal) return;
         if (resetOptMeta) resetOptMeta.checked = false;
-        if (resetOptProgress) resetOptProgress.checked = false;
+        if (resetOptAll) resetOptAll.checked = false;
         syncResetChoice();
         confirmResetModal.classList.remove('hidden');
       };
@@ -385,9 +398,10 @@ export const UiMethods = {
         e.stopPropagation();
         if (confirmResetModal) confirmResetModal.classList.add('hidden');
         if (this.isInActiveRun()) return;
-        const meta = Boolean(resetOptMeta?.checked);
-        const progress = Boolean(resetOptProgress?.checked);
-        if (!meta && !progress) return;
+        // "Borrar todo" borra también la chatarra: los logros nunca se borran solos.
+        const progress = Boolean(resetOptAll?.checked);
+        const meta = progress || Boolean(resetOptMeta?.checked);
+        if (!meta) return;
         if (progress) resetProgress();
         if (meta) {
           resetMeta();
@@ -399,7 +413,7 @@ export const UiMethods = {
         const feedbackEl = document.getElementById('reset-data-feedback');
         if (feedbackEl) {
           feedbackEl.style.color = '#4ade80';
-          feedbackEl.textContent = RESET_DONE[meta && progress ? 'both' : meta ? 'meta' : 'progress'];
+          feedbackEl.textContent = RESET_DONE[progress ? 'both' : 'meta'];
         }
       };
     }
@@ -584,8 +598,19 @@ export const UiMethods = {
     document.getElementById('shop-toggle-btn')?.classList.toggle('hidden', tab !== 'upgrades');
   },
 
+  // ¿Cómo sale un arma de la tienda? { locked, secret, character, ach }. Bloqueada: lleva personaje
+  // (data/weaponShop.js → character), aún no lo has desbloqueado y no la tenías comprada. Secreta: el
+  // logro de ese personaje es oculto o tiene secretReward (sale como "???").
+  getShopWeaponLock(sw, meta) {
+    if (!sw.character || meta.weapons?.[sw.id] || isCharacterUnlocked(sw.character)) return { locked: false };
+    const character = CHARACTERS.find(c => c.id === sw.character);
+    const ach = ACHIEVEMENTS.find(a => a.id === character?.unlockedBy);
+    return { locked: true, secret: Boolean(ach && (ach.hidden || ach.secretReward)), character, ach };
+  },
+
   // Armas Chang Choo Yo (data/weaponShop.js): un hueco por arma a la venta, los demás "Próximamente",
   // y debajo la ficha de la elegida con su botón de compra. Lo comprado va a meta.weapons.
+  // Las armas de un personaje salen bloqueadas hasta desbloquearlo (getShopWeaponLock).
   renderShopWeapons() {
     const list = document.getElementById('shop-weapons-list');
     const detail = document.getElementById('shop-weapon-detail');
@@ -596,17 +621,24 @@ export const UiMethods = {
     if (!items.some(sw => sw.id === this.selectedShopWeaponId)) this.selectedShopWeaponId = items[0]?.id;
     const iconHtml = (w, cls) => w.iconImage
       ? `<img class="${cls}" src="${w.iconImage}" alt="">`
-      : `<span class="${cls}" style="font-size: 40px;">${w.icon}</span>`;
+      : `<span class="${cls} is-emoji">${w.icon}</span>`; // emoji: su tamaño va en style.css (.is-emoji)
     const chapa = '<img src="img/Items/chapa.png" alt="" width="14" height="14" style="image-rendering:pixelated;">';
 
     list.innerHTML = '';
     items.forEach(sw => {
       const w = WEAPON_BY_ID.get(sw.id);
       const owned = Boolean(meta.weapons?.[sw.id]);
+      const lock = this.getShopWeaponLock(sw, meta);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `shop-cs-slot is-weapon${owned ? ' is-owned' : ''}${sw.id === this.selectedShopWeaponId ? ' is-selected' : ''}`;
-      btn.innerHTML = `${iconHtml(w, 'shop-cs-icon')}<span class="shop-cs-price">${owned ? '✓ TUYA' : `${chapa}${sw.price}`}</span>`;
+      btn.className = `shop-cs-slot is-weapon${owned ? ' is-owned' : ''}${lock.locked ? ' is-locked' : ''}${sw.id === this.selectedShopWeaponId ? ' is-selected' : ''}`;
+      if (lock.secret) {
+        btn.innerHTML = '<span class="shop-cs-icon is-emoji">❔</span><span class="shop-cs-price">???</span>';
+      } else if (lock.locked) {
+        btn.innerHTML = `${iconHtml(w, 'shop-cs-icon')}<span class="shop-cs-price">🔒</span>`;
+      } else {
+        btn.innerHTML = `${iconHtml(w, 'shop-cs-icon')}<span class="shop-cs-price">${owned ? '✓ TUYA' : `${chapa}${sw.price}`}</span>`;
+      }
       btn.onclick = (e) => {
         e.stopPropagation();
         this.selectedShopWeaponId = sw.id;
@@ -627,6 +659,28 @@ export const UiMethods = {
     if (!sel) { detail.innerHTML = ''; return; }
     const w = WEAPON_BY_ID.get(sel.id);
     const owned = Boolean(meta.weapons?.[sel.id]);
+    const lock = this.getShopWeaponLock(sel, meta);
+    if (lock.locked) {
+      // Bloqueada: secreta ("???", sin pistas) o con el personaje y el logro que la desbloquean.
+      const who = lock.character ? lock.character.name : sel.character;
+      detail.innerHTML = lock.secret ? `
+        <span class="shop-weapon-detail-icon is-emoji">❔</span>
+        <div class="shop-weapon-detail-text">
+          <div class="shop-weapon-detail-name">???</div>
+          <p class="shop-weapon-detail-desc">Arma secreta. Sigue jugando para descubrirla.</p>
+        </div>
+        <button type="button" class="action-btn vending-buy-btn" disabled>BLOQUEADA</button>
+      ` : `
+        ${iconHtml(w, 'shop-weapon-detail-icon')}
+        <div class="shop-weapon-detail-text">
+          <div class="shop-weapon-detail-name">${w.name}</div>
+          <p class="shop-weapon-detail-desc">${sel.blurb}</p>
+          <div class="shop-weapon-detail-note">🔒 Desbloquea al personaje ${who}${lock.ach ? ` (logro «${lock.ach.name}»)` : ''} para poder comprarla.</div>
+        </div>
+        <button type="button" class="action-btn vending-buy-btn" disabled>BLOQUEADA · ${sel.price}</button>
+      `;
+      return;
+    }
     const canAfford = !owned && meta.chapas >= sel.price;
     const starters = CHARACTERS.filter(c => c.playable && c.startingWeapon === sel.id).map(c => c.name);
     detail.innerHTML = `

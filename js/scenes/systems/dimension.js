@@ -1,9 +1,12 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=165';
+import { clearTurrets } from '../../weapons/turret.js?v=165';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=165';
+import { clearPciFlames } from '../../weapons/pci.js?v=165';
 
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;
@@ -57,6 +60,14 @@ export const DimensionMethods = {
     });
   },
 
+  // Al entrar y al salir de la sala: quita torretas, esqueletos y llamas de la PCI (los de dentro no
+  // salen fuera, ni los de fuera se quedan en la sala). Las armas los vuelven a sacar enseguida.
+  clearCraCarryovers() {
+    clearTurrets(this);
+    clearSkeletons(this);
+    clearPciFlames(this);
+  },
+
   // ¿Están los pies del jugador sobre el remolino del portal? (elipse del 90 % del dibujo)
   isPlayerInPortal() {
     const s = this.dimensionPortalSprite;
@@ -107,6 +118,9 @@ export const DimensionMethods = {
       this.runPortalRollDone = true;
       // Probabilidad y segundo mínimo: portal en el guion del turno (js/data/shifts/).
       this.runHasDimensionPortal = Math.random() < this.shift.portal.chance;
+      // Momento al azar entre `from` y `until` (así no se sabe cuándo puede salir).
+      const { from, until } = this.shift.portal;
+      this.runPortalAt = from + Math.random() * Math.max(0, (until ?? from) - from);
     }
 
     if (!this.runHasDimensionPortal) {
@@ -114,7 +128,7 @@ export const DimensionMethods = {
       return;
     }
 
-    if (this.elapsedTime < this.shift.portal.from) return;
+    if (this.elapsedTime < (this.runPortalAt ?? this.shift.portal.from)) return;
 
     this.portalCheckTimer -= dt;
     if (this.portalCheckTimer > 0) return;
@@ -290,6 +304,9 @@ export const DimensionMethods = {
 
     this.inCraDimension = true;
     this.lastHitBossSprite = null;
+    // Torretas, esqueletos y llamas de la PCI: los del mapa no entran en la sala; dentro se vuelven a
+    // colocar solos (y al salir, igual: exitCraDimension).
+    this.clearCraCarryovers();
     this.resetCorruptBossState();
     this.player.setPosition(0, 150);
     this.player.setVelocity(0, 0);
@@ -355,6 +372,7 @@ export const DimensionMethods = {
     this.dimensionSavedGems = [];
 
     const retPos = this.dimensionReturnPos || { x: 0, y: 0 };
+    this.clearCraCarryovers();
     this.inCraDimension = false;
     this.dimensionReturnPos = null;
     this.lastHitBossSprite = null;

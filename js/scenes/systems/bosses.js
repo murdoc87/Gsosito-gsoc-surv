@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { getWorldEntityDepth, getEnemyDepth, getDpr } from '../../utils.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { getWorldEntityDepth, getEnemyDepth, getDpr, getBossHpScale } from '../../utils.js?v=165';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
@@ -79,7 +79,8 @@ export const BossMethods = {
   // Crea un Tolcrap de la variante indicada (TOLCRAP_VARIANTS) en (x, y).
   spawnTolcrap(variantId = 'normal', x, y) {
     const v = TOLCRAP_VARIANTS[variantId] || TOLCRAP_VARIANTS.normal;
-    const diff = 1 + this.elapsedTime / 270;
+    // Vida según el nivel del jugador al aparecer (utils.js → getBossHpScale).
+    const diff = getBossHpScale(this.player?.getData('stats')?.level);
     const boss = this.enemies.create(x, y, this.getTolcrapBaseTexture()).setDepth(getEnemyDepth({ y }, true));
     boss.setScale(v.scale);
     if (v.tint != null) boss.setTint(v.tint);

@@ -2,11 +2,11 @@
 // Armas del jugador: pool de proyectiles, bucle de disparo y utilidades compartidas (bomba, drones).
 // El comportamiento de cada arma está en su ficha: js/weapons/*.js (registro en js/weapons/index.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=123';
-import { ZDRINK } from '../../data/powerups.js?v=123';
-import { getParteMult } from '../../data/inspector.js?v=123';
-import { getWorldEntityDepth } from '../../utils.js?v=123';
-import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=123';
+import { AudioSys } from '../../audio.js?v=165';
+import { ZDRINK } from '../../data/powerups.js?v=165';
+import { getParteMult } from '../../data/inspector.js?v=165';
+import { getWorldEntityDepth } from '../../utils.js?v=165';
+import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=165';
 
 export const WeaponMethods = {
   // ---------------------------------------------------------------------------
@@ -124,7 +124,8 @@ export const WeaponMethods = {
     // y el parte "Retraso en el puesto" del Inspector la reduce.
     // El Frenesí (personajes con frenzy en data/characters.js) también la sube mientras dura.
     const frenzyRate = st.frenzyTimer > 0 && this.frenzyCfg ? this.frenzyCfg.fireRateMult : 1;
-    const globalRate = (st.globalFirerateMult || 1) * (st.zdrinkTimer > 0 ? ZDRINK.fireRateMult : 1) * getParteMult(st, 'fireRateMult') * frenzyRate;
+    const globalRate = (st.globalFirerateMult || 1) * (st.zdrinkTimer > 0 ? ZDRINK.fireRateMult : 1) * getParteMult(st, 'fireRateMult') * frenzyRate *
+      this.getStandStillMult(st, 'fireRateMult'); // Puesto fijo (el Técnico, quieto: systems/standStill.js)
     for (let i = 0; i < WEAPONS.length; i++) {
       const w = WEAPONS[i];
       if (!isWeaponOwned(w.id, st)) continue;

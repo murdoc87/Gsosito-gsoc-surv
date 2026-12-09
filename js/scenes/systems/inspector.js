@@ -10,10 +10,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr } from '../../utils.js?v=123';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr, getBossHpScale } from '../../utils.js?v=165';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=165';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -35,7 +35,8 @@ export const InspectorMethods = {
 
   spawnInspectorBoss(x = null, y = null) {
     const pos = (typeof x === 'number' && typeof y === 'number') ? { x, y } : this.computeCutOffSpawnPosition(0, 1);
-    const diff = 1 + this.elapsedTime / 270;
+    // Vida según el nivel del jugador al aparecer (utils.js → getBossHpScale).
+    const diff = getBossHpScale(this.player?.getData('stats')?.level);
     // Chicote (rrhh.png); si no cargase, el dibujo del Inspector o el generado por código.
     const posesOf = (k) => this.hasValidTexture(k) && this.textures.get(k).has('front');
     const poseKey = posesOf('rrhh_img') ? 'rrhh_img' : (posesOf('inspector_img') ? 'inspector_img' : null);
@@ -74,6 +75,7 @@ export const InspectorMethods = {
       bodyCircle: [r, Math.round(fw / 2 - r), Math.round(fh * 0.72 - r)]
     });
     this.ensureInspectorGfx();
+    this._finalBossClean = true; // logro oculto "Jefe sin rasguños"
     this.lastHitBossSprite = boss;
 
     AudioSys.hordeAlert();

@@ -8,13 +8,13 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=123';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=123';
-import { isEvolved } from '../../data/evolutions.js?v=123';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=123';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=123';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=123';
-import { HORDES } from '../../data/hordes.js?v=123';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=165';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=165';
+import { isEvolved } from '../../data/evolutions.js?v=165';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=165';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=165';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=165';
+import { HORDES } from '../../data/hordes.js?v=165';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
@@ -22,11 +22,12 @@ const near = (s, dx = 240, dy = -30) => [s.player.x + dx, s.player.y + dy];
 
 // Nombres para el menú de los enemigos normales.
 const ENEMY_NAMES = {
-  cat: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas grises', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones',
-  logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados', cleaner: 'Limpieza'
+  cat: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas grises', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones', thiefNight: 'Ladrones (noche)',
+  logistics: 'Logística', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados', cleaner: 'Limpieza',
+  fox: 'Zorros', boar: 'Jabalíes', deer: 'Ciervos', vulture: 'Buitres', shroom: 'Setas', tractor: 'Tractores', snake: 'Serpientes'
 };
 
-const HORDE_NAMES = { first: '1ª horda', second: '2ª horda', third: '3ª horda (tarde)', deadly: 'horda mortal' };
+const HORDE_NAMES = { first: '1ª horda', second: '2ª horda', third: '3ª horda', fourth: '4ª horda (noche)', deadly: 'horda mortal' };
 
 // ACCIONES DE PRUEBA: { group, label, key (opcional), when (opcional: si se puede ahora), run(scene) }.
 // Salen en el menú de la tecla M, agrupadas; las que tienen key también funcionan con su tecla.
@@ -38,6 +39,16 @@ const DEBUG_ACTIONS = [
     group: 'Jefes del turno', key: 'I', label: 'Jefe final del turno (ya no saldrá a su hora)',
     when: (s) => inRun(s) && !s.finalBossSpawned,
     run: (s) => { s.finalBossSpawned = true; s.debugSpawnTimelineBoss('finalBoss', 0); }
+  },
+  {
+    group: 'Jefes del turno', label: 'Saltar a 5 s antes del jefe final (sin lo de en medio)',
+    when: (s) => inRun(s) && !s.finalBossSpawned && !s.doorCall,
+    run: (s) => {
+      const i = s.shift.timeline.findIndex(e => e.type === 'finalBoss');
+      if (i < 0) return;
+      s.timelineIndex = i;
+      s.elapsedTime = Math.max(s.elapsedTime, s.shift.timeline[i].at - 5);
+    }
   },
   // --- Cualquier jefe, en cualquier turno ---
   ...Object.keys(TOLCRAP_VARIANTS).map(id => ({
@@ -188,7 +199,8 @@ export const DebugMethods = {
     if (!ev) { this.addFloatingText(this.player.x, this.player.y - 40, 'DEBUG: este turno no tiene ese jefe', '#a7f3d0'); return; }
     const [x, y] = near(this, 260, -40);
     if (type === 'finalBoss') {
-      if (ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss, x, y);
+      if (ev.boss && ev.boss !== 'inspector' && ev.partner) this.spawnShiftBossDuo(ev.boss, ev.partner, x, y);
+      else if (ev.boss && ev.boss !== 'inspector') this.spawnShiftBoss(ev.boss, x, y);
       else this.spawnInspectorBoss(x, y);
     } else if (ev.boss && ev.boss !== 'tolcrap') {
       this.spawnShiftBoss(ev.boss, x, y);

@@ -4,7 +4,8 @@
 // clic simulado por código no cuenta). En lugar de esperar a un toque cualquiera, el juego empieza
 // con un fichador: el toque para fichar es ese gesto, así la música del menú arranca justo al entrar.
 // Vale tocar en cualquier sitio de la pantalla o pulsar una tecla.
-import { AudioSys } from './audio.js?v=123';
+import { AudioSys } from './audio.js?v=165';
+import { track, checkAchievements, saveProgress, refreshAchievementBadge } from './achievements.js?v=165';
 
 const LEAVE_DELAY_MS = 650;   // tiempo que se ve "ENTRADA 09:14" antes de desvanecerse
 const FADE_MS = 450;          // duración del fundido (igual que en style.css → .clock-in-screen)
@@ -41,6 +42,14 @@ export function initClockIn() {
     AudioSys.playMenuMusic();
     const d = new Date();
     if (timeEl) timeEl.textContent = `✔ ENTRADA ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    // Logro oculto "Noctámbulo": fichar entre las 00:01 y las 05:59 (hora del dispositivo).
+    const mins = d.getHours() * 60 + d.getMinutes();
+    if (mins >= 1 && mins <= 5 * 60 + 59) {
+      track('night_clockin');
+      checkAchievements();
+      saveProgress();
+      refreshAchievementBadge();
+    }
     screen.classList.add('is-punched');
     window.removeEventListener('keydown', onKey);
     setTimeout(() => screen.classList.add('is-leaving'), LEAVE_DELAY_MS);

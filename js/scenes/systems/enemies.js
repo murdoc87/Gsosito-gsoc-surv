@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=123';
-import { pickEnemySpawnConfig, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=123';
-import { HORDES } from '../../data/hordes.js?v=123';
-import Phaser from '../../phaser.js?v=123';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=123';
-import { getShiftToughness } from '../../data/shifts/index.js?v=123';
+import { AudioSys } from '../../audio.js?v=165';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=165';
+import { HORDES } from '../../data/hordes.js?v=165';
+import Phaser from '../../phaser.js?v=165';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=165';
+import { getShiftToughness } from '../../data/shifts/index.js?v=165';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
@@ -36,7 +36,21 @@ export const AUTO_AIM = { priorityChance: 0.5, tamperRange: 520 };
 // rodea durante `detour` s (de lado y `back` hacia atrás).
 const STUCK = { every: 0.5, minProgress: 0.25, minPlayerDist: 90, detour: 0.6, back: 0.35 };
 
-const SPAWN_PRESSURE = { maxActiveBase: 70, maxActivePerSec: 0.15, maxActiveCap: 180, burstEverySec: 200, maxBurst: 4 };
+// Aparición continua (updateEnemySpawning): como mucho SPAWN_CAP enemigos vivos a la vez, y por debajo
+// del mínimo de la oleada salen SPAWN_FILL_PER_FRAME por frame.
+const SPAWN_CAP = 180;
+const SPAWN_FILL_PER_FRAME = 2;
+// Mientras dura una horda (tier de data/hordes.js): `every` × everyMult (más seguido), `min` ×
+// minMult (más enemigos a la vez) y vida × hpMult. El tier 3 (horda mortal) sale además en rojo, más
+// rápido y con más daño (elite).
+// (Antes: intervalo ×0,55 / ×0,36 en las hordas 1 y 2, y tras cada horda la presión subía para
+// siempre ×1,3-×1,75; ahora la subida la llevan las oleadas, poco a poco.)
+const HORDE_SPAWN = {
+  0: { everyMult: 1, minMult: 1, hpMult: 1, elite: null },
+  1: { everyMult: 0.7, minMult: 1.3, hpMult: 1, elite: null },
+  2: { everyMult: 0.55, minMult: 1.3, hpMult: 1.15, elite: null },
+  3: { everyMult: 0.25, minMult: 2, hpMult: 1.7, elite: { speedMult: 1.38, dmgMult: 1.4, tint: 0xfca5a5 } }
+};
 
 export const EnemyMethods = {
   computeCutOffSpawnPosition(slotIndex = 0, totalSlots = 1) {
@@ -97,7 +111,6 @@ export const EnemyMethods = {
       : this.computeCutOffSpawnPosition(0, 1);
     const ex = pos.x;
     const ey = pos.y;
-    const diff = 1 + this.elapsedTime / 270;
 
     if (forceBoss) {
       this.bossSpawnCount = (this.bossSpawnCount || 0) + 1;
@@ -118,7 +131,8 @@ export const EnemyMethods = {
       : pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
     // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
     const tough = getShiftToughness(this.shift, this.elapsedTime);
-    const cfg = { ...baseCfg, hp: baseCfg.hp * diff * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
+    // Vida fija por tipo (data/enemies.js) × hpScale de la aparición (hordas) × dureza del turno.
+    const cfg = { ...baseCfg, hp: baseCfg.hp * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
     // orientación y círculo de colisión en lugar de los del gráfico generado por código.
     const img = ENEMY_IMAGE_SPRITES[cfg.key];
@@ -181,7 +195,8 @@ export const EnemyMethods = {
       goldenShotTimer: isGolden ? Phaser.Math.FloatBetween(1.8, 2.6) : 0,
       goldenShineTimer: isGolden ? Phaser.Math.FloatBetween(0.4, 1.2) : 0,
       orbCd: 0,
-      waterTrail: Boolean(cfg.waterTrail) // personal de limpieza: va dejando charcos (waterTrail.js)
+      waterTrail: Boolean(cfg.waterTrail), // personal de limpieza: va dejando charcos (waterTrail.js)
+      sporeTrail: Boolean(cfg.sporeTrail)  // seta con patas: va dejando nubes de esporas (spores.js)
     });
 
     if (isGolden) {
@@ -275,6 +290,7 @@ export const EnemyMethods = {
     d.damage = damage;
     d.trail = opts.trail ?? null;
     d.parte = false;
+    d.slow = opts.slow ?? null; // { mult, time }: te ralentiza al golpearte (Despido masivo)
     d.life = lifeMs / 1000;
     return proj;
   },
@@ -288,7 +304,6 @@ export const EnemyMethods = {
     }
     this.hordeTier = h.tier;
     this.hordeActiveTimer = h.duration;
-    if (h.afterMult) this.postHordeMult = Math.max(this.postHordeMult || 1, h.afterMult);
 
     AudioSys.hordeAlert();
     if (h.shake) this.cameras.main.shake(h.shake[0], h.shake[1]);
@@ -324,36 +339,28 @@ export const EnemyMethods = {
     }
   },
 
-  // Aparición continua de enemigos según el tiempo y la horda activa.
+  // Aparición continua de enemigos (como en Vampire Survivors): cada tramo de oleada del turno
+  // (data/shifts/) marca `min`, cuántos enemigos tiene que haber vivos como mínimo (si hay menos,
+  // salen enseguida hasta llegar), y `every`, cada cuántos segundos sale uno más. Las hordas lo
+  // aceleran mientras duran (HORDE_SPAWN).
   updateEnemySpawning(dt) {
     if (this.inCraDimension || this.levelCleared) return;
-    const baseSpawnInterval = Math.max(0.45, 1.35 - this.elapsedTime / 280);
-    const hordeIntervalMult = this.hordeTier === 3 ? 0.25 : (this.hordeTier === 2 ? 0.36 : (this.hordeTier === 1 ? 0.55 : 1));
-    // A partir de la primera horda la presión no vuelve a ser la del principio: salen un 30 % más
-    // de enemigos (un 60 % tras la segunda) y caben más a la vez.
-    const postHordeMult = this.postHordeMult || 1;
-    const spawnInterval = baseSpawnInterval * hordeIntervalMult / postHordeMult;
-    const P = SPAWN_PRESSURE;
-    const t = this.elapsedTime;
-    const baseMaxActive = this.hordeTier === 3 ? 165 : (this.hordeTier === 2 ? 125 : (this.hordeTier === 1 ? 95 : 70));
-    const timeMaxActive = Math.min(P.maxActiveCap, P.maxActiveBase + t * P.maxActivePerSec);
-    const maxActiveEnemies = Math.round(Math.max(timeMaxActive, baseMaxActive * (this.hordeTier === 3 ? 1 : postHordeMult)));
-
-    this.spawnTimer += dt;
-    if (this.spawnTimer < spawnInterval) return;
-    // countActive() recorre todo el grupo: se cuenta una vez y se lleva la cuenta a mano.
-    let activeCount = this.enemies.countActive(true);
-    if (activeCount >= maxActiveEnemies) return;
-
-    this.spawnTimer = 0;
-    const hordeBurst = this.hordeTier === 3 ? 4 : (this.hordeTier === 2 ? 3 : (this.hordeTier === 1 ? 2 : 1));
-    const burst = Math.max(hordeBurst, Math.min(P.maxBurst, 1 + Math.floor(t / P.burstEverySec)));
-    const hpMult = this.hordeTier === 3 ? 1.7 : (this.hordeTier === 2 ? 1.15 : 1);
-    const eliteOpts = this.hordeTier === 3 ? { speedMult: 1.38, dmgMult: 1.4, tint: 0xfca5a5 } : null;
-    for (let b = 0; b < burst && activeCount < maxActiveEnemies; b++) {
-      this.spawnEnemy(false, false, null, null, hpMult, eliteOpts);
-      activeCount++;
+    const wave = getCurrentWave(this.shift.waves, this.elapsedTime);
+    const H = HORDE_SPAWN[this.hordeTier || 0] || HORDE_SPAWN[0];
+    const minAlive = Math.min(SPAWN_CAP, Math.round((wave.min ?? 20) * H.minMult));
+    const every = (wave.every ?? 0.6) * H.everyMult;
+    let active = this.enemies.countActive(true);
+    if (active >= SPAWN_CAP) return;
+    // Por debajo del mínimo: salen unos pocos por frame hasta llegar (fuera de la pantalla).
+    if (active < minAlive) {
+      const n = Math.min(SPAWN_FILL_PER_FRAME, minAlive - active);
+      for (let i = 0; i < n; i++) this.spawnEnemy(false, false, null, null, H.hpMult, H.elite);
+      return;
     }
+    this.spawnTimer += dt;
+    if (this.spawnTimer < every) return;
+    this.spawnTimer = 0;
+    this.spawnEnemy(false, false, null, null, H.hpMult, H.elite);
   },
 
   // Lista de enemigos activos del frame. Se reutiliza el mismo array en cada frame (sin crear
@@ -466,6 +473,27 @@ export const EnemyMethods = {
       const eData = enemy.getData('enemy');
       if (!eData) continue;
 
+      // Quemadura (Señal PCI): un tic de daño cada 0,5 s mientras arde y una llamita encima.
+      if (eData.burnT > 0) {
+        eData.burnT -= dt;
+        eData.burnTick = (eData.burnTick ?? 0.5) - dt;
+        if (eData.burnTick <= 0) {
+          eData.burnTick += 0.5;
+          this.damageEnemy(enemy, eData.burnDmg || 1, { noCrit: true, source: 'pci' });
+          if (!enemy.active) continue;
+        }
+        if (eData.burnT <= 0) { eData.burnT = 0; eData.burnDmg = 0; }
+        if (this.stunFxGraphics && enemy.x > viewMinX && enemy.x < viewMaxX && enemy.y > viewMinY && enemy.y < viewMaxY) {
+          const g = this.stunFxGraphics;
+          const top = enemy.y - enemy.displayHeight / 2 - 4;
+          const flick = Math.sin(time / 60 + i) * 1.5;
+          g.fillStyle(0xea580c, 0.9);
+          g.fillTriangle(enemy.x - 4, top, enemy.x + 4, top, enemy.x + flick, top - 9);
+          g.fillStyle(0xfde047, 0.95);
+          g.fillTriangle(enemy.x - 2, top, enemy.x + 2, top, enemy.x + flick * 0.6, top - 5);
+        }
+      }
+
       // Fin del parpadeo blanco de golpe (antes era un temporizador nuevo por cada golpe).
       if (eData.hitFlashTimer > 0) {
         eData.hitFlashTimer -= dt;
@@ -481,6 +509,9 @@ export const EnemyMethods = {
         eData.slowTimer -= dt;
         moveSpeed *= eData.slowMult || 0.6;
       }
+
+      // Sin ataduras (esbirro de UNION libre): no se le puede aturdir.
+      if (eData.unstoppable) eData.stunTimer = 0;
 
       if (eData.stunTimer && eData.stunTimer > 0) {
         eData.stunTimer = Math.max(0, eData.stunTimer - dt);
@@ -543,6 +574,7 @@ export const EnemyMethods = {
         } else {
           applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);
           if (eData.waterTrail) this.dropWaterTrail(enemy, eData);
+          if (eData.sporeTrail) this.dropSpores(enemy, eData, dt);
         }
       }
 

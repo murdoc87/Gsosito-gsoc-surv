@@ -10,11 +10,13 @@
 //      sin cortes.
 //   2. Coloca sus detalles (grietas, papeles...) con una semilla sacada de sus coordenadas y de la
 //      semilla de la partida, respetando las zonas de cada tipo (nada de manchas de aceite en las aceras).
-import { FLOOR } from '../../data/floor.js?v=123';
-import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=123';
-import { getCityArt } from '../../cityTextures.js?v=123';
-import { FACTORY } from '../../data/factory.js?v=123';
-import { buildFactoryDecalTexture } from '../../factoryTextures.js?v=123';
+import { FLOOR } from '../../data/floor.js?v=165';
+import { makeRng, buildFloorDecalTexture } from '../../floorTextures.js?v=165';
+import { getCityArt } from '../../cityTextures.js?v=165';
+import { FACTORY } from '../../data/factory.js?v=165';
+import { buildFactoryDecalTexture } from '../../factoryTextures.js?v=165';
+import { FOREST } from '../../data/forest.js?v=165';
+import { buildForestDecalTexture } from '../../forestTextures.js?v=165';
 
 const CITY_DEPTH = 0;   // dentro de la capa: la ciudad debajo...
 const DECAL_DEPTH = 5;  // ...y los detalles encima
@@ -42,6 +44,7 @@ export const FloorMethods = {
     this._floorSyncFill = true; // la primera vez se rellena la vista entera de golpe
     // Detalles de cada mapa: la ciudad (data/floor.js) y la nave logística (data/factory.js).
     const factoryFrames = buildFactoryDecalTexture(this);
+    const forestFrames = buildForestDecalTexture(this);
     const defs = (list, framesOf) => list.map(d => ({ ...d, tex: d.tex || 'floor_decals', frames: framesOf(d) || [] }))
       .filter(d => d.frames.length);
     this._floorSets = {
@@ -54,19 +57,26 @@ export const FloorMethods = {
         weights: defs(FACTORY.decals, d => (d.tex === 'factory_decals' ? factoryFrames : this.floorDecalFrames)[d.type]),
         grid: FACTORY.chunkGrid, fillChance: FACTORY.fillChance, clusterChance: FACTORY.clusterChance,
         centers: FACTORY.clusterCenters, satellites: FACTORY.clusterSatellites
+      },
+      // Finca del turno de noche (data/forest.js): todos sus detalles salen del atlas 'forest_decals'.
+      forest: {
+        weights: defs(FOREST.decals.map(d => ({ ...d, tex: 'forest_decals' })), d => forestFrames[d.type]),
+        grid: FOREST.chunkGrid, fillChance: FOREST.fillChance, clusterChance: FOREST.clusterChance,
+        centers: FOREST.clusterCenters, satellites: FOREST.clusterSatellites
       }
     };
     this.setMapTheme('city');
   },
 
-  // Mapa del turno: 'city' (ciudad) o 'factory' (nave logística). Cambia el suelo base y los
-  // detalles; los trozos ya pintados se rehacen en reseedFloorDecals().
+  // Mapa del turno: 'city' (ciudad), 'factory' (nave logística) o 'forest' (finca). Cambia el suelo
+  // base y los detalles; los trozos ya pintados se rehacen en reseedFloorDecals().
   setMapTheme(theme) {
-    this.mapTheme = theme === 'factory' ? 'factory' : 'city';
+    this.mapTheme = theme === 'factory' || theme === 'forest' ? theme : 'city';
     this._floorSet = this._floorSets[this.mapTheme];
     this._floorWeights = this._floorSet.weights;
     if (this.bgTile) {
-      const tex = this.mapTheme === 'factory' ? 'floor_base_factory' : this._cityGroundTex;
+      const tex = this.mapTheme === 'factory' ? 'floor_base_factory'
+        : this.mapTheme === 'forest' ? 'floor_base_forest' : this._cityGroundTex;
       if (tex && this.bgTile.texture.key !== tex) this.bgTile.setTexture(tex);
     }
   },
@@ -169,6 +179,7 @@ export const FloorMethods = {
   // 'plaza' zona peatonal · 'parking' aparcamiento · 'lot' solar de tierra.
   getFloorZone(x, y) {
     if (this.mapTheme === 'factory') return this.getFactoryZone(x, y);
+    if (this.mapTheme === 'forest') return this.getForestZone(x, y);
     const C = FLOOR.city;
     if (!C || !C.enabled) return 'lot';
     const lx = mod(x - C.originX, C.block);
@@ -407,9 +418,9 @@ export const FloorMethods = {
   // sin montones ni huecos grandes, y de vez en cuando un grupito con cosas alrededor).
   buildFloorChunk(cx, cy) {
     const out = [];
-    const cityImg = this.mapTheme === 'factory'
-      ? this.buildFactoryChunkImage(cx, cy, FLOOR.chunkSize)
-      : this.buildCityChunkImage(cx, cy);
+    const cityImg = this.mapTheme === 'factory' ? this.buildFactoryChunkImage(cx, cy, FLOOR.chunkSize)
+      : this.mapTheme === 'forest' ? this.buildForestChunkImage(cx, cy, FLOOR.chunkSize)
+        : this.buildCityChunkImage(cx, cy);
     if (cityImg) {
       this.floorDecalLayer.add(cityImg);
       cityImg.setDepth(CITY_DEPTH);

@@ -3,7 +3,7 @@
 // Los pares [a, b] son [fase 1, fase 2] (la fase 2, "Inspección exhaustiva", empieza al 50 % de vida).
 
 export const INSPECTOR = {
-  baseHp: 2800,             // vida = baseHp x (1 + tiempo/270), unos 10.000 a los 12:00
+  baseHp: 2800,             // vida = baseHp × (1 + (nivel - 1)/18)^1,15 (utils.js → getBossHpScale): ~13.100 a nivel 52
   contactDamage: 34,
   speed: [52, 64],          // paseando
   fastSpeed: [100, 120],    // si te alejas mucho

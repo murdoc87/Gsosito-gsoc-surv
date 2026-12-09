@@ -11,11 +11,11 @@
 //   El carril se queda marcado, más tenue, hasta que pasa el último.
 // Cuando la 1ª estampida lleva EVACUATION.secondDelay s corriendo, se marca el siguiente carril,
 // cruzado o en diagonal respecto al anterior: hay que volver a apartarse.
-import Phaser from '../../phaser.js?v=123';
-import { AudioSys } from '../../audio.js?v=123';
-import { EVACUATION } from '../../data/mapEvents.js?v=123';
-import { WORLD_BASE_DEPTH } from '../../utils.js?v=123';
-import { track } from '../../achievements.js?v=123';
+import Phaser from '../../phaser.js?v=165';
+import { AudioSys } from '../../audio.js?v=165';
+import { EVACUATION } from '../../data/mapEvents.js?v=165';
+import { WORLD_BASE_DEPTH } from '../../utils.js?v=165';
+import { track } from '../../achievements.js?v=165';
 
 // 8 direcciones posibles de la estampida (horizontales, verticales y diagonales).
 const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4);
@@ -28,7 +28,8 @@ export const EvacuationMethods = {
     const angle = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
     AudioSys.evacuationSiren();
     this.cameras.main.shake(180, 0.006);
-    this.showHordeBanner('🚨 ¡EVACUACIÓN! ¡APÁRTATE DEL CARRIL! 🚨', '#f59e0b');
+    // El turno puede cambiar el texto (shift.evacuationBanner: en la finca es una estampida de animales).
+    this.showHordeBanner(this.shift?.evacuationBanner || '🚨 ¡EVACUACIÓN! ¡APÁRTATE DEL CARRIL! 🚨', '#f59e0b');
     track('evacuation_start');
     return { lanes: [this.makeEvacuationLane(angle, EVACUATION.warningTime)], total: Math.max(1, EVACUATION.lanes || 1) };
   },
