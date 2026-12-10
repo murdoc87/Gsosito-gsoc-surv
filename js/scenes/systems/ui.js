@@ -1,19 +1,19 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=165';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=165';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=165';
-import { LEVELS } from '../../data/levels.js?v=165';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=165';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked } from '../../achievements.js?v=165';
-import { ACHIEVEMENTS } from '../../data/achievements.js?v=165';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=165';
-import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=165';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
-import { CHARACTERS } from '../../data/characters.js?v=165';
-import { isInstallAvailable } from '../../install.js?v=165';
-import { FEEDBACK_URL } from '../../data/feedback.js?v=165';
+import { AudioSys } from '../../audio.js?v=173';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=173';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=173';
+import { LEVELS } from '../../data/levels.js?v=173';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=173';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked } from '../../achievements.js?v=173';
+import { ACHIEVEMENTS } from '../../data/achievements.js?v=173';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=173';
+import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=173';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=173';
+import { CHARACTERS } from '../../data/characters.js?v=173';
+import { isInstallAvailable } from '../../install.js?v=173';
+import { FEEDBACK_URL } from '../../data/feedback.js?v=173';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 // Mensaje en Opciones tras borrar, según lo que se haya marcado (ventana #confirm-reset-modal).
@@ -617,7 +617,9 @@ export const UiMethods = {
     if (!list || !detail) return;
     const meta = loadMeta();
     refreshMenuChatarraUI();
-    const items = SHOP_WEAPONS.filter(sw => WEAPON_BY_ID.has(sw.id));
+    // Ficha de cada hueco: la del arma (js/weapons/) o, si es un objeto, la suya (sw.item).
+    const infoOf = (sw) => WEAPON_BY_ID.get(sw.id) || sw.item;
+    const items = SHOP_WEAPONS.filter(sw => infoOf(sw));
     if (!items.some(sw => sw.id === this.selectedShopWeaponId)) this.selectedShopWeaponId = items[0]?.id;
     const iconHtml = (w, cls) => w.iconImage
       ? `<img class="${cls}" src="${w.iconImage}" alt="">`
@@ -626,7 +628,7 @@ export const UiMethods = {
 
     list.innerHTML = '';
     items.forEach(sw => {
-      const w = WEAPON_BY_ID.get(sw.id);
+      const w = infoOf(sw);
       const owned = Boolean(meta.weapons?.[sw.id]);
       const lock = this.getShopWeaponLock(sw, meta);
       const btn = document.createElement('button');
@@ -657,7 +659,7 @@ export const UiMethods = {
 
     const sel = items.find(sw => sw.id === this.selectedShopWeaponId);
     if (!sel) { detail.innerHTML = ''; return; }
-    const w = WEAPON_BY_ID.get(sel.id);
+    const w = infoOf(sel);
     const owned = Boolean(meta.weapons?.[sel.id]);
     const lock = this.getShopWeaponLock(sel, meta);
     if (lock.locked) {

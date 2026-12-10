@@ -21,10 +21,10 @@
 // Por eso el Técnico lleva +50 % de radio de recogida (data/characters.js): sus torretas matan
 // lejos de él y así le llega la experiencia.
 // Gráficos: texturas 'turret_base', 'turret_gun' y 'turret_bullet' generadas en js/textures.js.
-import Phaser from '../phaser.js?v=165';
-import { AudioSys } from '../audio.js?v=165';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=165';
-import { getWeaponDamageMult } from './damage.js?v=165';
+import Phaser from '../phaser.js?v=173';
+import { AudioSys } from '../audio.js?v=173';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=173';
+import { getWeaponDamageMult } from './damage.js?v=173';
 
 // No hay emoji de torreta: icono propio en pixel art (16x16), como la Defensa. En el HUD se usa la
 // imagen (iconImage) y en los textos HTML, la misma imagen como <img>.
@@ -47,6 +47,25 @@ export const TURRET = {
   scale: 1.5 // tamaño del dibujo de la torreta
 };
 const GUN_Y = 10; // altura del cañón sobre el punto de la torreta (px, ya escalado)
+
+// EVOLUCIÓN «Café y cigarro...» (Torreta al máximo + Cafeína, 10/12/2026): todas las torretas se
+// despliegan A LA VEZ en un anillo alrededor del jugador, disparan el doble de rápido y se unen con
+// rayos azules que dañan a los enemigos que los tocan.
+//   radius     distancia de las torretas al jugador (px) · leash: si te alejas más del centro del
+//              anillo, explotan todas y se vuelven a desplegar donde estés (tras leashRespawn s)
+//   zapEvery   cada cuántos s hacen daño los rayos · zapMult: daño = disparo × zapMult
+//   zapWidth   distancia al rayo a la que un enemigo cuenta como tocándolo (px)
+export const TURRET_RING = { radius: 110, leash: 260, leashRespawn: 0.4, zapEvery: 0.25, zapMult: 0.6, zapWidth: 14 };
+const TAU = Math.PI * 2;
+
+// Distancia de un punto a un segmento.
+function distToSegment(px, py, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const len2 = abx * abx + aby * aby || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / len2));
+  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+}
 
 // Lugar para una torreta: del lado (de 8 posibles) con más enemigos cerca; si no hay, hacia donde mira.
 function pickSpot(scene, enemies) {
@@ -82,14 +101,126 @@ export function clampToCraRoom(scene, pos) {
   return { x: Phaser.Math.Clamp(pos.x, b.minX, b.maxX), y: Phaser.Math.Clamp(pos.y, b.minY, b.maxY) };
 }
 
-function placeTurret(scene, st, enemies) {
-  const spot = pickSpot(scene, enemies);
+function placeTurret(scene, st, enemies, at = null) {
+  const spot = at || pickSpot(scene, enemies);
   const depth = getWorldEntityDepth(spot.y);
   const base = scene.add.image(spot.x, spot.y, 'turret_base').setDepth(depth).setScale(0.2);
   const gun = scene.add.image(spot.x, spot.y - GUN_Y, 'turret_gun').setOrigin(0.25, 0.5).setDepth(depth + 0.1).setScale(0.2);
   scene.tweens.add({ targets: [base, gun], scale: TURRET.scale, duration: 220, ease: 'Back.easeOut' });
   AudioSys.batonSwing();
   return { x: spot.x, y: spot.y, base, gun, t: 0, life: st.turret.life, fireT: 0.35, flash: 0 };
+}
+
+// Disparo de una torreta al enemigo más cercano (la cadencia global, como en todas las armas) y
+// retroceso del cañón.
+function fireTurret(scene, tc, tur, dt, rate, enemies, dmg) {
+  tur.fireT -= dt * rate;
+  if (tur.fireT <= 0) {
+    const { targets } = scene.findNearestEnemies(enemies, 1, tc.range || 270, tur.x, tur.y - GUN_Y);
+    if (targets.length) {
+      const tgt = targets[0];
+      const ang = Phaser.Math.Angle.Between(tur.x, tur.y - GUN_Y, tgt.x, tgt.y);
+      tur.gun.setRotation(ang).setFlipY(Math.cos(ang) < 0);
+      scene.spawnPlayerProjectile('turret_bullet', ang, TURRET.bulletSpeed, getWorldEntityDepth(tur.y, 6000), dmg, 1, 700, {
+        x: tur.x + Math.cos(ang) * 16, y: tur.y - GUN_Y + Math.sin(ang) * 16
+      });
+      tur.fireT = tc.fireRate || 0.6;
+      tur.flash = 0.06;
+      AudioSys.shoot();
+    } else {
+      tur.fireT = 0.15; // nadie a tiro: vuelve a mirar enseguida
+    }
+  }
+  // Fogonazo: el cañón retrocede un poco al disparar
+  tur.flash = Math.max(0, tur.flash - dt);
+  const back = tur.flash > 0 ? 2 : 0;
+  tur.gun.setPosition(tur.x - Math.cos(tur.gun.rotation) * back, tur.y - GUN_Y - Math.sin(tur.gun.rotation) * back);
+}
+
+// «Café y cigarro...»: anillo de torretas con rayos entre ellas (ver TURRET_RING).
+function updateTurretRing(scene, st, tc, slots, dt, rate, enemies, dmg) {
+  const ring = scene._turretRing || (scene._turretRing = { wait: 0.3, cx: 0, cy: 0, zapT: 0, soundT: 0 });
+  const p = scene.player;
+  const zap = scene._turretZap || (scene._turretZap = scene.add.graphics().setDepth(getWorldEntityDepth(0, 10400)));
+  zap.clear();
+  const alive = slots.filter(s => s.turret);
+  if (!alive.length) {
+    ring.wait -= dt;
+    if (ring.wait > 0) return;
+    // Despliegue: todas a la vez, repartidas alrededor del jugador.
+    const n = slots.length;
+    const off = Math.random() * TAU;
+    slots.forEach((slot, i) => {
+      const a = off + (i * TAU) / n;
+      let spot = { x: p.x + Math.cos(a) * TURRET_RING.radius, y: p.y + 10 + Math.sin(a) * TURRET_RING.radius };
+      if (scene.findFreeSpot) spot = scene.findFreeSpot(spot.x, spot.y, 0, 40, 18, 12);
+      slot.turret = placeTurret(scene, st, enemies, clampToCraRoom(scene, spot));
+      slot.turret.fireT = 0.2 + i * 0.05;
+    });
+    ring.cx = p.x;
+    ring.cy = p.y;
+    AudioSys.tamperZap();
+    return;
+  }
+  // Explotan todas juntas: batería acabada o el jugador se ha ido del anillo.
+  const first = alive[0].turret;
+  const far = Math.hypot(p.x - ring.cx, p.y - ring.cy) > TURRET_RING.leash;
+  if (first.t >= first.life || far) {
+    alive.forEach(s => { explodeTurret(scene, st, s.turret, enemies); s.turret = null; });
+    ring.wait = far ? TURRET_RING.leashRespawn : (tc.respawn || 1);
+    slots.forEach(s => { s.wait = ring.wait; s.waitTotal = ring.wait; });
+    return;
+  }
+  alive.forEach(s => {
+    s.turret.t += dt;
+    fireTurret(scene, tc, s.turret, dt, rate, enemies, dmg);
+  });
+  // Rayos: cada torreta con la siguiente del anillo (con 2, uno solo).
+  const pts = alive.map(s => ({ x: s.turret.x, y: s.turret.y - GUN_Y }));
+  const segs = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (pts.length === 2 && i === 1) break;
+    if (pts.length < 2) break;
+    segs.push([pts[i], pts[(i + 1) % pts.length]]);
+  }
+  segs.forEach(([a, b]) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const path = [{ x: a.x, y: a.y }];
+    const steps = Math.max(4, Math.round(len / 18));
+    for (let k = 1; k < steps; k++) {
+      const off = (Math.random() - 0.5) * 12;
+      path.push({ x: a.x + dx * (k / steps) + nx * off, y: a.y + dy * (k / steps) + ny * off });
+    }
+    path.push({ x: b.x, y: b.y });
+    zap.lineStyle(7, 0x38bdf8, 0.35);
+    zap.strokePoints(path, false);
+    zap.lineStyle(2.5, 0xe0f2fe, 0.95);
+    zap.strokePoints(path, false);
+  });
+  // Daño de los rayos a quien los toque.
+  ring.zapT -= dt;
+  ring.soundT -= dt;
+  if (ring.zapT <= 0 && segs.length) {
+    ring.zapT = TURRET_RING.zapEvery;
+    const zapDmg = Math.max(1, Math.round(dmg * TURRET_RING.zapMult));
+    let hits = 0;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.active) continue;
+      const d = e.getData('enemy');
+      if (!d || d.hp <= 0) continue;
+      const reach = TURRET_RING.zapWidth + (d.radius || 10) * 0.5;
+      if (segs.some(([a, b]) => distToSegment(e.x, e.y, a.x, a.y, b.x, b.y) < reach)) {
+        scene.damageEnemy(e, zapDmg);
+        hits++;
+      }
+    }
+    if (hits && ring.soundT <= 0) { ring.soundT = 0.3; AudioSys.tamperZap(); }
+  }
 }
 
 // Explosión de una torreta: daño en área y empujón (los jefes no se mueven y reciben menos).
@@ -221,6 +352,19 @@ export const TURRET_WEAPON = {
     }
   ],
 
+  evolution: {
+    id: 'cafe_cigarro',
+    name: 'Café y cigarro...',
+    icon: '☕',
+    desc: `Las torretas se despliegan <strong>todas a la vez en un anillo a tu alrededor</strong> (al menos 4), disparan <strong>el doble de rápido</strong> y se unen con <strong>rayos azules</strong> que dañan a los enemigos que los tocan. Si te alejas del anillo, explotan y se despliegan donde estés.`,
+    passive: 'global_firerate', // Cafeína
+    apply: (p) => {
+      p.turret.count = Math.max(4, p.turret.count || 1);
+      p.turret.fireRate = Number(((p.turret.fireRate || 0.6) * 0.5).toFixed(3));
+      p.turret.respawn = 1;
+    }
+  },
+
   // Espera hasta la siguiente torreta, para el hueco del arma en el HUD (systems/hud.js): de 1 (acaba
   // de explotar) a 0 (lista o con todas las torretas puestas). Se mira el hueco vacío que antes sale.
   hudCooldown(scene) {
@@ -245,6 +389,11 @@ export const TURRET_WEAPON = {
     // vuelven a colocar donde esté el jugador.)
     const p = scene.player;
     const dmg = Math.max(1, Math.round((tc.damage || 14) * getWeaponDamageMult(st, 'ranged')));
+    if (st.evolved?.turret) {
+      updateTurretRing(scene, st, tc, slots, dt, rate, enemies, dmg);
+      drawBars(scene, slots);
+      return;
+    }
     slots.forEach(slot => {
       let tur = slot.turret;
       if (!tur) {
@@ -262,28 +411,7 @@ export const TURRET_WEAPON = {
         slot.waitTotal = slot.wait; // para el indicador de espera del HUD (hudCooldown)
         return;
       }
-      // Disparo al más cercano (la cadencia global, como en todas las armas).
-      tur.fireT -= dt * rate;
-      if (tur.fireT <= 0) {
-        const { targets } = scene.findNearestEnemies(enemies, 1, tc.range || 270, tur.x, tur.y - GUN_Y);
-        if (targets.length) {
-          const tgt = targets[0];
-          const ang = Phaser.Math.Angle.Between(tur.x, tur.y - GUN_Y, tgt.x, tgt.y);
-          tur.gun.setRotation(ang).setFlipY(Math.cos(ang) < 0);
-          scene.spawnPlayerProjectile('turret_bullet', ang, TURRET.bulletSpeed, getWorldEntityDepth(tur.y, 6000), dmg, 1, 700, {
-            x: tur.x + Math.cos(ang) * 16, y: tur.y - GUN_Y + Math.sin(ang) * 16
-          });
-          tur.fireT = tc.fireRate || 0.6;
-          tur.flash = 0.06;
-          AudioSys.shoot();
-        } else {
-          tur.fireT = 0.15; // nadie a tiro: vuelve a mirar enseguida
-        }
-      }
-      // Fogonazo: el cañón retrocede un poco al disparar
-      tur.flash = Math.max(0, tur.flash - dt);
-      const back = tur.flash > 0 ? 2 : 0;
-      tur.gun.setPosition(tur.x - Math.cos(tur.gun.rotation) * back, tur.y - GUN_Y - Math.sin(tur.gun.rotation) * back);
+      fireTurret(scene, tc, tur, dt, rate, enemies, dmg);
     });
     drawBars(scene, slots);
   }
@@ -295,5 +423,7 @@ export function clearTurrets(scene) {
     if (s.turret) { s.turret.base.destroy(); s.turret.gun.destroy(); }
   });
   scene._turretSlots = [];
+  scene._turretRing = null;
   if (scene._turretBars) scene._turretBars.clear();
+  if (scene._turretZap) scene._turretZap.clear();
 }

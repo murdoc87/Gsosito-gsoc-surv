@@ -226,7 +226,10 @@ export const SHIFT_BOSSES = {
     // s y vas a `slowMult` de tu velocidad (hasta `slowLinger` s después de salir).
     // length 260 (antes 140). turn 0,35 (antes 1,2): giraba más rápido de lo que se le puede rodear
     // (a 150 px, el jugador da la vuelta a ~0,67 rad/s) y no había forma de esquivarla.
-    pee: { length: 260, grow: 0.5, hold: [1.0, 1.3], width: 16, tick: 0.35, damageMult: 0.3, slowMult: 0.55, slowLinger: 0.6, turn: 0.35, say: '💦 ¡Joder, me meo!' },
+    // warn: aviso (franja amarilla) antes de que salga el chorro; sigue tu posición la primera mitad y
+    // luego se queda fijo. turn: lo que gira después hacia ti (rad/s; 0,12 = casi nada). (10/12/2026:
+    // antes salía sin aviso y girando a 0,35: casi imposible de esquivar.)
+    pee: { warn: [0.9, 0.75], length: 260, grow: 0.5, hold: [1.0, 1.3], width: 16, tick: 0.35, damageMult: 0.3, slowMult: 0.55, slowLinger: 0.6, turn: 0.12, say: '💦 ¡Joder, me meo!' },
     // Embestida: se lanza recto hacia ti (como la de Rabito, marcada en verde).
     lunge: { warn: [0.95, 0.75], speed: 520, duration: 0.7, damageMult: 1.3, flag: false, color: 0x65a30d, say: '🐍 ¡No me vas a detener!' },
     // Chorrazo ("¡Toma esto!"): marca un cono hacia ti (radius px, arcDeg grados) que se carga en

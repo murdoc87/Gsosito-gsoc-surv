@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Texturas del Inspector de EULEN (jefe final del turno de día), generadas en pixel art.
-import { pxRect, registerCanvasTexture } from './textures.js?v=165';
+import { pxRect, registerCanvasTexture } from './textures.js?v=173';
 
 // Letras de 5x7 para los sellos
 const FONT = {

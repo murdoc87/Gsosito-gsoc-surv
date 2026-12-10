@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=165';
-import { AudioSys } from '../../audio.js?v=165';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=165';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=165';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
-import { track } from '../../achievements.js?v=165';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=165';
-import { checkOrientation } from '../../orientation.js?v=165';
-import { formatTime } from '../../utils.js?v=165';
+import Phaser from '../../phaser.js?v=173';
+import { AudioSys } from '../../audio.js?v=173';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=173';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=173';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=173';
+import { track } from '../../achievements.js?v=173';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=173';
+import { checkOrientation } from '../../orientation.js?v=173';
+import { formatTime } from '../../utils.js?v=173';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -85,7 +85,7 @@ export const LevelUpMethods = {
 
     const st = this.player.getData('stats');
     // Solo las mejoras que cumplen requisitos y no han llegado a su nivel máximo.
-    const availableUpgrades = UPGRADES.filter(u => isUpgradeAvailable(u, st));
+    const availableUpgrades = UPGRADES.filter(u => isUpgradeAvailable(u, st)); // (el veto quita de aquí)
 
     const rareFourChoice = availableUpgrades.length >= 4 && Math.random() < 0.035;
     if (rareFourChoice) track('golden_ticket');
@@ -123,6 +123,7 @@ export const LevelUpMethods = {
         <div class="thermal-footer">
           <span>${rareFourChoice ? 'EVENTO RARO: 4 OPCIONES' : 'SELECCIONA 1 MEJORA'}</span>
           <div class="thermal-footer-actions">
+            <span class="thermal-veto-count hidden" id="thermal-veto-count" title="Cambio de cuadrante: pulsa 🚫 en una opción para que no vuelva a salir en este turno"></span>
             <button type="button" class="thermal-reroll hidden" id="thermal-reroll-btn"></button>
             <button type="button" class="thermal-reroll thermal-skip" id="thermal-skip-btn" title="No coger ninguna mejora en este ticket">⏭ PASAR</button>
           </div>
@@ -161,6 +162,32 @@ export const LevelUpMethods = {
         refreshRerollButton();
       };
     }
+
+    // Cambio de cuadrante: contador de vetos del pie y veto de una opción (pide un segundo toque).
+    const vetoCount = document.getElementById('thermal-veto-count');
+    const refreshVetoCount = () => {
+      if (!vetoCount) return;
+      vetoCount.classList.toggle('hidden', !(st.vetoes > 0));
+      vetoCount.textContent = `🚫 VETOS (${st.vetoes || 0})`;
+    };
+    const vetoOption = (idx) => {
+      const upg = pool[idx];
+      if (!upg || upg.isFallback || !(st.vetoes > 0) || this.gameState !== 'LEVELUP') return;
+      st.vetoes--;
+      st.vetoed = st.vetoed || {};
+      st.vetoed[upg.id] = true;
+      const k = availableUpgrades.findIndex(u => u.id === upg.id);
+      if (k >= 0) availableUpgrades.splice(k, 1);
+      // En su lugar, otra que no esté ya en pantalla (o una de relleno si no queda ninguna).
+      const shown = new Set(pool.map(u => u.id));
+      const fresh = Phaser.Utils.Array.Shuffle(availableUpgrades.filter(u => !shown.has(u.id)));
+      pool[idx] = fresh[0] || FALLBACK_UPGRADES.find(f => !shown.has(f.id)) || FALLBACK_UPGRADES[0];
+      this.reportTicket('veto', upg, ticketLevel);
+      AudioSys.ticketPrint();
+      renderOptions();
+      refreshVetoCount();
+      refreshRerollButton();
+    };
 
     // Cierra el ticket y vuelve a la partida (tras elegir una mejora o pasar).
     const closeTicket = () => {
@@ -224,6 +251,26 @@ export const LevelUpMethods = {
           <div class="thermal-desc">${upg.desc}</div>
           ${evoHtml}
         `;
+        // Cambio de cuadrante: botón 🚫 en la esquina (no en las de relleno). Primer toque: "¿VETAR?";
+        // segundo: vetada para el resto del turno y se cambia por otra.
+        if (st.vetoes > 0 && !upg.isFallback) {
+          const veto = document.createElement('span');
+          veto.className = 'thermal-veto';
+          veto.setAttribute('role', 'button');
+          veto.title = 'Vetar: no volverá a salir en este turno';
+          veto.textContent = '🚫';
+          veto.onclick = (e) => {
+            e.stopPropagation();
+            if (btn.disabled) return;
+            if (!btn.classList.contains('is-veto-armed')) {
+              allOptionButtons.forEach(b => b.classList.remove('is-veto-armed'));
+              btn.classList.add('is-veto-armed');
+              return;
+            }
+            vetoOption(idx);
+          };
+          btn.appendChild(veto);
+        }
         btn.onclick = (e) => {
           e.stopPropagation();
           if (btn.disabled || this.gameState !== 'LEVELUP') return;
@@ -245,6 +292,7 @@ export const LevelUpMethods = {
 
     renderOptions();
     refreshRerollButton();
+    refreshVetoCount();
     this._ticketOpenedAt = performance.now();
 
     // El ticket es solo HTML/CSS (nítido a cualquier resolución); la animación de "impresión" es CSS.

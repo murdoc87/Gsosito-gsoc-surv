@@ -102,7 +102,8 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 12,
     bodyOffset: [8, 22]
   },
-  // ANIMALES DE LA FINCA (turno de noche, 9/12/2026). Cada hoja tiene 2 dibujos del mismo ancho.
+  // ANIMALES DE LA FINCA (turno de noche, 9/12/2026). Cada hoja tiene 2 dibujos del mismo ancho y
+  // todos miran a la derecha (facingLeftByDefault: false; corregido el 10/12/2026).
   // Si no carga la imagen, se usa el dibujo generado de js/nightTextures.js.
   // img/Enemies/zorro.png mide 80x40: dibujos en x 1-37 y x 41-77 (mira a la derecha).
   fox: {
@@ -116,16 +117,15 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 10,
     bodyOffset: [9, 12]
   },
-  // img/Enemies/jabali.png mide 100x50: dibujos en x 2-47 y x 52-97 (mira a la izquierda). Oscuro: reborde.
+  // img/Enemies/jabali.png mide 100x50: dibujos en x 2-47 y x 52-97 (mira a la derecha).
   boar: {
     sheetKey: 'boar_sheet',
     path: 'img/Enemies/jabali.png',
     frameRects: [[0, 0, 50, 50], [50, 0, 50, 50]],
-    outline: 'rgba(170, 178, 192, 0.9)',
     frames: 2,
     frameRate: 9,
     scale: 1,
-    facingLeftByDefault: true,
+    facingLeftByDefault: false,
     radius: 13,
     bodyOffset: [12, 15]
   },
@@ -142,7 +142,7 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 12,
     bodyOffset: [10, 12]
   },
-  // img/Enemies/ciervo.png mide 130x65: dibujos en x 3-60 y x 75-124 (mira a la izquierda).
+  // img/Enemies/ciervo.png mide 130x65: dibujos en x 3-60 y x 75-124 (mira a la derecha).
   deer: {
     sheetKey: 'deer_sheet',
     path: 'img/Enemies/ciervo.png',
@@ -150,7 +150,7 @@ export const ENEMY_IMAGE_SPRITES = {
     frames: 2,
     frameRate: 9,
     scale: 1,
-    facingLeftByDefault: true,
+    facingLeftByDefault: false,
     radius: 15,
     bodyOffset: [17, 23]
   },
@@ -166,31 +166,31 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 12,
     bodyOffset: [13, 18]
   },
-  // img/Enemies/tractor.png mide 180x90: dibujos en x 4-84 y x 94-174 (mira a la izquierda).
+  // img/Enemies/tractor.png mide 200x100 (dibujo nuevo, 10/12/2026): dibujos en x 5-94 y x 105-194
+  // (mira a la derecha).
   tractor: {
     sheetKey: 'tractor_sheet',
     path: 'img/Enemies/tractor.png',
-    frameRects: [[0, 0, 90, 90], [90, 0, 90, 90]],
+    frameRects: [[0, 0, 100, 100], [100, 0, 100, 100]],
     frames: 2,
     frameRate: 8,
     scale: 1,
-    facingLeftByDefault: true,
-    radius: 26,
-    bodyOffset: [18, 24]
+    facingLeftByDefault: false,
+    radius: 28,
+    bodyOffset: [22, 27]
   },
-  // Ladrón de noche. img/Enemies/ladron_2.png mide 78x50: dibujos en x 1-35 y x 42-77 (frames de
-  // 37x50 en x 0 y x 41). Oscuro: lleva reborde, como el cuervo.
+  // Ladrón de noche. img/Enemies/ladron_2.png mide 81x50 (dibujo nuevo, 10/12/2026): dibujos en x 3-37 y
+  // x 42-79 (frames de 40x50 en x 0 y x 40; mira a la derecha). Sin reborde (10/12/2026).
   thiefNight: {
     sheetKey: 'thiefNight_sheet',
     path: 'img/Enemies/ladron_2.png',
-    frameRects: [[0, 0, 37, 50], [41, 0, 37, 50]],
-    outline: 'rgba(170, 178, 192, 0.9)',
+    frameRects: [[0, 0, 40, 50], [40, 0, 40, 50]],
     frames: 2,
     frameRate: 7,
     scale: 1,
     facingLeftByDefault: false,
     radius: 12,
-    bodyOffset: [6, 22]
+    bodyOffset: [8, 22]
   },
   // img/Enemies/logistica_1.png mide 76x50: dibujos en x 1-33 y x 41-74.
   logistics: {

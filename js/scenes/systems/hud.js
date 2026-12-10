@@ -1,12 +1,12 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=165';
-import { AudioSys } from '../../audio.js?v=165';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=165';
-import { PARTES } from '../../data/inspector.js?v=165';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=165';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
+import Phaser from '../../phaser.js?v=173';
+import { AudioSys } from '../../audio.js?v=173';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=173';
+import { PARTES } from '../../data/inspector.js?v=173';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=173';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=173';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño

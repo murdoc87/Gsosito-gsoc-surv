@@ -9,12 +9,12 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=165';
-import { AudioSys } from '../../audio.js?v=165';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=165';
-import { STAR_KEYS } from '../../nightTextures.js?v=165';
-import { getShiftToughness } from '../../data/shifts/index.js?v=165';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=165';
+import Phaser from '../../phaser.js?v=173';
+import { AudioSys } from '../../audio.js?v=173';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=173';
+import { STAR_KEYS } from '../../nightTextures.js?v=173';
+import { getShiftToughness } from '../../data/shifts/index.js?v=173';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=173';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -816,13 +816,35 @@ export const ShiftBossMethods = {
       // Meadita: chorro corto hacia ti. Lo hace crecer, girar, golpear y dibuja updateShiftBossFx
       // (sb.streams); aquí solo se queda quieto mientras dura.
       case 'pee': {
+        // Meadita: primero el aviso (franja amarilla hacia ti, que se queda fija a mitad del aviso) y
+        // luego el chorro por esa línea, girando muy poco (c.turn).
         const c = cfg.pee;
         const hold = pick(c.hold, ph);
+        const warn = c.warn ? pick(c.warn, ph) : 0;
         if (a.step === 0) {
           a.step = 1;
+          a.aim = toPlayer();
           this.bossSay(boss, c.say || '💦 ¡Joder, me meo!', '#facc15');
+          if (warn > 0) {
+            const o = this.shiftStreamOrigin(boss, a.aim, sc);
+            a.tele = { kind: 'line', x: o.x, y: o.y, aim: a.aim, length: c.length, width: c.width + 10, warn, color: 0xfacc15, owner: boss, damage: 0, visualOnly: true, drip: true, blob: Math.random() * 10 };
+            this.addShiftTelegraph(a.tele);
+          }
+        }
+        if (a.step === 1) {
+          // Primera mitad del aviso: la franja te sigue; después se queda quieta.
+          if (a.t < warn * 0.5) {
+            a.aim = toPlayer();
+            if (a.tele) {
+              const o = this.shiftStreamOrigin(boss, a.aim, sc);
+              Object.assign(a.tele, { x: o.x, y: o.y, aim: a.aim });
+            }
+          }
+          if (a.t < warn) return;
+          a.step = 2;
+          a.t = 0;
           this._sb.streams.push({
-            boss, sc, aim: toPlayer(), t: 0, grow: c.grow, hold, len: c.length, width: c.width,
+            boss, sc, aim: a.aim, t: 0, grow: c.grow, hold, len: c.length, width: c.width,
             tick: c.tick, tickT: 0, damage: dmg(c.damageMult), source: src,
             slowMult: c.slowMult, slowLinger: c.slowLinger, turn: c.turn
           });
@@ -1195,6 +1217,14 @@ export const ShiftBossMethods = {
         if (im.tintTopLeft !== col) im.setTint(col);
       });
     }
+  },
+
+  // El Anaconda recolocado (relocateStragglers): su cuerpo empieza de nuevo donde está la cabeza.
+  resetShiftBossChain(boss) {
+    const ch = this._sb?.chains?.find(c => c.boss === boss);
+    if (!ch) return;
+    ch.trail = [{ x: boss.x, y: boss.y }];
+    ch.imgs.forEach(im => im.setPosition(boss.x, boss.y + 6));
   },
 
   clearChargeGhosts() {
@@ -1724,6 +1754,43 @@ export const ShiftBossMethods = {
         }
         return;
       }
+      if (t.drip) {
+        // Meadita: rastro de gotas que se encienden desde el jefe hacia la punta, una línea ondulada
+        // por donde saldrá el chorro y un charco que crece al final (sin rectángulo).
+        const now = this.time.now / 1000;
+        const flash = flashAlpha > 0;
+        const lit = flash ? t.length : t.length * fill;
+        // Línea ondulada (como el chorro de verdad: drawPeeStream)
+        const wave = [];
+        for (let d = 0; d <= t.length; d += 8) {
+          const w = Math.sin(d * 0.06 - now * 10) * 3 * Math.min(1, d / 40);
+          wave.push({ x: t.x + ca * d - sa * w, y: t.y + sa * d + ca * w });
+        }
+        g.lineStyle(2, 0xfde047, flash ? flashAlpha : 0.25 + 0.3 * fill);
+        g.strokePoints(wave, false);
+        // Gotas: lágrima con la punta hacia el jefe
+        for (let d = 14, k = 0; d < t.length - 10; d += 16, k++) {
+          const on = d <= lit;
+          const pulse = on ? 0.75 + 0.25 * Math.sin(now * 9 - k * 0.8) : 0.25;
+          const r = (on ? 4.2 : 3) * (flash ? 1.2 : 1);
+          const cx = t.x + ca * d;
+          const cy = t.y + sa * d;
+          g.fillStyle(flash && Math.floor(this.time.now / 70) % 2 === 0 ? 0xffffff : 0xfacc15, flash ? flashAlpha : pulse);
+          g.fillCircle(cx, cy, r);
+          g.fillTriangle(cx - ca * r * 2.2, cy - sa * r * 2.2, cx - sa * r * 0.9, cy + ca * r * 0.9, cx + sa * r * 0.9, cy - ca * r * 0.9);
+          if (on) { g.fillStyle(0xffffff, 0.7 * pulse); g.fillCircle(cx + ca * 1.2 - sa * 1.2, cy + sa * 1.2 + ca * 1.2, r * 0.35); }
+        }
+        // Charco al final
+        const ex = t.x + ca * t.length;
+        const ey = t.y + sa * t.length;
+        const pr = (t.width * 0.9) * (flash ? 1.15 : 0.35 + 0.65 * fill);
+        const blink = !flash && fill > 0.7 && Math.floor(this.time.now / 70) % 2 === 0;
+        g.fillStyle(0xfacc15, flash ? flashAlpha : 0.25 + 0.35 * fill);
+        g.fillPoints(blobPoints(ex, ey, pr, t.blob || 1), true);
+        g.lineStyle(2, blink ? 0xffffff : 0xfef08a, flash ? flashAlpha : 0.6 + 0.4 * fill);
+        g.strokePoints(blobPoints(ex, ey, pr, t.blob || 1), true);
+        return;
+      }
       if (t.ghostOf) {
         // Embestida: las siluetas marcan el recorrido; aquí solo una línea de puntos por el centro.
         const step = 14;
@@ -1761,7 +1828,7 @@ export const ShiftBossMethods = {
   strokeTelegraphOver(t, fill, flashAlpha) {
     const g = this._sbOver;
     if (!g) return;
-    if (t.ghostOf && t.kind === 'line') return; // embestida: sin rectángulo (siluetas)
+    if ((t.ghostOf || t.drip) && t.kind === 'line') return; // embestida (siluetas) y Meadita (gotas): sin rectángulo
     let col = t.color;
     let alpha = 0.9;
     let width = 3;

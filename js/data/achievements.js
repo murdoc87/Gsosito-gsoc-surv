@@ -21,11 +21,11 @@
 //             hasta conseguirlo (y su arma de la tienda, como "???": data/weaponShop.js).
 //
 // Estadísticas de s.life disponibles:
-//   runs, wins, kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, thiefNight, logistics,
+//   runs, wins (derrotas = runs − wins: solo cuentan los turnos ganados o perdidos, no los abandonados), kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, thiefNight, logistics,
 //   foreman, execSuit, forklift, cleaner, fox, boar, deer, vulture, shroom, tractor, snake), goldenKills, bossKills, revives, goldenTickets, popupsClosed,
 //   popupFastest (segundos, null si ninguno), evacClean (evacuaciones esquivadas), evacCleanWins
 //   (turnos completados con alguna evacuación y sin que te golpee ninguna), tolcrapFast, corruptDefeated,
-//   evolutions.<id> (rayo_omega, tormenta, apagon, enjambre, megafonia, alta_tension, pasos_cri, legion_cra), winsLowHp, winsLaserOnly,
+//   evolutions.<id> (rayo_omega, tormenta, apagon, enjambre, megafonia, alta_tension, pasos_cri, legion_cra, cafe_cigarro), winsLowHp, winsLaserOnly,
 //   winsNoPassive, winsNoShop, best.runKills, best.level, best.noHit (segundos seguidos sin daño),
 //   levelsWon.<id del turno> (day, afternoon, night, twelve: veces completado)
 //   winsByChar.<id del personaje> (gsosito, vigilante, tecnico...: turnos completados con él),
@@ -217,6 +217,19 @@ export const ACHIEVEMENTS = [
     target: 25, progress: (s) => s.life.runs,
     reward: { chapas: 60 }
   },
+  {
+    // Derrotas = turnos jugados hasta el final (runs) menos los ganados (wins). Abandonar no cuenta.
+    id: 'hombre_muerto', category: 'supervivencia', icon: '👤',
+    name: 'Hombre Muerto', desc: 'Pierde en un turno 10 veces.',
+    target: 10, progress: (s) => Math.max(0, s.life.runs - s.life.wins),
+    reward: { chapas: 30 }
+  },
+  {
+    id: 'marco_polo', category: 'supervivencia', icon: '🧭',
+    name: 'Marco Polo', desc: 'Pierde en un turno 50 veces.',
+    target: 50, progress: (s) => Math.max(0, s.life.runs - s.life.wins),
+    reward: { chapas: 100 }
+  },
 
   // ---------------- ARMAMENTO ----------------
   {
@@ -274,6 +287,12 @@ export const ACHIEVEMENTS = [
     reward: { chapas: 20 }
   },
   {
+    id: 'evo_cafe_cigarro', category: 'armamento', icon: '🚬',
+    name: '...muñeco de barro', desc: 'Consigue Café y cigarro... (Torreta + Cafeína).',
+    target: 1, progress: (s) => (s.life.evolutions.cafe_cigarro ? 1 : 0),
+    reward: { chapas: 20 }
+  },
+  {
     id: 'laboratorio', category: 'armamento', icon: '🧪',
     name: 'Dame un Token', desc: 'Consigue 6 evoluciones de arma (en cualquier turno).',
     target: 6, progress: evoCount,
@@ -313,7 +332,7 @@ export const ACHIEVEMENTS = [
     // turno de 12 h: añadir 'twelve' a la lista y poner target: 4.
     // Reto a la vista (hay que buscarlo a propósito) pero el premio es secreto: el Responsable de Sala.
     id: 'especialista', category: 'desafio', icon: '🎯', secretReward: true,
-    name: 'Navaja Suiza Táctica', desc: 'Completa los turnos de día, tarde y noche usando solo tu arma inicial (puedes mejorarla).',
+    name: 'Navaja Suiza Táctica', desc: 'Completa los turnos de día, tarde y noche sin coger ningún arma más que la inicial (puedes mejorarla, coger pasivas y evolucionarla).',
     target: 3, progress: (s) => ['day', 'afternoon', 'night'].filter(id => (s.life.oneWeaponWins?.[id] || 0) > 0).length,
     reward: { character: 'responsable_sala' }
   },

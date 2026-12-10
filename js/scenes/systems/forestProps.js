@@ -9,11 +9,11 @@
 // (los árboles solo chocan por el tronco, así que el bosque puede verse tupido y aun así se pasa).
 // Nada en los caminos (más FOREST.pathClear de margen), ni en la explanada de la caseta, ni cerca
 // del inicio.
-import { FOREST } from '../../data/forest.js?v=165';
-import { FOREST_PROPS } from '../../forestTextures.js?v=165';
-import { makeRng } from '../../floorTextures.js?v=165';
-import { getWorldEntityDepth } from '../../utils.js?v=165';
-import { hash2 } from './floor.js?v=165';
+import { FOREST } from '../../data/forest.js?v=173';
+import { FOREST_PROPS } from '../../forestTextures.js?v=173';
+import { makeRng } from '../../floorTextures.js?v=173';
+import { getWorldEntityDepth } from '../../utils.js?v=173';
+import { hash2 } from './floor.js?v=173';
 
 const between = (rng, [a, b]) => a + Math.floor(rng() * (b - a + 1));
 
@@ -113,10 +113,9 @@ export const ForestPropMethods = {
         const py0 = F.originY + j * F.block;
         const inParcel = () => ({ x: px0 + 90 + rng() * (F.block - 180), y: py0 + 90 + rng() * (F.block - 180) });
         if (kind === 'woods') {
-          // Bosquecillos: grupos de árboles alrededor de un centro.
-          const groves = between(rng, F.groves);
-          for (let gI = 0; gI < groves; gI++) {
-            const c = inParcel();
+          // Bosquecillos: grupos de árboles alrededor de un centro (los mismos centros que la hierba del
+          // suelo: getForestGroveCenters, systems/forestFloor.js).
+          for (const c of this.getForestGroveCenters(k, j)) {
             const n = between(rng, F.treesPerGrove);
             for (let t = 0; t < n; t++) {
               for (let tries = 0; tries < 4; tries++) {

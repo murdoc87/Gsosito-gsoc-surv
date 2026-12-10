@@ -11,11 +11,11 @@
 // El botón 📋 copia todos los datos en JSON (también salen en la consola) para pegarlos donde sea.
 // La chatarra de la partida se suma SIEMPRE con addRunChapas(cantidad, origen), haya informe o no.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=165';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=165';
-import { removeDomElement } from '../../dom.js?v=165';
-import { formatTime } from '../../utils.js?v=165';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=165';
+import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=173';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=173';
+import { removeDomElement } from '../../dom.js?v=173';
+import { formatTime } from '../../utils.js?v=173';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=173';
 
 const REPORT_ID = 'run-report';
 const SAMPLE_EVERY = 60; // segundos entre filas de la tabla "minuto a minuto"
@@ -73,7 +73,7 @@ export const RunReportMethods = {
       xp: 0,
       levels: [],       // { level, t } cada vez que se sube de nivel
       lastLevel: null,
-      tickets: { picks: [], rerolls: 0, skips: 0 },
+      tickets: { picks: [], rerolls: 0, skips: 0, vetoed: [] },
       samples: [],      // fila por minuto
       nextSample: SAMPLE_EVERY,
       peakAlive: 0,
@@ -130,11 +130,12 @@ export const RunReportMethods = {
     }
   },
 
-  // Ticket: 'pick' (mejora cogida), 'reroll' o 'skip'.
+  // Ticket: 'pick' (mejora cogida), 'reroll', 'skip' o 'veto' (Cambio de cuadrante).
   reportTicket(kind, upg, level) {
     const r = this.runReport;
     if (!r) return;
     if (kind === 'reroll') r.tickets.rerolls++;
+    else if (kind === 'veto') (r.tickets.vetoed || (r.tickets.vetoed = [])).push(upg?.title || '?');
     else if (kind === 'skip') r.tickets.skips++;
     else r.tickets.picks.push({ t: Math.round(this.elapsedTime), level, title: upg?.title || '?', icon: upg?.icon || '' });
   },
@@ -296,7 +297,7 @@ export const RunReportMethods = {
       ${section('👹 Jefes tumbados', table(['Jefe', 'Cae en', 'Tardó'], bossRows))}
       ${section('🩸 Daño recibido de', table(['Origen', 'Daño', '%', 'Golpes', 'Media'], takenRows))}
       ${section('📈 Minuto a minuto', table(['Min', 'NV', 'Bajas', 'Daño hecho', 'Recibido', 'XP', 'Vivos', 'Vida'], sampleRows))}
-      ${section(`🎟️ Tickets: ${r.tickets.picks.length} mejoras · ${r.tickets.rerolls} re-tiradas · ${r.tickets.skips} pasadas`, picks ? `<div class="rr-line rr-dim">${picks}</div>` : '', false)}
+      ${section(`🎟️ Tickets: ${r.tickets.picks.length} mejoras · ${r.tickets.rerolls} re-tiradas · ${r.tickets.skips} pasadas${r.tickets.vetoed?.length ? ` · ${r.tickets.vetoed.length} vetada${r.tickets.vetoed.length > 1 ? 's' : ''}: ${r.tickets.vetoed.join(', ')}` : ''}`, picks ? `<div class="rr-line rr-dim">${picks}</div>` : '', false)}
       ${section(`⚙️ Chatarra: ${chapaTotal}`, table(['Origen', 'Cant.', '%'], chapaRows), false)}
       ${section('🧰 Armas y pasivas finales', `<div class="rr-line rr-weapons">${weapons}</div><div class="rr-line rr-weapons">${passives}</div>`)}
     `;

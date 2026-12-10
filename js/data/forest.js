@@ -23,9 +23,15 @@ export const FOREST = {
   // Suelo base (se repite cada baseSize px): sobre todo tierra, con algunas manchas de hierba.
   // grassAmount: cuanto MÁS alto, MENOS hierba (0,45 era mitad y mitad; 0,66 = sobre todo tierra).
   baseSize: 256,
-  dirtColor: '#5a4a33',
-  grassColor: '#3b4a2a',
-  grassAmount: 0.66,
+  // 10/12/2026: barro marrón; la hierba solo bajo los árboles (mossColors, abajo). Antes '#5a4a33'
+  // con grassAmount 0,66 (manchas verdes por todo el mapa).
+  dirtColor: '#4f3c2a',
+  grassColor: '#5e4a34',  // (ya no es verde: vetas de barro más claro)
+  grassAmount: 0.7,
+  grassBlades: 0,       // briznas de hierba sueltas en el suelo base (antes 160)
+  // Hierba bajo cada bosquecillo: mancha de este radio alrededor de su centro (+ groveRadius).
+  mossPad: 80,
+  mossColors: ['#2e4122', '#3c5430'],
 
   // Obstáculos: solo dentro de ±mapSize alrededor del inicio (como en los otros mapas).
   mapSize: 2800,
@@ -63,14 +69,14 @@ export const FOREST = {
   fillChance: 0.8,
   clusterChance: 0.22,
   decals: [
-    { type: 'fo_grass', variants: 4, weight: 9, rotate: false, zones: ['field', 'verge', 'woods'] },
-    { type: 'fo_weeds', variants: 3, weight: 8, rotate: false, zones: ['field', 'verge'] },
-    { type: 'fo_flowers', variants: 3, weight: 3, rotate: false, zones: ['field'] },
+    { type: 'fo_grass', variants: 4, weight: 4, rotate: false, zones: ['woods'] },
+    { type: 'fo_weeds', variants: 3, weight: 2, rotate: false, zones: ['woods', 'field'] },
+    { type: 'fo_flowers', variants: 3, weight: 1, rotate: false, zones: ['woods'] },
     { type: 'fo_leaves', variants: 4, weight: 14, rotate: true, zones: ['woods', 'verge'] },
     { type: 'fo_twigs', variants: 3, weight: 7, rotate: true, zones: ['woods', 'field'] },
     { type: 'fo_shrooms', variants: 2, weight: 3, rotate: false, zones: ['woods'] },
-    { type: 'fo_stones', variants: 3, weight: 6, rotate: true },
-    { type: 'fo_mud', variants: 2, weight: 4, rotate: false, zones: ['path', 'verge', 'field'] },
+    { type: 'fo_stones', variants: 3, weight: 9, rotate: true },
+    { type: 'fo_mud', variants: 2, weight: 9, rotate: false, zones: ['path', 'verge', 'field'] },
     { type: 'fo_tire', variants: 3, weight: 10, rotate: true, zones: ['path', 'verge'] },
     { type: 'fo_boar_prints', variants: 2, weight: 5, rotate: true },
     { type: 'fo_deer_prints', variants: 2, weight: 5, rotate: true },

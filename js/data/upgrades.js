@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=165';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=165';
-import { isShopWeapon } from './weaponShop.js?v=165';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=173';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=173';
+import { isShopWeapon } from './weaponShop.js?v=173';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -221,6 +221,7 @@ export function getPassiveSlotInfo(upgId, stats) {
 //    nueva queda un hueco de arma libre;
 //  · si es una pasiva nueva, queda un hueco de pasiva libre.
 export function isUpgradeAvailable(upg, stats) {
+  if (stats?.vetoed?.[upg.id]) return false; // vetada con Cambio de cuadrante (systems/levelup.js)
   if (upg.requires && !upg.requires(stats)) return false;
   const taken = Number(stats?.upgradeCounts?.[upg.id]) || 0;
   if (upg.maxLevel && taken >= upg.maxLevel) return false;

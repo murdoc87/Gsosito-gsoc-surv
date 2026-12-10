@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=165';
-import { AudioSys } from '../../audio.js?v=165';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=165';
-import { clearTurrets } from '../../weapons/turret.js?v=165';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=165';
-import { clearPciFlames } from '../../weapons/pci.js?v=165';
+import Phaser from '../../phaser.js?v=173';
+import { AudioSys } from '../../audio.js?v=173';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=173';
+import { clearTurrets } from '../../weapons/turret.js?v=173';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=173';
+import { clearPciFlames } from '../../weapons/pci.js?v=173';
 
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;

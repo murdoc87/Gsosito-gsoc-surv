@@ -6,6 +6,7 @@
 //   id      id del arma (js/weapons/: su nombre, icono y descripción salen de su ficha)
 //   price   chatarra que cuesta (no lleva el recargo del 5 % de la expendedora)
 //   blurb   texto de venta de la tienda
+//   item    opcional: no es un arma sino un objeto, con su { name, icon } (p. ej. Cambio de cuadrante)
 //   character  opcional: id del personaje de esta arma (data/characters.js). Sale BLOQUEADA en la
 //              tienda hasta desbloquear a ese personaje con su logro; después hay que comprarla
 //              igualmente. Si el logro es oculto o tiene secretReward, sale como "???" mientras tanto.
@@ -30,6 +31,13 @@ export const SHOP_WEAPONS = [
     character: 'responsable_sala',
     price: 600,
     blurb: 'Contrato de personal "de larga duración" firmado en el sótano. Levanta operadores esqueleto que van a por los enemigos y les pegan; si los rompen, sale otro. Una vez comprada, puede salirte en el ticket de mejoras con cualquier personaje.'
+  },
+  {
+    // Objeto (no arma): 2 vetos por partida en el ticket de mejoras (systems/levelup.js; stats.vetoes).
+    id: 'veto',
+    item: { name: 'Cambio de cuadrante', icon: '🚫' },
+    price: 450,
+    blurb: 'Te cambian de cuadrante... y lo que no quieres, no te vuelve a tocar. En cada partida tienes 2 vetos: pulsa 🚫 en una opción del ticket de mejoras y no volverá a salirte en todo el turno.'
   }
 ];
 

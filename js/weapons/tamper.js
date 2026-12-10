@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
 // Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=165';
-import { AudioSys } from '../audio.js?v=165';
-import { getWeaponDamageMult } from './damage.js?v=165';
-import { AUTO_AIM } from '../scenes/systems/enemies.js?v=165';
+import Phaser from '../phaser.js?v=173';
+import { AudioSys } from '../audio.js?v=173';
+import { getWeaponDamageMult } from './damage.js?v=173';
+import { AUTO_AIM } from '../scenes/systems/enemies.js?v=173';
 
 const ICON = '🌩️';
 

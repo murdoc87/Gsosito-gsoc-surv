@@ -5,7 +5,7 @@
 // WATER_TRAIL.life segundos (si el limpiador muere, su rastro se seca solo). Mientras el jugador
 // pisa agua va a WATER_TRAIL.slowMult de su velocidad (ver updatePlayer en SurvivorScene.js).
 // Ajustes en data/enemies.js (WATER_TRAIL). Métodos de SurvivorScene (se añaden en SurvivorScene.js).
-import { WATER_TRAIL } from '../../data/enemies.js?v=165';
+import { WATER_TRAIL } from '../../data/enemies.js?v=173';
 
 const PUDDLE_DEPTH = -850;   // sobre el suelo (-900) y bajo todo lo demás
 const PUDDLE_VARIANTS = 3;

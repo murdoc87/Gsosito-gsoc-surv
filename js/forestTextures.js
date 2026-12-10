@@ -7,8 +7,8 @@
 //   · buildForestDecalTexture  'forest_decals': detalles sueltos (hierbajos, hojas, huellas...).
 //   · buildForestPropTextures  obstáculos (árboles, troncos, rocas...) y la caseta de la puerta roja.
 //                              Su caja de colisión está en FOREST_PROPS.
-import { FOREST } from './data/forest.js?v=165';
-import { makeRng } from './floorTextures.js?v=165';
+import { FOREST } from './data/forest.js?v=173';
+import { makeRng } from './floorTextures.js?v=173';
 
 function newCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -100,7 +100,7 @@ export function buildForestBaseTexture(scene) {
   const S = FOREST.baseSize;
   const { c, g, rng } = noiseTile(S, 0xF0E57, FOREST.dirtColor, FOREST.grassColor, { cells: 4, threshold: FOREST.grassAmount, contrast: 3.2 });
   // Briznas de hierba (2-3 px de alto) y piedrecitas
-  for (let n = 0; n < 160; n++) {
+  for (let n = 0; n < (FOREST.grassBlades ?? 160); n++) {
     const x = Math.floor(rng() * S);
     const y = Math.floor(rng() * S);
     const col = rng() < 0.5 ? '#4b6a35' : '#2b3d22';
@@ -128,8 +128,12 @@ export function getForestArt() {
     const y = Math.floor(path.rng() * 62);
     rect(path.g, x, y, 2, 2, path.rng() < 0.5 ? '#9a8668' : '#4f4232');
   }
-  const verge = noiseTile(64, 0x7E6, '#4c5a33', '#5d5238', { cells: 2, contrast: 2.5 });
-  for (let n = 0; n < 60; n++) rect(verge.g, Math.floor(verge.rng() * 64), Math.floor(verge.rng() * 63), 1, 2, '#3a4a28');
+  // Borde del camino: barro pisado (antes hierba pisada; 10/12/2026 la hierba va solo bajo los árboles).
+  const verge = noiseTile(64, 0x7E6, '#5a4632', '#4a3a28', { cells: 2, contrast: 2.5 });
+  for (let n = 0; n < 40; n++) rect(verge.g, Math.floor(verge.rng() * 64), Math.floor(verge.rng() * 63), 2, 1, '#3d2f20');
+  // Hierba de los bosquecillos (systems/forestFloor.js la pinta bajo cada grupo de árboles).
+  const moss = noiseTile(64, 0x3055, FOREST.mossColors[0], FOREST.mossColors[1], { cells: 3, contrast: 2.2 });
+  for (let n = 0; n < 90; n++) rect(moss.g, Math.floor(moss.rng() * 64), Math.floor(moss.rng() * 62), 1, 2 + Math.floor(moss.rng() * 2), moss.rng() < 0.5 ? '#4b6a35' : '#24351b');
   const gravel = noiseTile(64, 0x6A7, '#8a8478', '#6d675c', { cells: 4, contrast: 1.5 });
   for (let n = 0; n < 160; n++) {
     const x = Math.floor(gravel.rng() * 63);
@@ -143,7 +147,7 @@ export function getForestArt() {
   rect(rut.g, 1, 3, 2, 2, '#3a2f20');
   rect(rut.g, 5, 3, 2, 2, '#3a2f20');
   rect(rut.g, 0, 7, 8, 1, '#8a7456');
-  ART = { path: path.c, verge: verge.c, gravel: gravel.c, rut: rut.c };
+  ART = { path: path.c, verge: verge.c, gravel: gravel.c, rut: rut.c, moss: moss.c };
   return ART;
 }
 

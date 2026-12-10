@@ -8,9 +8,9 @@
 // Geometría (la usan también los obstáculos, systems/forestProps.js):
 //   camino horizontal j: y = originY + j·block + onda(x)   ·   vertical k: x = originX + k·block + onda(y)
 // La fase de la onda de cada camino sale de la semilla de la partida: cada partida cambia.
-import { FOREST } from '../../data/forest.js?v=165';
-import { FOREST_PROPS, getForestArt } from '../../forestTextures.js?v=165';
-import { hashFloat } from './floor.js?v=165';
+import { FOREST } from '../../data/forest.js?v=173';
+import { FOREST_PROPS, getForestArt } from '../../forestTextures.js?v=173';
+import { hashFloat } from './floor.js?v=173';
 
 const TAU = Math.PI * 2;
 
@@ -38,6 +38,26 @@ export const ForestFloorMethods = {
     for (let jj = j - 1; jj <= j + 1; jj++) d = Math.min(d, Math.abs(y - this.forestPathY(jj, x)));
     for (let kk = k - 1; kk <= k + 1; kk++) d = Math.min(d, Math.abs(x - this.forestPathX(kk, y)));
     return d;
+  },
+
+  // Centros de los bosquecillos de una parcela de bosque (los usan los árboles, systems/forestProps.js,
+  // y la hierba del suelo, aquí). Salen de la semilla de la partida: siempre los mismos para la parcela.
+  getForestGroveCenters(k, j) {
+    if (this.getForestParcelKind(k, j) !== 'woods') return [];
+    const F = FOREST;
+    const [gMin, gMax] = F.groves;
+    const n = gMin + Math.floor(hashFloat(this._floorSeed ^ 0x6a0e, k, j) * (gMax - gMin + 1));
+    const px0 = F.originX + k * F.block;
+    const py0 = F.originY + j * F.block;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push({
+        x: px0 + 90 + hashFloat(this._floorSeed ^ (0x6a10 + i * 31), k, j) * (F.block - 180),
+        y: py0 + 90 + hashFloat(this._floorSeed ^ (0x6b20 + i * 37), k, j) * (F.block - 180),
+        seed: hashFloat(this._floorSeed ^ (0x6c30 + i), k, j) * 10
+      });
+    }
+    return out;
   },
 
   // Tipo de parcela: 'woods' (bosque) o 'field' (claro). La del inicio siempre es claro.
@@ -101,6 +121,7 @@ export const ForestFloorMethods = {
       g.save();
       g.translate(-x0, -y0);
       pat = {
+        moss: g.createPattern(art.moss, 'repeat'),
         path: g.createPattern(art.path, 'repeat'),
         verge: g.createPattern(art.verge, 'repeat'),
         gravel: g.createPattern(art.gravel, 'repeat'),
@@ -112,6 +133,36 @@ export const ForestFloorMethods = {
       g.fillRect(Math.round(ax), Math.round(ay), Math.round(w), Math.round(h));
     };
     const STEP = 4;
+
+    // 0. Hierba bajo los bosquecillos: mancha irregular con el borde difuminado (debajo de todo).
+    const R = F.groveRadius + F.mossPad;
+    const gkMin = Math.floor((x0 - R - F.originX) / F.block);
+    const gkMax = Math.floor((x1 + R - F.originX) / F.block);
+    const gjMin = Math.floor((y0 - R - F.originY) / F.block);
+    const gjMax = Math.floor((y1 + R - F.originY) / F.block);
+    for (let gj = gjMin; gj <= gjMax; gj++) {
+      for (let gk = gkMin; gk <= gkMax; gk++) {
+        this.getForestGroveCenters(gk, gj).forEach(c => {
+          if (c.x + R < x0 || c.x - R > x1 || c.y + R < y0 || c.y - R > y1) return;
+          ensure();
+          g.fillStyle = pat.moss;
+          [[1, 0.3], [0.86, 0.55], [0.72, 1]].forEach(([k, a]) => {
+            g.globalAlpha = a;
+            g.beginPath();
+            for (let i = 0; i <= 24; i++) {
+              const ang = (i / 24) * Math.PI * 2;
+              const r = R * k * (1 + 0.16 * Math.sin(3 * ang + c.seed) + 0.09 * Math.sin(5 * ang + c.seed * 2.1));
+              const px = c.x + Math.cos(ang) * r;
+              const py = c.y + Math.sin(ang) * r * 0.82;
+              if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+            }
+            g.closePath();
+            g.fill();
+          });
+          g.globalAlpha = 1;
+        });
+      }
+    }
 
     // 1. Explanada de grava delante de la caseta (debajo de los caminos).
     const shed = this.getForestShedLayout();

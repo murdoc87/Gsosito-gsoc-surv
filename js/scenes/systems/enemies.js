@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=165';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=165';
-import { HORDES } from '../../data/hordes.js?v=165';
-import Phaser from '../../phaser.js?v=165';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=165';
-import { getShiftToughness } from '../../data/shifts/index.js?v=165';
+import { AudioSys } from '../../audio.js?v=173';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=173';
+import { HORDES } from '../../data/hordes.js?v=173';
+import Phaser from '../../phaser.js?v=173';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=173';
+import { getShiftToughness } from '../../data/shifts/index.js?v=173';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
@@ -40,6 +40,14 @@ const STUCK = { every: 0.5, minProgress: 0.25, minPlayerDist: 90, detour: 0.6, b
 // del mínimo de la oleada salen SPAWN_FILL_PER_FRAME por frame.
 const SPAWN_CAP = 180;
 const SPAWN_FILL_PER_FRAME = 2;
+// Rezagados (relocateStragglers), como en Vampire Survivors: el enemigo que se queda a más de
+// RELOCATE_DIST_MULT × la distancia de aparición se recoloca fuera de la pantalla, casi siempre por
+// delante. Antes, caminando siempre hacia el mismo lado, la cola de rezagados llenaba el tope de
+// vivos y dejaban de salir enemigos (10/12/2026). Se revisa cada RELOCATE_EVERY s, como mucho
+// RELOCATE_MAX por vez.
+const RELOCATE_DIST_MULT = 1.8;
+const RELOCATE_EVERY = 0.5;
+const RELOCATE_MAX = 15;
 // Mientras dura una horda (tier de data/hordes.js): `every` × everyMult (más seguido), `min` ×
 // minMult (más enemigos a la vez) y vida × hpMult. El tier 3 (horda mortal) sale además en rojo, más
 // rápido y con más daño (elite).
@@ -361,6 +369,36 @@ export const EnemyMethods = {
     if (this.spawnTimer < every) return;
     this.spawnTimer = 0;
     this.spawnEnemy(false, false, null, null, H.hpMult, H.elite);
+  },
+
+  // Rezagados: ver RELOCATE_DIST_MULT. No se mueven las estampidas ni las serpientes (van por su carril),
+  // los jefes que están saliendo por la puerta o en mitad de un ataque, ni nada en la Sala CRA.
+  relocateStragglers(dt) {
+    if (this.inCraDimension || !this.player || this.gameState !== 'PLAYING') return;
+    this._relocateT = (this._relocateT || 0) - dt;
+    if (this._relocateT > 0) return;
+    this._relocateT = RELOCATE_EVERY;
+    const spawnDist = Math.hypot(this.scale.width / 2, this.scale.height / 2) + 55;
+    const far2 = (spawnDist * RELOCATE_DIST_MULT) ** 2;
+    const px = this.player.x;
+    const py = this.player.y;
+    const list = this.enemies.getChildren();
+    let moved = 0;
+    for (let i = 0; i < list.length && moved < RELOCATE_MAX; i++) {
+      const e = list[i];
+      if (!e.active || !e.body) continue;
+      const d = e.getData('enemy');
+      if (!d || d.hp <= 0 || d.isStampede || d.isCorruptOperator || d.entranceT > 0 || d.ai?.action) continue;
+      const dx = e.x - px;
+      const dy = e.y - py;
+      if (dx * dx + dy * dy < far2) continue;
+      const pos = this.computeCutOffSpawnPosition(0, 1);
+      e.body.reset(pos.x, pos.y);
+      d.detourT = 0;
+      d.knockT = 0;
+      if (d.shiftBoss) this.resetShiftBossChain?.(e);
+      moved++;
+    }
   },
 
   // Lista de enemigos activos del frame. Se reutiliza el mismo array en cada frame (sin crear
