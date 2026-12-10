@@ -8,13 +8,13 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=173';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=173';
-import { isEvolved } from '../../data/evolutions.js?v=173';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=173';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=173';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=173';
-import { HORDES } from '../../data/hordes.js?v=173';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=175';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=175';
+import { isEvolved } from '../../data/evolutions.js?v=175';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=175';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=175';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=175';
+import { HORDES } from '../../data/hordes.js?v=175';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;

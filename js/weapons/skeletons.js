@@ -21,10 +21,10 @@
 //   Huesos de metralla    no                al romperse: golpe ×1,5 / ×2,5 en 50 px (no por la correa)
 // Gráficos: hoja 'esqueleto_sheet' (img/Player/responsable/esqueleto.png, mismo formato que un
 // personaje) con las animaciones esqueleto_down / _up / _side (SurvivorScene.registerCharacterSheets).
-import Phaser from '../phaser.js?v=173';
-import { AudioSys } from '../audio.js?v=173';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=173';
-import { getWeaponDamageMult } from './damage.js?v=173';
+import Phaser from '../phaser.js?v=175';
+import { AudioSys } from '../audio.js?v=175';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=175';
+import { getWeaponDamageMult } from './damage.js?v=175';
 
 const ICON = '💀';
 const SHEET = 'esqueleto';

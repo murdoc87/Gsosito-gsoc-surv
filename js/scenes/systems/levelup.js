@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=173';
-import { AudioSys } from '../../audio.js?v=173';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=173';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=173';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=173';
-import { track } from '../../achievements.js?v=173';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=173';
-import { checkOrientation } from '../../orientation.js?v=173';
-import { formatTime } from '../../utils.js?v=173';
+import Phaser from '../../phaser.js?v=175';
+import { AudioSys } from '../../audio.js?v=175';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=175';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=175';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=175';
+import { track } from '../../achievements.js?v=175';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=175';
+import { checkOrientation } from '../../orientation.js?v=175';
+import { formatTime } from '../../utils.js?v=175';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -121,9 +121,10 @@ export const LevelUpMethods = {
         </div>
         <div class="thermal-items cols-${pool.length}" id="thermal-items-list" style="--cols:${pool.length}"></div>
         <div class="thermal-footer">
-          <span>${rareFourChoice ? 'EVENTO RARO: 4 OPCIONES' : 'SELECCIONA 1 MEJORA'}</span>
+          <span id="thermal-footer-hint">${rareFourChoice ? 'EVENTO RARO: 4 OPCIONES' : 'SELECCIONA 1 MEJORA'}</span>
           <div class="thermal-footer-actions">
-            <span class="thermal-veto-count hidden" id="thermal-veto-count" title="Cambio de cuadrante: pulsa 🚫 en una opción para que no vuelva a salir en este turno"></span>
+            <button type="button" class="thermal-reroll thermal-veto-confirm hidden" id="thermal-veto-confirm">✅ CONFIRMAR VETO</button>
+            <button type="button" class="thermal-reroll thermal-veto-btn hidden" id="thermal-veto-btn" title="Cambio de cuadrante: quita una opción para el resto del turno"></button>
             <button type="button" class="thermal-reroll hidden" id="thermal-reroll-btn"></button>
             <button type="button" class="thermal-reroll thermal-skip" id="thermal-skip-btn" title="No coger ninguna mejora en este ticket">⏭ PASAR</button>
           </div>
@@ -163,13 +164,57 @@ export const LevelUpMethods = {
       };
     }
 
-    // Cambio de cuadrante: contador de vetos del pie y veto de una opción (pide un segundo toque).
-    const vetoCount = document.getElementById('thermal-veto-count');
-    const refreshVetoCount = () => {
-      if (!vetoCount) return;
-      vetoCount.classList.toggle('hidden', !(st.vetoes > 0));
-      vetoCount.textContent = `🚫 VETOS (${st.vetoes || 0})`;
+    // Cambio de cuadrante: botón "VETAR" del pie → modo veto (tocas la tarjeta a quitar) → "CONFIRMAR".
+    // Pensado para el móvil: se toca la tarjeta entera, no un icono pequeño.
+    const ticketBox = document.getElementById('thermal-ticket-box');
+    const vetoBtn = document.getElementById('thermal-veto-btn');
+    const vetoConfirm = document.getElementById('thermal-veto-confirm');
+    const footerHint = document.getElementById('thermal-footer-hint');
+    const footerHintText = footerHint ? footerHint.textContent : '';
+    let vetoMode = false;
+    let vetoPick = -1;
+    const setVetoMode = (on) => {
+      vetoMode = on;
+      vetoPick = -1;
+      ticketBox?.classList.toggle('is-veto-mode', on);
+      allOptionButtons.forEach(b => b.classList.remove('is-veto-armed'));
+      if (footerHint) footerHint.textContent = on ? 'TOCA LA OPCIÓN A VETAR' : footerHintText;
+      if (rerollBtn) rerollBtn.disabled = on;
+      const skip = document.getElementById('thermal-skip-btn');
+      if (skip) skip.disabled = on;
+      refreshVetoCount();
     };
+    const refreshVetoCount = () => {
+      if (vetoBtn) {
+        vetoBtn.classList.toggle('hidden', !(st.vetoes > 0));
+        vetoBtn.classList.toggle('is-active', vetoMode);
+        vetoBtn.textContent = vetoMode ? '✖ CANCELAR' : `🚫 VETAR (${st.vetoes || 0})`;
+      }
+      if (vetoConfirm) vetoConfirm.classList.toggle('hidden', !(vetoMode && vetoPick >= 0));
+    };
+    const markVeto = (idx) => {
+      if (pool[idx]?.isFallback) return;
+      vetoPick = idx;
+      allOptionButtons.forEach((b, i) => b.classList.toggle('is-veto-armed', i === idx));
+      refreshVetoCount();
+    };
+    if (vetoBtn) {
+      vetoBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (this.gameState !== 'LEVELUP' || allOptionButtons.some(b => b.disabled)) return;
+        if (!vetoMode && !(st.vetoes > 0)) return;
+        setVetoMode(!vetoMode);
+      };
+    }
+    if (vetoConfirm) {
+      vetoConfirm.onclick = (e) => {
+        e.stopPropagation();
+        if (!vetoMode || vetoPick < 0) return;
+        const idx = vetoPick;
+        setVetoMode(false);
+        vetoOption(idx);
+      };
+    }
     const vetoOption = (idx) => {
       const upg = pool[idx];
       if (!upg || upg.isFallback || !(st.vetoes > 0) || this.gameState !== 'LEVELUP') return;
@@ -219,6 +264,7 @@ export const LevelUpMethods = {
         }
         allOptionButtons.forEach(b => { b.disabled = true; });
         if (rerollBtn) rerollBtn.disabled = true;
+        if (vetoBtn) vetoBtn.disabled = true;
         skipBtn.disabled = true;
         removeDomElement('fusion-evolution-modal');
         track('skip');
@@ -251,31 +297,14 @@ export const LevelUpMethods = {
           <div class="thermal-desc">${upg.desc}</div>
           ${evoHtml}
         `;
-        // Cambio de cuadrante: botón 🚫 en la esquina (no en las de relleno). Primer toque: "¿VETAR?";
-        // segundo: vetada para el resto del turno y se cambia por otra.
-        if (st.vetoes > 0 && !upg.isFallback) {
-          const veto = document.createElement('span');
-          veto.className = 'thermal-veto';
-          veto.setAttribute('role', 'button');
-          veto.title = 'Vetar: no volverá a salir en este turno';
-          veto.textContent = '🚫';
-          veto.onclick = (e) => {
-            e.stopPropagation();
-            if (btn.disabled) return;
-            if (!btn.classList.contains('is-veto-armed')) {
-              allOptionButtons.forEach(b => b.classList.remove('is-veto-armed'));
-              btn.classList.add('is-veto-armed');
-              return;
-            }
-            vetoOption(idx);
-          };
-          btn.appendChild(veto);
-        }
+        if (upg.isFallback) btn.classList.add('is-fallback');
         btn.onclick = (e) => {
           e.stopPropagation();
           if (btn.disabled || this.gameState !== 'LEVELUP') return;
+          if (vetoMode) { markVeto(idx); return; } // en modo veto, tocar marca la opción (no la elige)
           allOptionButtons.forEach(b => { b.disabled = true; });
           if (rerollBtn) rerollBtn.disabled = true;
+          if (vetoBtn) vetoBtn.disabled = true;
           removeDomElement('fusion-evolution-modal');
 
           // weapon: arma nueva / id de una pasiva → descubierta para La Biblia por Excelencia (systems/bible.js).

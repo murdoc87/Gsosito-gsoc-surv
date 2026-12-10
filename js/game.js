@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Punto de entrada: configuración de Phaser y arranque del juego.
-import Phaser from './phaser.js?v=173';
-import { SurvivorScene } from './scenes/SurvivorScene.js?v=173';
-import { getDpr } from './utils.js?v=173';
-import { initCloudUi } from './cloud/cloudUi.js?v=173';
-import { initClockIn } from './clockIn.js?v=173';
-import './install.js?v=173'; // "Instalar el juego" en Opciones (y su service worker)
+import Phaser from './phaser.js?v=175';
+import { SurvivorScene } from './scenes/SurvivorScene.js?v=175';
+import { getDpr } from './utils.js?v=175';
+import { initCloudUi } from './cloud/cloudUi.js?v=175';
+import { initClockIn } from './clockIn.js?v=175';
+import './install.js?v=175'; // "Instalar el juego" en Opciones (y su service worker)
 
 const config = {
   type: Phaser.AUTO,

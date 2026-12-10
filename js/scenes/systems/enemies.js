@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=173';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=173';
-import { HORDES } from '../../data/hordes.js?v=173';
-import Phaser from '../../phaser.js?v=173';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=173';
-import { getShiftToughness } from '../../data/shifts/index.js?v=173';
+import { AudioSys } from '../../audio.js?v=175';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=175';
+import { HORDES } from '../../data/hordes.js?v=175';
+import Phaser from '../../phaser.js?v=175';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=175';
+import { getShiftToughness } from '../../data/shifts/index.js?v=175';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).

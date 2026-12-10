@@ -4,7 +4,7 @@
 // dentro de una nube va más lento y pierde un poco de vida cada SPORES.tick s.
 // Funciona como los charcos del personal de limpieza (systems/waterTrail.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=173';
+import { getWorldEntityDepth } from '../../utils.js?v=175';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
 // slowMult: velocidad del jugador dentro (0,7 = al 70 %) · damage: vida que quita cada `tick` s

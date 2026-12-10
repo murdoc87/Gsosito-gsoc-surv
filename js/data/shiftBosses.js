@@ -228,18 +228,19 @@ export const SHIFT_BOSSES = {
     // (a 150 px, el jugador da la vuelta a ~0,67 rad/s) y no había forma de esquivarla.
     // warn: aviso (franja amarilla) antes de que salga el chorro; sigue tu posición la primera mitad y
     // luego se queda fijo. turn: lo que gira después hacia ti (rad/s; 0,12 = casi nada). (10/12/2026:
-    // antes salía sin aviso y girando a 0,35: casi imposible de esquivar.)
-    pee: { warn: [0.9, 0.75], length: 260, grow: 0.5, hold: [1.0, 1.3], width: 16, tick: 0.35, damageMult: 0.3, slowMult: 0.55, slowLinger: 0.6, turn: 0.12, say: '💦 ¡Joder, me meo!' },
+    // antes salía sin aviso y girando a 0,35: casi imposible de esquivar.) 10/12/2026: aviso 0,9/0,75 →
+    // 0,7/0,6 y length 260 → 340.
+    pee: { warn: [0.7, 0.6], length: 340, grow: 0.5, hold: [1.0, 1.3], width: 16, tick: 0.35, damageMult: 0.3, slowMult: 0.55, slowLinger: 0.6, turn: 0.12, say: '💦 ¡Joder, me meo!' },
     // Embestida: se lanza recto hacia ti (como la de Rabito, marcada en verde).
     lunge: { warn: [0.95, 0.75], speed: 520, duration: 0.7, damageMult: 1.3, flag: false, color: 0x65a30d, say: '🐍 ¡No me vas a detener!' },
     // Chorrazo ("¡Toma esto!"): marca un cono hacia ti (radius px, arcDeg grados) que se carga en
     // `warn` s y luego un abanico de chorros por él: daño y te empuja lejos de él (push px/s durante
-    // pushTime s, ~150 px). Antes era una franja recta.
-    jet: { radius: 230, arcDeg: 45, warn: [1.1, 0.9], damageMult: 1.1, push: 620, pushTime: 0.25, say: '💦 ¡Toma esto!' },
+    // pushTime s, ~150 px). Antes era una franja recta. radius 230 → 300 (10/12/2026).
+    jet: { radius: 300, arcDeg: 45, warn: [1.1, 0.9], damageMult: 1.1, push: 620, pushTime: 0.25, say: '💦 ¡Toma esto!' },
     // ¡Serpientes a mí! (fase 2): tras `charge` s, `count` serpientes cruzan la pantalla en horizontal
     // a `speed` px/s, repartidas a ±spread px de tu altura y escalonadas (`stagger` s entre una y
-    // otra). Su trayectoria se marca en el suelo `warn` s antes de que entren.
-    snakes: { charge: 0.8, count: [5, 7], speed: 230, spread: 220, stagger: 0.25, warn: 0.7, say: '🐍 ¡Serpientes a mí!' }
+    // otra). Su trayectoria se marca en el suelo `warn` s antes de que entren. count 5-7 → 8-11 y spread 220 → 260 (10/12/2026).
+    snakes: { charge: 0.8, count: [8, 11], speed: 230, spread: 260, stagger: 0.25, warn: 0.7, say: '🐍 ¡Serpientes a mí!' }
   },
 
   // EL CIERVAN GOGH (2º mini-jefe, 11:00): ciervo blanco enorme, artista atormentado (le falta una

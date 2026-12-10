@@ -1720,46 +1720,52 @@ body.shop-modal-open #top-right-controls {
   color: #fff;
 }
 
-/* Cambio de cuadrante (vetos): botón 🚫 en la esquina de cada opción, opción "¿VETAR?" y contador */
+/* Cambio de cuadrante (vetos): botón "VETAR" del pie → modo veto → se toca la opción → "CONFIRMAR" */
 #levelup-screen .thermal-option {
   position: relative;
 }
 
-#levelup-screen .thermal-veto {
-  position: absolute;
-  top: -9px;
-  right: -9px;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  line-height: 1;
-  background: #fee2e2;
-  border: 2px solid #dc2626;
-  border-radius: 50%;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  z-index: 2;
+#levelup-screen .thermal-veto-btn {
+  background: #dc2626;
+  border-color: #7f1d1d;
 }
 
-#levelup-screen .thermal-veto:hover {
-  background: #fecaca;
-  transform: scale(1.1);
+#levelup-screen .thermal-veto-btn.is-active {
+  background: #334155;
+  border-color: #0f172a;
+}
+
+#levelup-screen .thermal-veto-confirm,
+#levelup-screen .thermal-veto-confirm:hover {
+  background: #b91c1c;
+  border-color: #450a0a;
+  font-weight: bold;
+  animation: veto-pulse 0.5s ease-in-out infinite alternate;
+}
+
+#levelup-screen .thermal-ticket.is-veto-mode .thermal-option {
+  outline: 2px dashed #dc2626;
+  outline-offset: -2px;
+  cursor: not-allowed;
+}
+
+#levelup-screen .thermal-ticket.is-veto-mode .thermal-option.is-fallback {
+  outline: none;
+  opacity: 0.4;
+  cursor: default;
 }
 
 #levelup-screen .thermal-option.is-veto-armed {
-  border: 2px solid #dc2626;
+  outline: 3px solid #dc2626;
   background: #fef2f2;
 }
 
 #levelup-screen .thermal-option.is-veto-armed::after {
-  content: '¿VETAR? 🚫 otra vez';
+  content: '🚫 VETAR ESTA';
   position: absolute;
   top: -9px;
-  right: 20px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 2px 6px;
   background: #dc2626;
   color: #fff;
@@ -1770,25 +1776,9 @@ body.shop-modal-open #top-right-controls {
   z-index: 1;
 }
 
-#levelup-screen .thermal-option.is-veto-armed .thermal-veto {
-  background: #dc2626;
-  animation: veto-pulse 0.5s ease-in-out infinite alternate;
-}
-
 @keyframes veto-pulse {
   from { transform: scale(1); }
-  to { transform: scale(1.18); }
-}
-
-#levelup-screen .thermal-veto-count {
-  font-size: 10px;
-  color: #b91c1c;
-  font-weight: bold;
-  white-space: nowrap;
-}
-
-#levelup-screen .thermal-veto-count.hidden {
-  display: none;
+  to { transform: scale(1.08); }
 }
 
 /* Ticket dorado (evento raro de 4 mejoras) */

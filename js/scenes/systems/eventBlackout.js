@@ -8,9 +8,9 @@
 //
 // Cómo se dibuja: una sola imagen (textura de lienzo 'blackout_mask') oscura con un agujero
 // difuminado en el centro, que sigue al jugador. Va por encima del mundo y por debajo del HUD.
-import { AudioSys } from '../../audio.js?v=173';
-import { BLACKOUT } from '../../data/mapEvents.js?v=173';
-import { HUD_BASE_DEPTH } from '../../utils.js?v=173';
+import { AudioSys } from '../../audio.js?v=175';
+import { BLACKOUT } from '../../data/mapEvents.js?v=175';
+import { HUD_BASE_DEPTH } from '../../utils.js?v=175';
 
 const MASK_KEY = 'blackout_mask';
 const BLACKOUT_DEPTH = HUD_BASE_DEPTH - 30; // por debajo del HUD y del pop-up GILI-VISION
