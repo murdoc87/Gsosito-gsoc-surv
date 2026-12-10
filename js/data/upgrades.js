@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=175';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=175';
-import { isShopWeapon } from './weaponShop.js?v=175';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=177';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=177';
+import { isShopWeapon } from './weaponShop.js?v=177';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -63,7 +63,8 @@ export const PASSIVE_UPGRADES = [
     title: 'Restauración',
     desc: '+25 salud máxima y recupera 25 de salud',
     // Antes curaba por completo: con 5 niveles eran 5 botiquines gratis.
-    apply: (p) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }
+    // También cura el veneno de las setas (systems/spores.js).
+    apply: (p, scene) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); scene?.curePoison?.(); }
   },
   {
     id: 'veterancy',
@@ -254,7 +255,7 @@ export const FALLBACK_UPGRADES = [
     icon: '🥪',
     title: 'Serranito',
     desc: 'Recupera el 30% de tu salud máxima',
-    apply: (p) => { p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.3)); }
+    apply: (p, scene) => { p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.3)); scene?.curePoison?.(); }
   },
   {
     id: 'fallback_scrap',

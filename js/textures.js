@@ -676,6 +676,35 @@ export function buildAllTextures(scene) {
     pxRect(g, 3, 0, 5, 4, '#facc15');
     pxRect(g, 5, 1, 3, 2, '#fef9c3');
   });
+  // EVO «Café y cigarro...»: azul eléctrico (a juego con sus rayos), doble cañón y balas cian.
+  registerCanvasTexture(scene, 'turret_base_evo', 22, 18, (g) => {
+    pxRect(g, 2, 13, 18, 4, 'rgba(0,0,0,0.35)');   // sombra
+    pxRect(g, 3, 9, 2, 7, '#0f172a');              // patas del trípode
+    pxRect(g, 17, 9, 2, 7, '#0f172a');
+    pxRect(g, 10, 10, 2, 7, '#0f172a');
+    pxRect(g, 5, 3, 12, 8, '#0f172a');             // caja
+    pxRect(g, 6, 4, 10, 6, '#2563eb');
+    pxRect(g, 6, 4, 10, 2, '#7dd3fc');
+    pxRect(g, 7, 7, 3, 1, '#0c4a6e');              // rejilla
+    pxRect(g, 12, 7, 3, 1, '#0c4a6e');
+    pxRect(g, 10, 1, 2, 3, '#0f172a');             // antena
+    pxRect(g, 10, 0, 2, 1, '#22d3ee');
+  });
+  registerCanvasTexture(scene, 'turret_gun_evo', 16, 8, (g) => {
+    pxRect(g, 0, 0, 7, 8, '#0f172a');               // cuerpo
+    pxRect(g, 1, 1, 5, 6, '#1d4ed8');
+    pxRect(g, 6, 0, 10, 3, '#0f172a');              // cañón de arriba
+    pxRect(g, 7, 1, 8, 1, '#7dd3fc');
+    pxRect(g, 6, 5, 10, 3, '#0f172a');              // cañón de abajo
+    pxRect(g, 7, 6, 8, 1, '#7dd3fc');
+    pxRect(g, 14, 0, 2, 3, '#22d3ee');              // bocas
+    pxRect(g, 14, 5, 2, 3, '#22d3ee');
+  });
+  registerCanvasTexture(scene, 'turret_bullet_evo', 8, 4, (g) => {
+    pxRect(g, 0, 1, 8, 2, 'rgba(34, 211, 238, 0.5)');
+    pxRect(g, 3, 0, 5, 4, '#22d3ee');
+    pxRect(g, 5, 1, 3, 2, '#ecfeff');
+  });
 
   // Señal PCI (weapons/pci.js): llamita de dos fotogramas (se alternan para que parpadee).
   [0, 1].forEach(frame => {

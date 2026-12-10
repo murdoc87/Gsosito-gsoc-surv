@@ -7,13 +7,17 @@
 // siguiente antes: así el arma va con el jugador y no se quedan torretas olvidadas.
 //
 // EQUILIBRIO (comparado con el Láser inicial: 18 de daño cada 1 s, que mata de un tiro a ratas y gatos):
-//   Hay 10 mejoras para 7 niveles (daño ×3, cadencia ×3, duración ×2, torretas ×2): hay que elegir.
+//   Hay 11 mejoras para 7 niveles (daño ×3, cadencia ×3, duración ×2, torretas ×3): hay que elegir.
 //                         Inicio (NV.1)     Máximo de cada mejora
-//   Torretas a la vez     1                 3
+//   Torretas a la vez     1                 4 (10/12/2026; antes 3)
 //   Daño por disparo      14 (cada 0,6 s)   26 (cada 0,39 s)
 //   Alcance               270 px            270 px
-//   Duración / recarga    8 s / 2,5 s       14 s / 2,5 s
-//   Explosión (r 85 px)   4 × el disparo    (56 → 104), y aparta a los enemigos del jugador ~85 px
+//   Duración / recarga    6 s / 1,5 s       12 s / 1,5 s
+//   Explosión (r 85 px)   5 × el disparo    (70 → 130), y aparta a los enemigos del jugador ~85 px
+//   Balas                 atraviesan 1 enemigo (perforan: pierce 2)
+// 10/12/2026: duran menos (8 → 6 s), se recolocan antes (2,5 → 1,5 s), explotan más (×4 → ×5) y sus
+// balas perforan. Así rinden más sin premiar quedarse quieto: cada torreta nueva se pone donde estás
+// y la explosión es el golpe gordo, así que moverse no hace perder daño.
 // 14 de daño: mata de un tiro a lo que sale al principio (con 7-9 hacían falta dos y se quedaba
 // muy atrás). Probado con el jugador quieto 90 s en el turno de día (7/12/2026): la torreta hizo el
 // mismo daño que el Láser (62 bajas frente a 66). Su punto débil es moverse mucho: las torretas no
@@ -21,10 +25,10 @@
 // Por eso el Técnico lleva +50 % de radio de recogida (data/characters.js): sus torretas matan
 // lejos de él y así le llega la experiencia.
 // Gráficos: texturas 'turret_base', 'turret_gun' y 'turret_bullet' generadas en js/textures.js.
-import Phaser from '../phaser.js?v=175';
-import { AudioSys } from '../audio.js?v=175';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=175';
-import { getWeaponDamageMult } from './damage.js?v=175';
+import Phaser from '../phaser.js?v=177';
+import { AudioSys } from '../audio.js?v=177';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=177';
+import { getWeaponDamageMult } from './damage.js?v=177';
 
 // No hay emoji de torreta: icono propio en pixel art (16x16), como la Defensa. En el HUD se usa la
 // imagen (iconImage) y en los textos HTML, la misma imagen como <img>.
@@ -43,14 +47,17 @@ const ICON = pixelIconHtml(ICON_IMAGE);
 //   bulletSpeed        velocidad de las balas · minLife: duración máxima con Batería ampliada
 export const TURRET = {
   placeMin: 30, placeMax: 60, scan: 250, leash: 650, leashRespawn: 1.0,
-  blastRadius: 85, blastMult: 4, bossBlastMult: 0.6, knock: 425, knockTime: 0.2, bulletSpeed: 430,
+  blastRadius: 85, blastMult: 5, bossBlastMult: 0.6, knock: 425, knockTime: 0.2, bulletSpeed: 430,
   scale: 1.5 // tamaño del dibujo de la torreta
 };
 const GUN_Y = 10; // altura del cañón sobre el punto de la torreta (px, ya escalado)
+const PIERCE = 2; // enemigos que atraviesa cada bala (1 = se para en el primero)
+// EVO: dos cañones; cada disparo saca una bala por cada uno, separadas ±TWIN_GAP px.
+const TWIN_GAP = 4;
 
 // EVOLUCIÓN «Café y cigarro...» (Torreta al máximo + Cafeína, 10/12/2026): todas las torretas se
-// despliegan A LA VEZ en un anillo alrededor del jugador, disparan el doble de rápido y se unen con
-// rayos azules que dañan a los enemigos que los tocan.
+// despliegan A LA VEZ en un anillo alrededor del jugador (las que tuvieras), con doble cañón (dos
+// balas por disparo) y más cadencia, y se unen con rayos azules que dañan a los enemigos que los tocan.
 //   radius     distancia de las torretas al jugador (px) · leash: si te alejas más del centro del
 //              anillo, explotan todas y se vuelven a desplegar donde estés (tras leashRespawn s)
 //   zapEvery   cada cuántos s hacen daño los rayos · zapMult: daño = disparo × zapMult
@@ -104,11 +111,13 @@ export function clampToCraRoom(scene, pos) {
 function placeTurret(scene, st, enemies, at = null) {
   const spot = at || pickSpot(scene, enemies);
   const depth = getWorldEntityDepth(spot.y);
-  const base = scene.add.image(spot.x, spot.y, 'turret_base').setDepth(depth).setScale(0.2);
-  const gun = scene.add.image(spot.x, spot.y - GUN_Y, 'turret_gun').setOrigin(0.25, 0.5).setDepth(depth + 0.1).setScale(0.2);
+  // La EVO («Café y cigarro...») tiene su dibujo: azul eléctrico y doble cañón (js/textures.js).
+  const evo = Boolean(st.evolved?.turret);
+  const base = scene.add.image(spot.x, spot.y, evo ? 'turret_base_evo' : 'turret_base').setDepth(depth).setScale(0.2);
+  const gun = scene.add.image(spot.x, spot.y - GUN_Y, evo ? 'turret_gun_evo' : 'turret_gun').setOrigin(0.25, 0.5).setDepth(depth + 0.1).setScale(0.2);
   scene.tweens.add({ targets: [base, gun], scale: TURRET.scale, duration: 220, ease: 'Back.easeOut' });
   AudioSys.batonSwing();
-  return { x: spot.x, y: spot.y, base, gun, t: 0, life: st.turret.life, fireT: 0.35, flash: 0 };
+  return { x: spot.x, y: spot.y, base, gun, t: 0, life: st.turret.life, fireT: 0.35, flash: 0, evo };
 }
 
 // Disparo de una torreta al enemigo más cercano (la cadencia global, como en todas las armas) y
@@ -121,9 +130,19 @@ function fireTurret(scene, tc, tur, dt, rate, enemies, dmg) {
       const tgt = targets[0];
       const ang = Phaser.Math.Angle.Between(tur.x, tur.y - GUN_Y, tgt.x, tgt.y);
       tur.gun.setRotation(ang).setFlipY(Math.cos(ang) < 0);
-      scene.spawnPlayerProjectile('turret_bullet', ang, TURRET.bulletSpeed, getWorldEntityDepth(tur.y, 6000), dmg, 1, 700, {
-        x: tur.x + Math.cos(ang) * 16, y: tur.y - GUN_Y + Math.sin(ang) * 16
-      });
+      const mx = tur.x + Math.cos(ang) * 16;
+      const my = tur.y - GUN_Y + Math.sin(ang) * 16;
+      const depth = getWorldEntityDepth(tur.y, 6000);
+      if (tur.evo) {
+        // Doble cañón: una bala por cada uno, en paralelo.
+        const nx = -Math.sin(ang) * TWIN_GAP;
+        const ny = Math.cos(ang) * TWIN_GAP;
+        for (const s of [-1, 1]) {
+          scene.spawnPlayerProjectile('turret_bullet_evo', ang, TURRET.bulletSpeed, depth, dmg, PIERCE, 700, { x: mx + nx * s, y: my + ny * s });
+        }
+      } else {
+        scene.spawnPlayerProjectile('turret_bullet', ang, TURRET.bulletSpeed, depth, dmg, PIERCE, 700, { x: mx, y: my });
+      }
       tur.fireT = tc.fireRate || 0.6;
       tur.flash = 0.06;
       AudioSys.shoot();
@@ -296,7 +315,7 @@ export const TURRET_WEAPON = {
   iconImage: ICON_IMAGE, // el HUD de la partida no muestra HTML: usa la imagen directamente
 
   initStats: () => ({
-    turret: { enabled: false, damage: 14, fireRate: 0.6, range: 270, life: 8, respawn: 2.5, count: 1 }
+    turret: { enabled: false, damage: 14, fireRate: 0.6, range: 270, life: 6, respawn: 1.5, count: 1 }
   }),
   isActive: (p) => Boolean(p.turret?.enabled),
 
@@ -338,16 +357,17 @@ export const TURRET_WEAPON = {
       title: 'Batería ampliada',
       desc: '+3 s de duración de cada torreta',
       requires: (p) => Boolean(p.turret?.enabled),
-      apply: (p) => { p.turret.life = (p.turret.life || 8) + 3; }
+      apply: (p) => { p.turret.life = (p.turret.life || 6) + 3; }
     },
     {
       id: 'turret_count',
-      maxLevel: 2,
+      maxLevel: 3,
       icon: ICON,
       title: 'Segunda unidad',
       desc: '+1 torreta a la vez',
-      // Como mucho 3 a la vez: el Técnico, que ya empieza con 2 (turretBonus), solo la ve una vez.
-      requires: (p) => Boolean(p.turret?.enabled) && (p.turret.count || 1) < 3,
+      // Como mucho 4 a la vez: el Técnico, que ya empieza con 2 (turretBonus), la ve dos veces. Cada
+      // torreta de más es un nivel que no va a daño ni a cadencia.
+      requires: (p) => Boolean(p.turret?.enabled) && (p.turret.count || 1) < 4,
       apply: (p) => { p.turret.count = (p.turret.count || 1) + 1; }
     }
   ],
@@ -356,11 +376,13 @@ export const TURRET_WEAPON = {
     id: 'cafe_cigarro',
     name: 'Café y cigarro...',
     icon: '☕',
-    desc: `Las torretas se despliegan <strong>todas a la vez en un anillo a tu alrededor</strong> (al menos 4), disparan <strong>el doble de rápido</strong> y se unen con <strong>rayos azules</strong> que dañan a los enemigos que los tocan. Si te alejas del anillo, explotan y se despliegan donde estés.`,
+    desc: `Tus torretas se despliegan <strong>todas a la vez en un anillo a tu alrededor</strong>, con <strong>doble cañón</strong> y más cadencia, y se unen con <strong>rayos azules</strong> que dañan a los enemigos que los tocan. Si te alejas del anillo, explotan y se despliegan donde estés.`,
     passive: 'global_firerate', // Cafeína
     apply: (p) => {
-      p.turret.count = Math.max(4, p.turret.count || 1);
-      p.turret.fireRate = Number(((p.turret.fireRate || 0.6) * 0.5).toFixed(3));
+      // Las torretas que tuvieras (10/12/2026: antes forzaba 4; sin EVO el máximo es 3). El doble cañón
+      // ya duplica el daño de cada disparo: la cadencia sube algo menos (×0,7 en vez de ×0,5).
+      p.turret.count = Math.max(2, p.turret.count || 1);
+      p.turret.fireRate = Number(((p.turret.fireRate || 0.6) * 0.7).toFixed(3));
       p.turret.respawn = 1;
     }
   },
@@ -407,7 +429,7 @@ export const TURRET_WEAPON = {
       if (tur.t >= tur.life || far) {
         explodeTurret(scene, st, tur, enemies);
         slot.turret = null;
-        slot.wait = far ? TURRET.leashRespawn : (tc.respawn || 2.5);
+        slot.wait = far ? TURRET.leashRespawn : (tc.respawn || 1.5);
         slot.waitTotal = slot.wait; // para el indicador de espera del HUD (hudCooldown)
         return;
       }

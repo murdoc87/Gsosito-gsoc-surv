@@ -1,19 +1,19 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=175';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=175';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=175';
-import { checkOrientation } from '../../orientation.js?v=175';
-import { formatTime, getWorldEntityDepth } from '../../utils.js?v=175';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=175';
-import { getShift } from '../../data/shifts/index.js?v=175';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=175';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=175';
-import { clearPunchFists } from '../../weapons/punch.js?v=175';
-import { clearPciFlames } from '../../weapons/pci.js?v=175';
-import { clearTurrets } from '../../weapons/turret.js?v=175';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=175';
+import { AudioSys } from '../../audio.js?v=177';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=177';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=177';
+import { checkOrientation } from '../../orientation.js?v=177';
+import { formatTime, getWorldEntityDepth } from '../../utils.js?v=177';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=177';
+import { getShift } from '../../data/shifts/index.js?v=177';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=177';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=177';
+import { clearPunchFists } from '../../weapons/punch.js?v=177';
+import { clearPciFlames } from '../../weapons/pci.js?v=177';
+import { clearTurrets } from '../../weapons/turret.js?v=177';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=177';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {

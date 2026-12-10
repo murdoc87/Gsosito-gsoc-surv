@@ -17,7 +17,7 @@
 //       hide()             opcional: oculta sus gráficos mientras el jugador está en la Sala CRA.
 //  3. Registra esos métodos en EVENT_HANDLERS (abajo) y añade el archivo en SurvivorScene.js
 //     (import y Object.assign), como eventEvacuation.js.
-import { MIN_EVENT_GAP, EVENT_HORDE_DELAY, EVENT_BOSS_FIGHT, EVENT_HORDE_SPAN } from '../../data/mapEvents.js?v=175';
+import { MIN_EVENT_GAP, EVENT_HORDE_DELAY, EVENT_BOSS_FIGHT, EVENT_HORDE_SPAN } from '../../data/mapEvents.js?v=177';
 
 // Nombre de los métodos de la escena de cada evento.
 const EVENT_HANDLERS = {

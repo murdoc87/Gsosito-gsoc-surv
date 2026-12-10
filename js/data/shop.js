@@ -115,10 +115,12 @@ export const SHOP_UPGRADES = [
     perLevel: 1, // resurrecciones por partida
     effectLabel: (v) => `+${v} resurrección por partida por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: ${total} ${total === 1 ? 'resurrección' : 'resurrecciones'} por partida`,
-    // La mejora más cara de la tienda: 600 el primer nivel y 1200 el segundo (1800 en total).
+    // La mejora más cara de la tienda: 600. Solo 1 nivel (10/12/2026; antes 2, era demasiado): la
+    // segunda resurrección es el regalo del Operador Corrupto, solo para ese turno (corruptOperator.js).
+    // Quien ya había comprado el 2.º nivel recupera su chatarra al cargar (meta.js → loadMeta).
     baseCost: 600,
     stepCost: 600,
-    maxLevel: 2
+    maxLevel: 1
   }
 ];
 

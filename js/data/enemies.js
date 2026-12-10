@@ -47,7 +47,8 @@ export const ENEMY_TYPES = {
   boar:      { speed: 70, hp: 60, damage: 12, xp: 9, radius: 12, facingLeftByDefault: true },  // jabalí: tanque rápido
   deer:      { speed: 90, hp: 83, damage: 10, xp: 8, radius: 12, facingLeftByDefault: true },  // ciervo: rápido, vida media
   vulture:   { speed: 92, hp: 32, damage: 7, xp: 6, radius: 11, facingLeftByDefault: true },   // buitre: como el cuervo
-  // Seta con patas: lenta y aguanta; va dejando nubes de esporas que ralentizan y hacen daño
+  // Seta con patas: lenta y aguanta; va dejando nubes de esporas que envenenan (lentitud y daño
+  // cada segundo durante 12 s)
   // (sporeTrail, ver scenes/systems/spores.js).
   shroom:    { speed: 48, hp: 96, damage: 9, xp: 9, radius: 12, facingLeftByDefault: true, sporeTrail: true },
   tractor:   { speed: 60, hp: 450, damage: 20, xp: 18, radius: 17, scale: 1.4, facingLeftByDefault: true }, // como la carretilla

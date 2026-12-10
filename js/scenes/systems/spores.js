@@ -1,15 +1,20 @@
 // @ts-nocheck
 // NUBES DE ESPORAS de la seta con patas (enemigo 'shroom' del turno de noche, sporeTrail en
-// data/enemies.js). Mientras anda, la seta suelta una nube cada SPORES.every s. Si el jugador está
-// dentro de una nube va más lento y pierde un poco de vida cada SPORES.tick s.
-// Funciona como los charcos del personal de limpieza (systems/waterTrail.js).
+// data/enemies.js). Mientras anda, la seta suelta una nube cada SPORES.every s. Las nubes crecen y se
+// desplazan despacio. Si el jugador toca una, queda ENVENENADO (POISON): va más lento y pierde un
+// poco de vida cada segundo, con el personaje palpitando en verde. Tocar otra nube renueva el tiempo
+// (no se acumula). Se cura con un botiquín, con "Restauración" o con un Serranito (curePoison).
+// 10/12/2026: antes la nube hacía daño y frenaba solo mientras estabas dentro.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=175';
+import { getWorldEntityDepth } from '../../utils.js?v=177';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
-// slowMult: velocidad del jugador dentro (0,7 = al 70 %) · damage: vida que quita cada `tick` s
-// max: nubes a la vez como mucho (las más viejas se quitan)
-export const SPORES = { every: 1.2, life: 3, radius: 24, slowMult: 0.7, damage: 3, tick: 0.5, max: 40 };
+// drift: lo que se desplaza en toda su vida (px) · max: nubes a la vez (las más viejas se quitan)
+export const SPORES = { every: 1.2, life: 5, radius: 30, drift: 15, max: 60 };
+
+// Veneno: time s · slowMult: velocidad del jugador (0,8 = al 80 %) · damage cada `tick` s (24 en
+// total si dura entero) · tint: color del palpitar.
+export const POISON = { time: 12, slowMult: 0.8, damage: 2, tick: 1, tint: 0x84cc16 };
 
 export const SporeMethods = {
   // Al empezar o terminar la partida.
@@ -17,7 +22,7 @@ export const SporeMethods = {
     (this._spores || []).forEach(s => s.img.destroy());
     this._spores = [];
     this._sporeSlowMult = 1;
-    this._sporeTick = 0;
+    this.curePoison(true);
   },
 
   // Desde updateEnemies, cada frame que anda una seta.
@@ -29,13 +34,15 @@ export const SporeMethods = {
     if (list.length >= SPORES.max) list.shift().img.destroy();
     const y = enemy.y + 8;
     const img = this.add.image(enemy.x, y, 'spore_cloud').setDepth(getWorldEntityDepth(y, -6)).setAlpha(0).setScale(0.6);
-    list.push({ x: enemy.x, y, t: 0, img });
+    const a = Math.random() * Math.PI * 2;
+    list.push({ x: enemy.x, y, t: 0, img, dx: Math.cos(a) * SPORES.drift, dy: Math.sin(a) * SPORES.drift * 0.6 });
   },
 
-  // Cada frame: envejece las nubes y mira si el jugador está dentro.
+  // Cada frame: envejece las nubes, mira si el jugador toca alguna y lleva la cuenta del veneno.
   updateSpores(dt) {
-    const list = this._spores;
     this._sporeSlowMult = 1;
+    this.updatePoison(dt);
+    const list = this._spores;
     if (!list || !list.length) return;
     const hidden = Boolean(this.inCraDimension);
     const px = this.player.x;
@@ -49,24 +56,79 @@ export const SporeMethods = {
         list.splice(i, 1);
         continue;
       }
-      // Aparece rápido, crece un poco, sube y se desvanece al final.
+      // Aparece rápido, crece, se desplaza un poco y se desvanece al final.
       const k = s.t / SPORES.life;
-      const alpha = Math.min(1, s.t / 0.25) * Math.min(1, (1 - k) / 0.35);
-      s.img.setVisible(!hidden).setAlpha(alpha).setScale(0.75 + k * 0.45).setPosition(s.x, s.y - k * 10);
-      if (hidden || inside) continue;
-      const dx = px - s.x;
-      const dy = py - s.y;
-      if (dx * dx + dy * dy <= SPORES.radius * SPORES.radius) inside = true;
+      const alpha = Math.min(1, s.t / 0.25) * Math.min(1, (1 - k) / 0.3);
+      const cx = s.x + s.dx * k;
+      const cy = s.y + s.dy * k;
+      const scale = 0.8 + k * 0.6;
+      s.img.setVisible(!hidden).setAlpha(alpha).setScale(scale).setPosition(cx, cy - k * 10);
+      if (hidden || inside || alpha < 0.3) continue;
+      const r = SPORES.radius * (0.85 + k * 0.4);
+      const ddx = px - cx;
+      const ddy = py - cy;
+      if (ddx * ddx + ddy * ddy <= r * r) inside = true;
     }
-    if (!inside) {
-      this._sporeTick = 0;
+    if (inside) this.poisonPlayer();
+  },
+
+  // Envenena (o renueva el veneno) al jugador.
+  poisonPlayer() {
+    if (this.gameState !== 'PLAYING' || this._debugGod) return;
+    const st = this.player.getData('stats');
+    if (!st || st.hp <= 0) return;
+    const fresh = !(this._poisonT > 0);
+    this._poisonT = POISON.time;
+    if (fresh) {
+      this._poisonTick = POISON.tick;
+      this.addFloatingText(this.player.x, this.player.y - 30, '🍄 ¡ENVENENADO!', '#a3e635');
+    }
+  },
+
+  // Cuenta atrás del veneno: lentitud, daño cada segundo, palpitar verde y burbujas.
+  updatePoison(dt) {
+    this._poisonSlowMult = 1;
+    if (!(this._poisonT > 0)) return;
+    const st = this.player.getData('stats');
+    if (!st || this.gameState !== 'PLAYING') return;
+    this._poisonT -= dt;
+    if (this._poisonT <= 0) {
+      this.curePoison(true);
       return;
     }
-    this._sporeSlowMult = SPORES.slowMult;
-    this._sporeTick -= dt;
-    if (this._sporeTick <= 0) {
-      this._sporeTick = SPORES.tick;
-      this.damagePlayer(SPORES.damage, { source: 'Esporas de seta', color: '#a3e635' });
+    this._poisonSlowMult = POISON.slowMult;
+    this._poisonTick -= dt;
+    if (this._poisonTick <= 0) {
+      this._poisonTick += POISON.tick;
+      this.damagePlayer(POISON.damage, { source: 'Veneno de seta', color: '#a3e635', dot: true });
     }
+    // Palpita en verde (unas 3 veces por segundo). La parálisis y el Frenesí mandan en el color.
+    if (!(st.paralyzeTimer > 0) && !(st.frenzyTimer > 0)) {
+      const on = Math.sin(this.time.now / 1000 * Math.PI * 6) > -0.2;
+      if (on) this.player.setTint(POISON.tint);
+      else this.player.clearTint();
+      this._poisonTinted = true;
+    }
+    // Burbujitas verdes que suben.
+    this._poisonBubbleT = (this._poisonBubbleT || 0) - dt;
+    if (this._poisonBubbleT <= 0 && !this.inCraDimension) {
+      this._poisonBubbleT = 0.18;
+      const b = this.add.circle(this.player.x + (Math.random() - 0.5) * 22, this.player.y + (Math.random() - 0.5) * 16, 1.5 + Math.random() * 2, 0xa3e635, 0.85)
+        .setDepth(getWorldEntityDepth(this.player.y, 12));
+      this.tweens.add({ targets: b, y: b.y - 18 - Math.random() * 10, alpha: 0, duration: 600 + Math.random() * 300, onComplete: () => b.destroy() });
+    }
+  },
+
+  // Quita el veneno (botiquín, "Restauración", Serranito, o se acaba). silent: sin texto.
+  curePoison(silent = false) {
+    const was = this._poisonT > 0;
+    this._poisonT = 0;
+    this._poisonSlowMult = 1;
+    if (this._poisonTinted && this.player) {
+      const st = this.player.getData('stats');
+      if (!(st?.paralyzeTimer > 0) && !(st?.frenzyTimer > 0)) this.player.clearTint();
+    }
+    this._poisonTinted = false;
+    if (was && !silent && this.player) this.addFloatingText(this.player.x, this.player.y - 30, '✨ Veneno curado', '#86efac');
   }
 };

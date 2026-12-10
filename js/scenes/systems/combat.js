@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=175';
-import { AudioSys } from '../../audio.js?v=175';
-import { getXpValueByTier } from '../../data/enemies.js?v=175';
-import { ZDRINK } from '../../data/powerups.js?v=175';
-import { getParteMult } from '../../data/inspector.js?v=175';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=175';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=175';
-import { track } from '../../achievements.js?v=175';
-import { TOLCRAP_PUSH } from './bosses.js?v=175';
+import Phaser from '../../phaser.js?v=177';
+import { AudioSys } from '../../audio.js?v=177';
+import { getXpValueByTier } from '../../data/enemies.js?v=177';
+import { ZDRINK } from '../../data/powerups.js?v=177';
+import { getParteMult } from '../../data/inspector.js?v=177';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=177';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=177';
+import { track } from '../../achievements.js?v=177';
+import { TOLCRAP_PUSH } from './bosses.js?v=177';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
 // de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
@@ -289,20 +289,25 @@ export const CombatMethods = {
     if (this._debugGod) return false; // menú de pruebas (?debug=1, tecla M): invulnerable
     const st = this.player.getData('stats');
     if (!st || st.invulnTimer > 0) return false;
+    // opts.dot: daño continuo (veneno de las setas, systems/spores.js): no da invulnerabilidad, ni
+    // tiembla la cámara, ni suena el golpe, ni llena el Frenesí.
+    const dot = Boolean(opts.dot);
 
     // Parte "Fichaje pendiente" del Inspector: +25 % de daño recibido.
     // Puesto fijo (el Técnico, quieto): menos daño recibido (systems/standStill.js).
     const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult') * this.getStandStillMult(st, 'damageTakenMult'));
     st.hp -= dmg;
     if (dmg > 0) this._finalBossClean = false; // logro oculto "Jefe sin rasguños"
-    st.invulnTimer = 0.5;
+    if (!dot) st.invulnTimer = 0.5;
     // Frenesí: cada golpe recibido llena la barra.
-    if (this.frenzyCfg) this.addFrenzy(this.frenzyCfg.perHit);
-    track('hit');
+    if (this.frenzyCfg && !dot) this.addFrenzy(this.frenzyCfg.perHit);
+    track('hit'); // el veneno también cuenta como daño recibido (logros sin daño)
     // Informe del turno: daño por origen (opts.source; sin él, ataques especiales de los jefes).
     this.addReportDamage(opts.source || 'Ataques de jefes', dmg);
-    this.cameras.main.shake(150, opts.shakeIntensity ?? 0.01);
-    AudioSys.hurt();
+    if (!dot) {
+      this.cameras.main.shake(150, opts.shakeIntensity ?? 0.01);
+      AudioSys.hurt();
+    }
     this.addFloatingText(this.player.x, this.player.y - 22, `-${dmg}`, opts.color || '#ef4444');
 
     if (st.hp <= 0) {
@@ -503,6 +508,7 @@ export const CombatMethods = {
       this.addXp(gainedXp);
     } else if (gData.type === 'medkit') {
       this.clearPartes(st); // el botiquín anula los partes del Inspector
+      this.curePoison(); // y el veneno de las setas (systems/spores.js)
       AudioSys.pickup();
       st.hp = Math.min(st.maxHp, st.hp + 25);
       this.addFloatingText(player.x, player.y - 18, '+25 PS', '#4ade80');

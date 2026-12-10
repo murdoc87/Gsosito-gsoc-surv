@@ -6,10 +6,10 @@
 //   Cadencia extra: scenes/systems/weapons.js (updatePlayerWeapons).
 //   Barra del HUD: scenes/systems/hud.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { CHARACTERS } from '../../data/characters.js?v=175';
-import { getSelectedCharacter, track } from '../../achievements.js?v=175';
-import { AudioSys } from '../../audio.js?v=175';
-import { getWorldEntityDepth } from '../../utils.js?v=175';
+import { CHARACTERS } from '../../data/characters.js?v=177';
+import { getSelectedCharacter, track } from '../../achievements.js?v=177';
+import { AudioSys } from '../../audio.js?v=177';
+import { getWorldEntityDepth } from '../../utils.js?v=177';
 
 const FRENZY_TINT = 0xff3b3b;
 

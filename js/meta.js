@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Progreso permanente (chatarra y mejoras compradas) guardado en localStorage.
 
-import { SHOP_UPGRADES } from './data/shop.js?v=175';
-import { notifyLocalSaved } from './cloud/cloud.js?v=175';
+import { SHOP_UPGRADES } from './data/shop.js?v=177';
+import { notifyLocalSaved } from './cloud/cloud.js?v=177';
 
 export const META_STORAGE_KEY = 'gsosito_survivor_meta_v1';
 
@@ -37,10 +37,22 @@ export function loadMeta() {
     const meta = getEmptyMeta();
     meta.chapas = Number(parsed?.chapas) || 0;
     meta.disabled = Boolean(parsed?.disabled);
+    let refunded = 0;
     SHOP_UPGRADES.forEach(upg => {
-      meta.levels[upg.id] = Number(parsed?.levels?.[upg.id]) || 0;
+      let lvl = Number(parsed?.levels?.[upg.id]) || 0;
+      // Si una mejora ha bajado su nivel máximo (Protocolo Lázaro: 2 → 1), se devuelve la chatarra de
+      // los niveles que sobran (su precio sin el recargo) y se guarda.
+      while (lvl > upg.maxLevel) {
+        lvl--;
+        refunded += upg.baseCost + lvl * upg.stepCost;
+      }
+      meta.levels[upg.id] = lvl;
       if (parsed?.off?.[upg.id] === true) meta.off[upg.id] = true;
     });
+    if (refunded > 0) {
+      meta.chapas += refunded;
+      saveMeta(meta); // también a la nube, para que no vuelva a bajar el nivel viejo
+    }
     Object.entries(parsed?.weapons || {}).forEach(([id, owned]) => { if (owned === true) meta.weapons[id] = true; });
     return meta;
   } catch (e) {

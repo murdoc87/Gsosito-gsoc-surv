@@ -21,11 +21,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=175';
-import { AudioSys } from '../../audio.js?v=175';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=175';
-import { removeDomElement } from '../../dom.js?v=175';
-import { checkOrientation } from '../../orientation.js?v=175';
+import Phaser from '../../phaser.js?v=177';
+import { AudioSys } from '../../audio.js?v=177';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=177';
+import { removeDomElement } from '../../dom.js?v=177';
+import { checkOrientation } from '../../orientation.js?v=177';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -1669,11 +1669,15 @@ export const CorruptOperatorMethods = {
     this._corruptPendingLevelUps = 2;
     rewards.push({ icon: '🎟️', title: '2 tickets de mejora gratis', desc: 'Se imprimen al volver al perímetro.' });
 
+    // Regalo fijo: +1 resurrección solo para este turno (en la tienda, el Protocolo Lázaro es 1 como mucho).
+    st.revives = (st.revives || 0) + 1;
+    st.craBonuses.push('💖+1');
+    rewards.push({ icon: '💖', title: 'Copia de seguridad', desc: '+1 resurrección (Protocolo Lázaro) en este turno.', special: true });
+
     const pool = [
       // hud: etiqueta corta del "BONUS CRA:" bajo el retrato.
       { icon: '☢️', hud: '☢️+20%', title: 'Credenciales de administrador', desc: '+20 % de daño en todos tus ataques.', apply: () => { st.globalDamageMult = Number(((st.globalDamageMult || 1) * 1.2).toFixed(3)); } },
       { icon: '☕', hud: '☕+15%', title: 'Overclock corrupto', desc: '+15 % de cadencia en todos tus ataques.', apply: () => { st.globalFirerateMult = Number(((st.globalFirerateMult || 1) * 1.15).toFixed(3)); } },
-      { icon: '💖', hud: '💖+1', title: 'Copia de seguridad', desc: '+1 resurrección (Protocolo Lázaro) en este turno.', apply: () => { st.revives = (st.revives || 0) + 1; } },
       { icon: '🥾', hud: '🥾+12%', title: 'Ruta de escape', desc: '+12 % de velocidad de movimiento.', apply: () => { st.speed = Math.round(st.speed * 1.12); } },
       { icon: '🍀', hud: '🍀+8%', title: 'Suerte del operador', desc: '+8 % de probabilidad de golpe crítico.', apply: () => { st.critChance = Number(((st.critChance || 0) + 0.08).toFixed(3)); } },
       { icon: '🧲', hud: '🧲+40%', title: 'Señal amplificada', desc: '+40 % de radio de recogida.', apply: () => { st.pickupRange = Math.round(st.pickupRange * 1.4); } }

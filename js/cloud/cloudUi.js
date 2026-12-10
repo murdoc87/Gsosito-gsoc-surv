@@ -4,12 +4,12 @@
 import {
   initCloud, onCloudChange, getCloudState, signInWithGoogle, signOut,
   saveNickname, fetchPayroll, NICKNAME_RE
-} from './cloud.js?v=175';
-import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=175';
-import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=175';
-import { refreshMenuChatarraUI } from '../meta.js?v=175';
-import { formatTime } from '../utils.js?v=175';
-import { CHARACTERS } from '../data/characters.js?v=175';
+} from './cloud.js?v=177';
+import { LEVELS, DEFAULT_LEVEL_ID } from '../data/levels.js?v=177';
+import { loadProgress, invalidateShopSnapshot, refreshAchievementBadge } from '../achievements.js?v=177';
+import { refreshMenuChatarraUI } from '../meta.js?v=177';
+import { formatTime } from '../utils.js?v=177';
+import { CHARACTERS } from '../data/characters.js?v=177';
 
 const $ = (id) => document.getElementById(id);
 

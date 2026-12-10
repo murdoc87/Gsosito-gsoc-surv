@@ -5,8 +5,8 @@
 // difuminado en el centro que sigue al jugador, por encima del mundo y por debajo del HUD.
 // Parámetros en data/forest.js → night. Solo con el mapa 'forest' y fuera de la Sala CRA.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { FOREST } from '../../data/forest.js?v=175';
-import { HUD_BASE_DEPTH } from '../../utils.js?v=175';
+import { FOREST } from '../../data/forest.js?v=177';
+import { HUD_BASE_DEPTH } from '../../utils.js?v=177';
 
 const MASK_KEY = 'night_mask';
 const NIGHT_DEPTH = HUD_BASE_DEPTH - 40; // por debajo del Corte de luz, del pop-up y del HUD

@@ -1,19 +1,19 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=175';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=175';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=175';
-import { LEVELS } from '../../data/levels.js?v=175';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=175';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked } from '../../achievements.js?v=175';
-import { ACHIEVEMENTS } from '../../data/achievements.js?v=175';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=175';
-import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=175';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=175';
-import { CHARACTERS } from '../../data/characters.js?v=175';
-import { isInstallAvailable } from '../../install.js?v=175';
-import { FEEDBACK_URL } from '../../data/feedback.js?v=175';
+import { AudioSys } from '../../audio.js?v=177';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=177';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=177';
+import { LEVELS } from '../../data/levels.js?v=177';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=177';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked } from '../../achievements.js?v=177';
+import { ACHIEVEMENTS } from '../../data/achievements.js?v=177';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=177';
+import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=177';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=177';
+import { CHARACTERS } from '../../data/characters.js?v=177';
+import { isInstallAvailable } from '../../install.js?v=177';
+import { FEEDBACK_URL } from '../../data/feedback.js?v=177';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 // Mensaje en Opciones tras borrar, según lo que se haya marcado (ventana #confirm-reset-modal).

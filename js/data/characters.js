@@ -16,7 +16,7 @@
 //                 rangedDamageMult  daño de las armas a distancia (Láser, Domo-Fish, Tamper)
 //                 pickupRangeMult   radio de recogida de XP, chatarra y objetos (el Técnico: sus
 //                                   torretas matan lejos de él y así le llega la experiencia)
-//                 turretBonus       torretas de más al empezar (si empieza con la Torreta; máximo 3)
+//                 turretBonus       torretas de más al empezar (si empieza con la Torreta; máximo 4)
 //                 summonBonus       esqueletos de más al empezar (si empieza con los Esqueletos; máximo 4)
 //                 maxHpMult         vida máxima al empezar (0.85 = −15 %)
 //               (el tipo de cada arma es su `kind` en js/weapons/; Drones y Voceo no cambian)
