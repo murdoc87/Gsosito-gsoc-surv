@@ -14,10 +14,15 @@
 //    mide tu equipo (getPlayerPower). Flojo: ×0,4; al máximo: ×1,3. Así quien va flojo no se
 //    choca con un muro de vida y quien va al máximo sigue notando presión.
 //
+// 3) «🎯 ESPECIALISTA» (para el reto «Navaja Suiza Táctica»): si el jugador sube su arma inicial al
+//    máximo sin coger ningún arma más, todo su daño × (1 + SPECIALIST.perSlot × huecos de arma libres):
+//    +48 % con los 4 libres. Al coger otra arma se pierde para el resto de la partida. Se aplica en combat.js
+//    (damageEnemy) y se ve en el HUD (hud.js).
+//
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=182';
-import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=182';
-import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=182';
+import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=183';
+import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=183';
+import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=183';
 
 // radius: círculo en el que se cuenta como "en el mismo sitio" (px) · grace: s sin castigo
 // ramp: s hasta el cabreo máximo · calm: s en volver a 0 al moverse
@@ -27,6 +32,15 @@ export const CAMP = { radius: 160, grace: 18, ramp: 20, calm: 3, speed: 0.5, dam
 
 // lateFactor = min + span × power. every: cada cuántos s se recalcula.
 export const LATE = { min: 0.4, span: 0.9, every: 2 };
+
+// Especialista: daño extra por cada hueco de arma libre (solo con el arma inicial).
+export const SPECIALIST = { perSlot: 0.12 };
+
+function countOwnedWeapons(st) {
+  let n = 0;
+  for (const w of WEAPONS) if (isWeaponOwned(w.id, st)) n++;
+  return n;
+}
 
 // Lo fuerte que va el jugador, de 0 a 1: niveles de armas (60 %), de pasivas (25 %) y EVOs (15 %).
 export function getPlayerPower(st) {
@@ -53,6 +67,9 @@ export const PressureMethods = {
     this._playerPower = 0;
     this._lateFactor = LATE.min;
     this._lateT = 0;
+    this._specialistMult = 1;
+    this._specialistLost = false;
+    this._specialistShown = false;
     if (this._campVignette) this._campVignette.clear();
     if (this._campMarks) this._campMarks.clear();
   },
@@ -63,8 +80,10 @@ export const PressureMethods = {
     this._lateT = (this._lateT || 0) - dt;
     if (this._lateT <= 0) {
       this._lateT = LATE.every;
-      this._playerPower = getPlayerPower(this.player.getData('stats'));
+      const st = this.player.getData('stats');
+      this._playerPower = getPlayerPower(st);
       this._lateFactor = LATE.min + LATE.span * this._playerPower;
+      this.updateSpecialist(st);
     }
 
     // ¿Sigue en el mismo sitio?
@@ -86,6 +105,27 @@ export const PressureMethods = {
     }
     if (this._campRage <= 0) this._campWarned = false;
     this.drawCampRage();
+  },
+
+  // Especialista: solo con el arma inicial (en cuanto hay 2 armas, se pierde para toda la partida).
+  updateSpecialist(st) {
+    if (!st || this._specialistLost) { this._specialistMult = 1; return; }
+    const owned = countOwnedWeapons(st);
+    if (owned > 1) {
+      this._specialistLost = true;
+      this._specialistMult = 1;
+      return;
+    }
+    // Solo cuando el arma inicial ya está al máximo: al principio todos van con una sola arma, y el
+    // bono no debe facilitar el arranque de cualquier partida.
+    const only = WEAPONS.find(w => isWeaponOwned(w.id, st));
+    if (!only || getWeaponLevel(only.id, st) < getWeaponMaxLevel(only.id)) { this._specialistMult = 1; return; }
+    const free = Math.max(0, MAX_WEAPON_SLOTS - 1);
+    this._specialistMult = 1 + SPECIALIST.perSlot * free;
+    if (!this._specialistShown && this._specialistMult > 1 && this.player) {
+      this._specialistShown = true;
+      this.addFloatingText(this.player.x, this.player.y - 52, `🎯 ESPECIALISTA +${Math.round((this._specialistMult - 1) * 100)} %`, '#fde047');
+    }
   },
 
   // Multiplicadores para enemigos normales (los jefes no se cabrean).

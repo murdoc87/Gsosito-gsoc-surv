@@ -11,11 +11,11 @@
 //   El carril se queda marcado, más tenue, hasta que pasa el último.
 // Cuando la 1ª estampida lleva EVACUATION.secondDelay s corriendo, se marca el siguiente carril,
 // cruzado o en diagonal respecto al anterior: hay que volver a apartarse.
-import Phaser from '../../phaser.js?v=182';
-import { AudioSys } from '../../audio.js?v=182';
-import { EVACUATION } from '../../data/mapEvents.js?v=182';
-import { WORLD_BASE_DEPTH } from '../../utils.js?v=182';
-import { track } from '../../achievements.js?v=182';
+import Phaser from '../../phaser.js?v=183';
+import { AudioSys } from '../../audio.js?v=183';
+import { EVACUATION } from '../../data/mapEvents.js?v=183';
+import { WORLD_BASE_DEPTH } from '../../utils.js?v=183';
+import { track } from '../../achievements.js?v=183';
 
 // 8 direcciones posibles de la estampida (horizontales, verticales y diagonales).
 const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4);

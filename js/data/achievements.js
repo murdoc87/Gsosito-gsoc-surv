@@ -331,6 +331,8 @@ export const ACHIEVEMENTS = [
     // Cada turno jugable completado solo con el arma inicial (se puede mejorar). Cuando se abra el
     // turno de 12 h: añadir 'twelve' a la lista y poner target: 4.
     // Reto a la vista (hay que buscarlo a propósito) pero el premio es secreto: el Responsable de Sala.
+    // Ayudas (10/12/2026): bono «🎯 Especialista» con el arma inicial al máximo (systems/pressure.js),
+    // y de noche tope de tractores y calma con el jefe final (data/shifts/night.js).
     id: 'especialista', category: 'desafio', icon: '🎯', secretReward: true,
     name: 'Navaja Suiza Táctica', desc: 'Completa los turnos de día, tarde y noche sin coger ningún arma más que la inicial (puedes mejorarla, coger pasivas y evolucionarla).',
     target: 3, progress: (s) => ['day', 'afternoon', 'night'].filter(id => (s.life.oneWeaponWins?.[id] || 0) > 0).length,

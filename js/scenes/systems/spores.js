@@ -6,7 +6,7 @@
 // (no se acumula). Se cura con un botiquín, con "Restauración" o con un Serranito (curePoison).
 // 10/12/2026: antes la nube hacía daño y frenaba solo mientras estabas dentro.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=182';
+import { getWorldEntityDepth } from '../../utils.js?v=183';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
 // drift: lo que se desplaza en toda su vida (px) · max: nubes a la vez (las más viejas se quitan)

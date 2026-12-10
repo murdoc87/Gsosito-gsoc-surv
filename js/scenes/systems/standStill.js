@@ -6,9 +6,9 @@
 //   Cadencia: scenes/systems/weapons.js (updatePlayerWeapons).
 // Se ve un anillo de engranaje que gira despacio a sus pies.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { CHARACTERS } from '../../data/characters.js?v=182';
-import { getSelectedCharacter } from '../../achievements.js?v=182';
-import { getWorldEntityDepth } from '../../utils.js?v=182';
+import { CHARACTERS } from '../../data/characters.js?v=183';
+import { getSelectedCharacter } from '../../achievements.js?v=183';
+import { getWorldEntityDepth } from '../../utils.js?v=183';
 
 // Segundos en movimiento tras los que vuelve a salir el texto "¡Puesto fijo!" al activarse
 // (si solo se recoloca un poco, no se repite el texto cada vez).

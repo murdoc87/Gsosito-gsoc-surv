@@ -1,12 +1,12 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=182';
-import { AudioSys } from '../../audio.js?v=182';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=182';
-import { PARTES } from '../../data/inspector.js?v=182';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=182';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=182';
+import Phaser from '../../phaser.js?v=183';
+import { AudioSys } from '../../audio.js?v=183';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=183';
+import { PARTES } from '../../data/inspector.js?v=183';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=183';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=183';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -147,6 +147,13 @@ export const HudMethods = {
       ...hudInfoStyle,
       fontSize: '12px',
       color: '#e879f9'
+    }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+
+    // 🎯 Especialista (solo el arma inicial, al máximo: systems/pressure.js).
+    this.hudSpecialistText = this.add.text(12, 101, '', {
+      ...hudInfoStyle,
+      fontSize: '11px',
+      color: '#fde047'
     }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
     // Bonus de la Sala CRA (cofre del Operador Corrupto, systems/corruptOperator.js → st.craBonuses):
@@ -672,6 +679,20 @@ export const HudMethods = {
       }
     }
 
+    if (this.hudSpecialistText) {
+      const mult = this._specialistMult || 1;
+      const show = mult > 1 && this.isInActiveRun();
+      if (this.hudSpecialistText.visible !== show) this.hudSpecialistText.setVisible(show);
+      if (show) {
+        const text = `🎯 ESPECIALISTA +${Math.round((mult - 1) * 100)} % DAÑO`;
+        if (this.hudSpecialistText.text !== text) this.hudSpecialistText.setText(text);
+        let rowY = 101 + yo;
+        if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
+        if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudSpecialistText.y !== rowY) this.hudSpecialistText.setY(rowY);
+      }
+    }
+
     if (this.hudCraBonusText) {
       const bonuses = st.craBonuses || [];
       const show = bonuses.length > 0 && this.isInActiveRun();
@@ -682,6 +703,7 @@ export const HudMethods = {
         let rowY = 101 + yo;
         if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
         if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudSpecialistText && this.hudSpecialistText.visible) rowY += 18;
         if (this.hudCraBonusText.y !== rowY) this.hudCraBonusText.setY(rowY);
       }
     }
@@ -697,6 +719,7 @@ export const HudMethods = {
         let rowY = 101 + yo;
         if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
         if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudSpecialistText && this.hudSpecialistText.visible) rowY += 18;
         if (this.hudCraBonusText && this.hudCraBonusText.visible) rowY += 18;
         if (this.hudPartesText.y !== rowY) this.hudPartesText.setY(rowY);
       }

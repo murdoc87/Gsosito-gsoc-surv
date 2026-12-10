@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=182';
-import { AudioSys } from '../../audio.js?v=182';
-import { getXpValueByTier } from '../../data/enemies.js?v=182';
-import { ZDRINK } from '../../data/powerups.js?v=182';
-import { getParteMult } from '../../data/inspector.js?v=182';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=182';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=182';
-import { track } from '../../achievements.js?v=182';
-import { TOLCRAP_PUSH } from './bosses.js?v=182';
+import Phaser from '../../phaser.js?v=183';
+import { AudioSys } from '../../audio.js?v=183';
+import { getXpValueByTier } from '../../data/enemies.js?v=183';
+import { ZDRINK } from '../../data/powerups.js?v=183';
+import { getParteMult } from '../../data/inspector.js?v=183';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=183';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=183';
+import { track } from '../../achievements.js?v=183';
+import { TOLCRAP_PUSH } from './bosses.js?v=183';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos,
 //  · si hay al menos GEM_MERGE_MIN gemas de XP fuera de la pantalla (con margen), se juntan en una
@@ -66,6 +66,8 @@ export const CombatMethods = {
     if (eData.damageTakenMult != null) dmg = Math.max(1, Math.round(dmg * eData.damageTakenMult));
     // Desconectado por el Apagón General (weapons/commLoss.js): recibe más daño mientras dura.
     if (eData.vulnT > 0 && eData.vulnMult) dmg = Math.round(dmg * eData.vulnMult);
+    // 🎯 Especialista (solo con el arma inicial al máximo, systems/pressure.js).
+    if (this._specialistMult > 1) dmg = Math.round(dmg * this._specialistMult);
     // ¡Se están cabreando! (campear, systems/pressure.js): reciben menos daño.
     if (this._campRage > 0) dmg = Math.max(1, Math.round(dmg * this.getCampArmorMult(eData)));
     const source = opts.source || this._dmgSource || 'other';

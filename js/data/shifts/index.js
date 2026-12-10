@@ -42,6 +42,10 @@
 //              late: opcional, { from, hpPerMin, dmgPerMin }: desde `from` (segundos) la vida y el
 //              daño siguen subiendo ese tanto por minuto (0,2 = +20 %/min), para que el final del
 //              turno apriete cuando el equipo ya está completo. Puede ir solo: { late: {...} }.
+//   typeCap    opcional, { tipo: tope }: como mucho tantos vivos de ese tipo a la vez (si toca y está
+//              lleno, sale otro de la mezcla). P. ej. { tractor: 10 } de noche.
+//   finalCalm  opcional, { minMult, everyMult }: desde "la puerta roja te llama" y con el jefe final
+//              fuera, `min` × minMult y `every` × everyMult (menos enemigos normales; no en la horda mortal).
 //   map        mapa del turno: 'city' (ciudad, data/floor.js), 'factory' (nave logística,
 //              data/factory.js) o 'forest' (finca, data/forest.js). Sin map, la ciudad.
 //   evacuationBanner  opcional: texto del aviso de la ¡EVACUACIÓN! en este turno.
@@ -52,10 +56,10 @@
 //  1. Copia day.js a miTurno.js y cámbialo.
 //  2. Impórtalo aquí y añádelo a SHIFTS con el mismo id que tiene en data/levels.js.
 //  3. Ejecuta `npm run bump`.
-import { DAY_SHIFT } from './day.js?v=182';
-import { AFTERNOON_SHIFT } from './afternoon.js?v=182';
-import { NIGHT_SHIFT } from './night.js?v=182';
-import { DEFAULT_LEVEL_ID } from '../levels.js?v=182';
+import { DAY_SHIFT } from './day.js?v=183';
+import { AFTERNOON_SHIFT } from './afternoon.js?v=183';
+import { NIGHT_SHIFT } from './night.js?v=183';
+import { DEFAULT_LEVEL_ID } from '../levels.js?v=183';
 
 export const SHIFTS = {
   day: DAY_SHIFT,

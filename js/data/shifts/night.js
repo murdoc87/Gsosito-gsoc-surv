@@ -49,6 +49,13 @@ export const NIGHT_SHIFT = {
     { at: 1380, type: 'horde', id: 'deadly' }
   ],
 
+  // 10/12/2026 (reto «Navaja Suiza Táctica»): los tractores eran el 24 % de los enemigos pero el 62 %
+  // de la vida a quitar; al final llenaban la pantalla. Como mucho 10 vivos a la vez.
+  typeCap: { tractor: 10 },
+  // Y desde "la puerta roja te llama" (19:00) y con el jefe fuera, salen menos enemigos normales
+  // (mínimo ×0,6, intervalo ×2): el duelo con el jefe es lo importante. La horda mortal no se calma.
+  finalCalm: { minMult: 0.6, everyMult: 2 },
+
   // Sin "Corte de luz": de noche ya hay penumbra. La evacuación aquí es una estampida de animales.
   evacuationBanner: '🐗 ¡ESTAMPIDA! ¡APÁRTATE DEL CAMINO! 🐗',
   // Eventos aleatorios: de 3 a 7 por partida, al azar entre el 1:40 y el 18:30 (antes de que llame

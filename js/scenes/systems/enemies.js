@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=182';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=182';
-import { HORDES } from '../../data/hordes.js?v=182';
-import Phaser from '../../phaser.js?v=182';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=182';
-import { getShiftToughness } from '../../data/shifts/index.js?v=182';
+import { AudioSys } from '../../audio.js?v=183';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=183';
+import { HORDES } from '../../data/hordes.js?v=183';
+import Phaser from '../../phaser.js?v=183';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=183';
+import { getShiftToughness } from '../../data/shifts/index.js?v=183';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
@@ -134,9 +134,18 @@ export const EnemyMethods = {
       return;
     }
 
-    const baseCfg = eliteOpts?.forceType
+    let baseCfg = eliteOpts?.forceType
       ? pickEnemySpawnConfig([{ until: Infinity, mix: { [eliteOpts.forceType]: 1 } }], 0, 0)
       : pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
+    // Tope de un tipo a la vez (typeCap del guion, p. ej. 10 tractores de noche): si ya está lleno,
+    // se sortea otra vez la mezcla del tramo sin ese tipo.
+    const cap = !eliteOpts?.forceType && this.shift.typeCap?.[baseCfg.key];
+    if (cap != null && this.countAliveEnemyType(baseCfg.key) >= cap) {
+      const wave = getCurrentWave(this.shift.waves, this.elapsedTime);
+      const mix = { ...wave.mix };
+      delete mix[baseCfg.key];
+      if (Object.keys(mix).length > 0) baseCfg = pickEnemySpawnConfig([{ until: Infinity, mix }], 0, Math.random());
+    }
     // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
     const tough = getShiftToughness(this.shift, this.elapsedTime, this._lateFactor ?? 1);
     // Vida fija por tipo (data/enemies.js) × hpScale de la aparición (hordas) × dureza del turno.
@@ -355,8 +364,12 @@ export const EnemyMethods = {
     if (this.inCraDimension || this.levelCleared) return;
     const wave = getCurrentWave(this.shift.waves, this.elapsedTime);
     const H = HORDE_SPAWN[this.hordeTier || 0] || HORDE_SPAWN[0];
-    const minAlive = Math.min(SPAWN_CAP, Math.round((wave.min ?? 20) * H.minMult));
-    const every = (wave.every ?? 0.6) * H.everyMult;
+    // Calma en el jefe final (finalCalm del guion, de noche): desde "la puerta roja te llama" y con el
+    // jefe fuera salen menos enemigos normales, para que el duelo sea lo importante. No en la horda mortal.
+    const FC = this.shift.finalCalm;
+    const calm = FC && (this.doorCall || this.finalBossSpawned) && (this.hordeTier || 0) < 3 ? FC : null;
+    const minAlive = Math.min(SPAWN_CAP, Math.round((wave.min ?? 20) * H.minMult * (calm?.minMult ?? 1)));
+    const every = (wave.every ?? 0.6) * H.everyMult * (calm?.everyMult ?? 1);
     let active = this.enemies.countActive(true);
     if (active >= SPAWN_CAP) return;
     // Por debajo del mínimo: salen unos pocos por frame hasta llegar (fuera de la pantalla).
@@ -369,6 +382,19 @@ export const EnemyMethods = {
     if (this.spawnTimer < every) return;
     this.spawnTimer = 0;
     this.spawnEnemy(false, false, null, null, H.hpMult, H.elite);
+  },
+
+  // Cuántos enemigos vivos de un tipo (eData.type) hay ahora (para typeCap).
+  countAliveEnemyType(key) {
+    const list = this.enemies.getChildren();
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.active) continue;
+      const d = e.getData('enemy');
+      if (d && d.type === key && d.hp > 0) n++;
+    }
+    return n;
   },
 
   // Rezagados: ver RELOCATE_DIST_MULT. No se mueven las estampidas ni las serpientes (van por su carril),
