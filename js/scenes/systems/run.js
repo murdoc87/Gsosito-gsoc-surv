@@ -1,19 +1,20 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=177';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=177';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=177';
-import { checkOrientation } from '../../orientation.js?v=177';
-import { formatTime, getWorldEntityDepth } from '../../utils.js?v=177';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=177';
-import { getShift } from '../../data/shifts/index.js?v=177';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=177';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=177';
-import { clearPunchFists } from '../../weapons/punch.js?v=177';
-import { clearPciFlames } from '../../weapons/pci.js?v=177';
-import { clearTurrets } from '../../weapons/turret.js?v=177';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=177';
+import { AudioSys } from '../../audio.js?v=182';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=182';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=182';
+import { checkOrientation } from '../../orientation.js?v=182';
+import { formatTime, getWorldEntityDepth } from '../../utils.js?v=182';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=182';
+import { getShift } from '../../data/shifts/index.js?v=182';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=182';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=182';
+import { clearPunchFists } from '../../weapons/punch.js?v=182';
+import { clearPciFlames } from '../../weapons/pci.js?v=182';
+import { clearTurrets } from '../../weapons/turret.js?v=182';
+import { clearStaticCharge } from '../../weapons/tamper.js?v=182';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=182';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -179,9 +180,11 @@ export const RunMethods = {
     this.resetAssemble(); // barra ¡ASSEMBLE! del personaje elegido (systems/assemble.js)
     this.resetWaterTrails(); // charcos del personal de limpieza (systems/waterTrail.js)
     this.resetSpores(); // nubes de esporas de las setas (systems/spores.js)
+    this.resetPressure(); // cabreo por campear y dificultad según tu equipo (systems/pressure.js)
     clearPunchFists(this); // puños del Puñito que quedaran en el aire (weapons/punch.js)
     clearPciFlames(this); // llamitas de la Señal PCI que quedaran en el suelo (weapons/pci.js)
     clearTurrets(this); // torretas del Técnico (weapons/turret.js)
+    clearStaticCharge(this); // carga del Ataque estático (weapons/tamper.js)
     clearSkeletons(this); // esqueletos del Responsable de Sala y levantados (weapons/skeletons.js)
   },
 

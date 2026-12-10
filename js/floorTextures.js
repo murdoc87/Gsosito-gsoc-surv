@@ -3,7 +3,7 @@
 //   · 'floor_base': base de asfalto que se repite sin costuras.
 //   · 'floor_decals': UNA sola textura con todos los detalles (grietas, baches, papeles…) como
 //     frames con nombre "tipo_variante". Al compartir textura, Phaser los dibuja todos de una vez.
-import { FLOOR } from './data/floor.js?v=177';
+import { FLOOR } from './data/floor.js?v=182';
 
 // Generador pseudoaleatorio con semilla (mulberry32): mismo resultado en cada carga.
 export function makeRng(seed) {

@@ -51,7 +51,7 @@ export const ENEMY_TYPES = {
   // cada segundo durante 12 s)
   // (sporeTrail, ver scenes/systems/spores.js).
   shroom:    { speed: 48, hp: 96, damage: 9, xp: 9, radius: 12, facingLeftByDefault: true, sporeTrail: true },
-  tractor:   { speed: 60, hp: 450, damage: 20, xp: 18, radius: 17, scale: 1.4, facingLeftByDefault: true }, // como la carretilla
+  tractor:   { speed: 60, hp: 380, damage: 20, xp: 18, radius: 17, scale: 1.4, facingLeftByDefault: true }, // como la carretilla
   // Serpiente: solo la llama El Anaconda ("¡Serpientes a mí!"): cruza la pantalla en línea recta muy
   // deprisa (la velocidad la pone el ataque) y se va por el otro lado. No sale en las oleadas.
   snake:     { speed: 230, hp: 20, damage: 10, xp: 4, radius: 7, scale: 1.5, facingLeftByDefault: true }

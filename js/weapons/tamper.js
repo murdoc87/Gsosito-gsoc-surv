@@ -1,15 +1,24 @@
 // @ts-nocheck
 // Ataque Tamper: rayos que caen del cielo sobre enemigos al azar.
-// Evolución: Tormenta Eléctrica (Tamper MAX + Cafeína): cada rayo salta en cadena a enemigos cercanos.
-import Phaser from '../phaser.js?v=177';
-import { AudioSys } from '../audio.js?v=177';
-import { getWeaponDamageMult } from './damage.js?v=177';
-import { AUTO_AIM } from '../scenes/systems/enemies.js?v=177';
+// Evolución: Ataque estático (Tamper MAX + Cafeína; antes "Tormenta Eléctrica", mismo id 'tormenta'):
+// al andar te cargas de estática y, al llenarte, ¡DESCARGA!: arcos a los enemigos de alrededor que
+// saltan en cadena. Quieto no se carga (premia moverse). Los rayos del Tamper siguen cayendo.
+import Phaser from '../phaser.js?v=182';
+import { AudioSys } from '../audio.js?v=182';
+import { getWeaponDamageMult } from './damage.js?v=182';
+import { AUTO_AIM } from '../scenes/systems/enemies.js?v=182';
+import { getWorldEntityDepth } from '../utils.js?v=182';
 
 const ICON = '🌩️';
 
-// Tormenta Eléctrica: a cuántos enemigos salta cada rayo, a qué distancia y con qué daño.
-const CHAIN = { jumps: 3, range: 120, damageMult: 0.7 };
+// Ataque estático (10/12/2026):
+//   chargeDist  px andando para cargarse del todo (× cadencia: Cafeína, ZDRINK...)
+//   radius      alcance de la descarga (× Sentidos) · targets: enemigos a los que va un arco
+//   damageMult  daño de cada arco = rayo Tamper × damageMult
+//   jumps / jumpRange / jumpMult: cada arco salta a `jumps` enemigos más cerca con ×jumpMult
+export const STATIC = { chargeDist: 500, radius: 260, targets: 12, damageMult: 1.5, jumps: 2, jumpRange: 110, jumpMult: 0.6 };
+const STATIC_HALO = 0x7c3aed;
+const STATIC_CORE = 0xf5f3ff;
 
 // Solo caen sobre enemigos a menos de TAMPER_RANGE px del jugador (más o menos la pantalla). Antes
 // elegía al azar entre TODOS los del mapa y muchos rayos caían lejos, fuera de la pantalla.
@@ -49,7 +58,6 @@ function fireTamperAttack(scene, st, enemies) {
   }
   if (alive.length === 0) return;
 
-  const evolved = Boolean(st.evolved?.tamper);
   const targetCount = Math.min(alive.length, Math.max(1, tp.targets || 1));
   // Cada rayo, con probabilidad AUTO_AIM.priorityChance, cae sobre un jefe o dorado en pantalla
   // (systems/enemies.js); el resto, al azar como siempre (sin repetir objetivo).
@@ -63,17 +71,8 @@ function fireTamperAttack(scene, st, enemies) {
     if (next) chosen.push(next);
   }
   const finalDmg = Math.max(1, Math.round((tp.damage || 32) * getWeaponDamageMult(st, 'ranged')));
-  const halo = evolved ? 0x7c3aed : 0x0284c7;
-  const core = evolved ? 0xede9fe : 0x38bdf8;
-
-  // Saltos de la Tormenta Eléctrica: se calculan ANTES de hacer daño (al morir, un enemigo se desactiva).
-  const chains = [];
-  if (evolved) {
-    chosen.forEach(target => {
-      const { targets } = scene.findNearestEnemies(enemies, CHAIN.jumps + 1, CHAIN.range * (st.areaMult || 1), target.x, target.y);
-      targets.forEach(t => { if (t !== target) chains.push([target, t]); });
-    });
-  }
+  const halo = 0x0284c7;
+  const core = 0x38bdf8;
 
   const g = scene.tamperFxGraphics;
   if (g) {
@@ -86,17 +85,107 @@ function fireTamperAttack(scene, st, enemies) {
       g.lineStyle(2, core, 0.85);
       g.strokeEllipse(target.x, groundY + 2, 24, 10);
     });
-    chains.forEach(([from, to]) => drawBolt(g, from.x, from.y, to.x, to.y, halo, core, 8));
-    scene.time.delayedCall(evolved ? 180 : 140, () => {
+    scene.time.delayedCall(140, () => {
       if (scene.tamperFxGraphics) scene.tamperFxGraphics.clear();
     });
   }
 
   chosen.forEach(target => { if (target.active) scene.damageEnemy(target, finalDmg); });
-  const chainDmg = Math.max(1, Math.round(finalDmg * CHAIN.damageMult));
-  chains.forEach(([, to]) => { if (to.active) scene.damageEnemy(to, chainDmg); });
 
   AudioSys.tamperZap();
+}
+
+// ¡DESCARGA ESTÁTICA!: arcos desde el jugador a los enemigos cercanos, y cada uno salta a otros.
+function fireStaticDischarge(scene, st, enemies) {
+  const tp = st.tamper;
+  const p = scene.player;
+  const area = st.areaMult || 1;
+  const px = p.x;
+  const py = p.y - 6;
+  const dmg = Math.max(1, Math.round((tp.damage || 32) * getWeaponDamageMult(st, 'ranged') * STATIC.damageMult));
+  const jumpDmg = Math.max(1, Math.round(dmg * STATIC.jumpMult));
+  const { targets } = scene.findNearestEnemies(enemies, STATIC.targets, STATIC.radius * area, px, py);
+  // Saltos: se calculan ANTES de hacer daño (al morir, un enemigo se desactiva).
+  const hit = new Set(targets);
+  const jumps = [];
+  targets.forEach(t => {
+    const near = scene.findNearestEnemies(enemies, STATIC.jumps + 3, STATIC.jumpRange * area, t.x, t.y).targets;
+    let n = 0;
+    for (const o of near) {
+      if (n >= STATIC.jumps || hit.has(o)) continue;
+      hit.add(o);
+      jumps.push([t, o]);
+      n++;
+    }
+  });
+  // Efecto: destello, onda violeta y arcos quebrados.
+  const g = scene.add.graphics().setDepth(getWorldEntityDepth(p.y, 12001));
+  targets.forEach(t => drawBolt(g, px, py, t.x, t.y, STATIC_HALO, STATIC_CORE, 12));
+  jumps.forEach(([a, b]) => drawBolt(g, a.x, a.y, b.x, b.y, STATIC_HALO, STATIC_CORE, 8));
+  targets.concat(jumps.map(j => j[1])).forEach(t => {
+    g.fillStyle(0xf5f3ff, 0.9);
+    g.fillCircle(t.x, t.y, 6);
+  });
+  scene.tweens.add({ targets: g, alpha: 0, duration: 260, delay: 60, onComplete: () => g.destroy() });
+  const flash = scene.add.circle(px, py, 26, 0xddd6fe, 0.8).setDepth(getWorldEntityDepth(p.y, 12002));
+  scene.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 220, onComplete: () => flash.destroy() });
+  const wave = scene.add.circle(px, p.y + 14, 10).setStrokeStyle(3, 0xa78bfa, 0.9).setDepth(getWorldEntityDepth(p.y, -3));
+  scene.tweens.add({ targets: wave, scale: (STATIC.radius * area) / 10, alpha: 0, duration: 420, ease: 'Cubic.easeOut', onComplete: () => wave.destroy() });
+  scene.cameras.main.shake(110, 0.004);
+  scene.addFloatingText(p.x, p.y - 34, '⚡ ¡DESCARGA ESTÁTICA!', '#c4b5fd');
+
+  targets.forEach(t => { if (t.active) scene.damageEnemy(t, dmg); });
+  jumps.forEach(([, t]) => { if (t.active) scene.damageEnemy(t, jumpDmg); });
+  AudioSys.tamperZap();
+}
+
+// Carga estática: anillo violeta a los pies que se llena y chispas que crecen con la carga.
+function drawStaticCharge(scene, k) {
+  let g = scene._staticGfx;
+  if (!g) {
+    g = scene._staticGfx = scene.add.graphics();
+    // Si el Tamper deja de actualizarse (fin de partida, pausa, o la Alta Tensión se lo queda),
+    // el anillo se oculta solo.
+    scene.events.on('postupdate', () => {
+      if (g.visible && scene.time.now - (scene._staticDrawnAt || 0) > 120) g.clear().setVisible(false);
+    });
+  }
+  scene._staticDrawnAt = scene.time.now;
+  const p = scene.player;
+  const x = p.x;
+  const y = p.y + 20;
+  g.clear().setVisible(true).setDepth(getWorldEntityDepth(p.y, -2));
+  g.lineStyle(3, 0x4c1d95, 0.45);
+  g.strokeEllipse(x, y, 52, 20);
+  if (k > 0) {
+    // Arco de la carga (elipse aplanada, por puntos).
+    const pts = [];
+    const steps = Math.max(2, Math.round(40 * k));
+    for (let i = 0; i <= steps; i++) {
+      const a = -Math.PI / 2 + (i / steps) * Math.PI * 2 * k;
+      pts.push({ x: x + Math.cos(a) * 26, y: y + Math.sin(a) * 10 });
+    }
+    g.lineStyle(3, k >= 0.999 ? 0xf5f3ff : 0xa78bfa, 0.95);
+    g.strokePoints(pts, false);
+  }
+  // Chispas alrededor del cuerpo: más y más largas cuanta más carga.
+  const sparks = Math.floor(k * 5);
+  for (let i = 0; i < sparks; i++) {
+    if (Math.random() > 0.55) continue;
+    const a = Math.random() * Math.PI * 2;
+    const r = 12 + Math.random() * 8;
+    const sx = x + Math.cos(a) * r;
+    const sy = p.y - 2 + Math.sin(a) * r * 1.2;
+    const len = 4 + k * 8;
+    g.lineStyle(1.5, Math.random() < 0.5 ? 0xc4b5fd : 0xf5f3ff, 0.9);
+    g.lineBetween(sx, sy, sx + (Math.random() - 0.5) * len, sy + (Math.random() - 0.5) * len);
+  }
+}
+
+// Quita el anillo de la carga (al empezar o terminar la partida: systems/run.js).
+export function clearStaticCharge(scene) {
+  if (scene._staticGfx) scene._staticGfx.clear().setVisible(false);
+  scene._staticLast = null;
 }
 
 export const TAMPER = {
@@ -152,6 +241,12 @@ export const TAMPER = {
     }
   ],
 
+  // Velo del hueco en el HUD (systems/hud.js): con la EVO, lo que falta para la descarga.
+  hudCooldown(scene, st) {
+    if (!st?.evolved?.tamper) return 0;
+    return Math.max(0, 1 - (st.tamper.static || 0));
+  },
+
   update(scene, st, dt, rate, enemies) {
     const tp = st.tamper;
     tp.timer = (tp.timer ?? 0) - dt * rate;
@@ -159,13 +254,31 @@ export const TAMPER = {
       tp.timer = tp.cooldown || 3.0;
       fireTamperAttack(scene, st, enemies);
     }
+    if (!st.evolved?.tamper) return;
+    // Ataque estático: se carga con lo que andas (no con empujones ni teletransportes grandes).
+    const p = scene.player;
+    const last = scene._staticLast;
+    if (last) {
+      const moved = Math.hypot(p.x - last.x, p.y - last.y);
+      if (moved < 40) tp.static = Math.min(1, (tp.static || 0) + (moved * rate) / STATIC.chargeDist);
+    }
+    scene._staticLast = { x: p.x, y: p.y };
+    if (tp.static >= 1) {
+      const { targets } = scene.findNearestEnemies(enemies, 1, STATIC.radius * (st.areaMult || 1), p.x, p.y);
+      // Llena y sin nadie cerca: espera cargada hasta que haya a quien darle.
+      if (targets.length) {
+        tp.static = 0;
+        fireStaticDischarge(scene, st, enemies);
+      }
+    }
+    drawStaticCharge(scene, tp.static || 0);
   },
 
   evolution: {
-    id: 'tormenta',
-    name: 'Tormenta Eléctrica',
-    icon: '⛈️',
-    desc: `Cada rayo Tamper <strong>salta en cadena a ${CHAIN.jumps} enemigos cercanos</strong> con el ${Math.round(CHAIN.damageMult * 100)} % de su daño.`,
+    id: 'tormenta', // (se llamaba Tormenta Eléctrica; el id se queda para los logros y partidas guardadas)
+    name: 'Ataque estático',
+    icon: '⚡',
+    desc: `Al andar te <strong>cargas de estática</strong> (quieto, no). Al llenarte, <strong>¡DESCARGA!</strong>: arcos a ${STATIC.targets} enemigos cercanos con el ${Math.round(STATIC.damageMult * 100)} % del daño del rayo, que <strong>saltan en cadena</strong> a ${STATIC.jumps} más cada uno.`,
     passive: 'global_firerate', // Cafeína
     apply: () => {}
   }

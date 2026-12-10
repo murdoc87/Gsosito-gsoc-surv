@@ -5,11 +5,11 @@
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
 // Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper MAX, que se consume): cada porrazo
 // electrifica a los enemigos golpeados y de ellos saltan rayos en cadena a los de alrededor.
-import Phaser from '../phaser.js?v=177';
-import { AudioSys } from '../audio.js?v=177';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=177';
-import { getWeaponDamageMult } from './damage.js?v=177';
-import { drawBolt } from './tamper.js?v=177';
+import Phaser from '../phaser.js?v=182';
+import { AudioSys } from '../audio.js?v=182';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=182';
+import { getWeaponDamageMult } from './damage.js?v=182';
+import { drawBolt } from './tamper.js?v=182';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.
@@ -29,7 +29,7 @@ const BATON = { knockback: { speed: 190, time: 0.12, perLevel: 35 }, maxArcDeg: 
 
 // Porra de Alta Tensión (usa los valores que tenía el Tamper al fusionarse: daño y nº de objetivos):
 //   sources     enemigos golpeados de los que salta la cadena: max(este mínimo, objetivos del Tamper)
-//   jumps       saltos de cada cadena (jumpsStorm si el Tamper ya era Tormenta Eléctrica)
+//   jumps       saltos de cada cadena (jumpsStorm si el Tamper ya era Ataque estático)
 //   range       alcance de cada salto (px; crece con Sentidos)
 //   hitMult     daño eléctrico extra a cada enemigo golpeado (× daño del Tamper)
 //   chainMult   daño de cada salto (× daño del Tamper)
@@ -304,7 +304,7 @@ export const BATON_WEAPON = {
     id: 'alta_tension',
     name: 'Porra de Alta Tensión',
     icon: '⚡',
-    desc: `El Tamper se enchufa a tu Defensa: cada porrazo <strong>electrifica a los golpeados</strong> y de ellos <strong>saltan rayos en cadena</strong> a los enemigos cercanos (más saltos si tenías la Tormenta Eléctrica). La Defensa sigue mejorando. Libera el hueco del Tamper.`,
+    desc: `El Tamper se enchufa a tu Defensa: cada porrazo <strong>electrifica a los golpeados</strong> y de ellos <strong>saltan rayos en cadena</strong> a los enemigos cercanos (más saltos si tenías el Ataque estático). La Defensa sigue mejorando. Libera el hueco del Tamper.`,
     // Receta de arma + arma (como las uniones de Vampire Survivors): pide el Ataque Tamper al máximo
     // (NV.8) y lo consume.
     requiresWeapons: { tamper: 8 },

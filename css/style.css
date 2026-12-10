@@ -1242,19 +1242,20 @@ body.shop-modal-open #top-right-controls {
   }
 
   .vending-topbar {
-    padding-bottom: 5px;
-    margin-bottom: 6px;
+    padding-bottom: 3px;
+    margin-bottom: 4px;
     flex-shrink: 0;
   }
 
   .achv-tabs.shop-tabs {
     gap: 6px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
 
+  /* Pestañas más finas en el móvil: más alto para la máquina (10/12/2026). */
   .shop-tabs .achv-tab {
-    padding: 5px 10px;
-    font-size: 12.5px;
+    padding: 3px 10px;
+    font-size: 11.5px;
     gap: 6px;
     border-radius: 8px;
   }
@@ -1333,13 +1334,34 @@ body.shop-modal-open #top-right-controls {
     align-items: stretch;
   }
 
+  /* El cuerpo hace scroll si no cabe y los botones (ACTIVA / COMPRAR) se quedan siempre abajo y a la
+     vista (antes se salían de la pantalla, más aún con MEJORAS: OFF). */
   .vending-inspector {
     padding: 10px 12px;
     gap: 6px;
     height: 100%;
     max-height: 100%;
     min-height: 0;
+    overflow: hidden;
+    justify-content: flex-start;
   }
+
+  .vending-inspector-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .vending-actions { flex-shrink: 0; }
+
+  .vending-off-global {
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+  .vending-off-global .vending-off-long { display: none; }
+  .vending-off-global .vending-off-short { display: inline; }
 
   .vending-inspector-head {
     gap: 10px;
@@ -1412,13 +1434,14 @@ body.shop-modal-open #top-right-controls {
   }
   .vending-actions .vending-item-toggle ~ .vending-buy-btn { flex: 1 1 0; min-width: 0; }
 
-  /* Ocupa todo el alto disponible manteniendo la proporción exacta 375/500 de la imagen */
+  /* Ocupa todo el alto disponible. Un poco más ancha que la imagen (375/430 en vez de 375/500; el
+     dibujo se estira algo) para que los huecos de la cuadrícula sean más grandes. */
   .vending-machine {
     width: auto;
     height: 100%;
     max-width: 100%;
     max-height: 100%;
-    aspect-ratio: 375 / 500;
+    aspect-ratio: 375 / 430;
   }
 
   .vending-grid {
@@ -1426,26 +1449,25 @@ body.shop-modal-open #top-right-controls {
     padding: 0;
   }
 
+  /* Huecos: icono grande y precio; el nombre (salía cortado: "Pacie…") se ve en el inspector. */
   .vending-slot {
     padding: 2px;
-    gap: 1px;
+    gap: 2px;
     border-radius: 6px;
+    justify-content: center;
   }
 
   .vending-slot-icon {
-    font-size: 17px;
+    font-size: 24px;
+    line-height: 1;
   }
 
   .vending-slot-name {
-    display: block;
-    flex-shrink: 0;
-    font-size: 8.5px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    display: none;
   }
 
   .vending-slot-price {
-    font-size: 9.5px;
+    font-size: 10px;
     padding: 1px 4px;
   }
 }
@@ -3426,6 +3448,9 @@ body.shop-modal-open #top-right-controls {
   color: #fecaca;
 }
 .vending-item-toggle:active { transform: translateY(1px); }
+
+.vending-off-short { display: none; }
+.vending-off-global { margin-bottom: 10px; }
 
 .vending-off-note {
   padding: 8px 10px;

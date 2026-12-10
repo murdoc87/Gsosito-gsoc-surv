@@ -246,7 +246,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'evo_tormenta', category: 'armamento', icon: '⛈️',
-    name: 'Chispazo', desc: 'Consigue la Tormenta Eléctrica (Tamper + Cafeína).',
+    name: 'Chispazo', desc: 'Consigue el Ataque estático (Tamper + Cafeína).',
     target: 1, progress: (s) => (s.life.evolutions.tormenta ? 1 : 0),
     reward: { chapas: 20 }
   },

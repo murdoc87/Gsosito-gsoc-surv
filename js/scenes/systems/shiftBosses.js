@@ -9,12 +9,12 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=177';
-import { AudioSys } from '../../audio.js?v=177';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=177';
-import { STAR_KEYS } from '../../nightTextures.js?v=177';
-import { getShiftToughness } from '../../data/shifts/index.js?v=177';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=177';
+import Phaser from '../../phaser.js?v=182';
+import { AudioSys } from '../../audio.js?v=182';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=182';
+import { STAR_KEYS } from '../../nightTextures.js?v=182';
+import { getShiftToughness } from '../../data/shifts/index.js?v=182';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=182';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -83,7 +83,7 @@ export const ShiftBossMethods = {
     }
     const maxHp = Math.round(cfg.baseHp * (cfg.hpMult || 1) * Math.max(1, diff));
     // Dureza del turno: a los jefes solo se les sube el daño.
-    const bossDamage = Math.round(cfg.damage * getShiftToughness(this.shift, this.elapsedTime).damage);
+    const bossDamage = Math.round(cfg.damage * getShiftToughness(this.shift, this.elapsedTime, this._lateFactor ?? 1).damage);
     boss.setData('enemy', {
       name: cfg.name,
       hp: maxHp,

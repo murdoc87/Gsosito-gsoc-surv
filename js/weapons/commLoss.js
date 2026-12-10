@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=177';
-import { AudioSys } from '../audio.js?v=177';
-import { HUD_BASE_DEPTH } from '../utils.js?v=177';
+import Phaser from '../phaser.js?v=182';
+import { AudioSys } from '../audio.js?v=182';
+import { HUD_BASE_DEPTH } from '../utils.js?v=182';
 
 const ICON = '📡';
 
@@ -13,7 +13,9 @@ const ICON = '📡';
 //   maxStun    segundos máximos de aturdimiento (los jefes, el 55 %; antes 3,5)
 //   dim        oscurecimiento de la pantalla (0-1) y su duración: sutil, para no desorientar
 //              (antes, un fundido a casi negro de toda la pantalla)
-const BLACKOUT = { cooldown: 20, maxStun: 2.5, screenPad: 40, dim: 0.18, dimMs: 260 };
+//   vulnMult   los aturdidos quedan "desconectados": reciben ×vulnMult de daño mientras dura
+//              (combat.js → damageEnemy). 10/12/2026: cooldown 20 → 16 y esto nuevo.
+const BLACKOUT = { cooldown: 16, maxStun: 2.5, screenPad: 40, dim: 0.18, dimMs: 260, vulnMult: 1.3 };
 
 // Pérdida de comunicación (sin evolucionar): solo aturde a enemigos a menos de COMM_RANGE px del
 // jugador (× Sentidos). Antes elegía al azar entre TODOS los del mapa, también fuera de la pantalla.
@@ -73,7 +75,12 @@ function fireBlackout(scene, st, enemies) {
     const e = enemies[i];
     if (!e.active) continue;
     if (e.x < view.x - pad || e.x > view.right + pad || e.y < view.y - pad || e.y > view.bottom + pad) continue;
-    if (stunEnemy(scene, e, baseStun, false)) stunned++;
+    if (stunEnemy(scene, e, baseStun, false)) {
+      stunned++;
+      const d = e.getData('enemy');
+      d.vulnT = d.stunTimer; // desconectado: más daño mientras dura el aturdimiento
+      d.vulnMult = BLACKOUT.vulnMult;
+    }
   }
   // Se va la luz un instante: la pantalla se oscurece un poco y vuelve (sin fundido a negro).
   const shade = scene.add.rectangle(scene.scale.width / 2, scene.scale.height / 2, scene.scale.width + 8, scene.scale.height + 8, 0x050816, 0)
@@ -142,6 +149,14 @@ export const COMM_LOSS = {
     }
   ],
 
+  // Recarga para el velo del hueco en el HUD (systems/hud.js): 1 = acaba de saltar, 0 = lista.
+  hudCooldown(scene, st) {
+    const cl = st?.commLoss;
+    if (!cl) return 0;
+    const total = st.evolved?.comm_loss ? BLACKOUT.cooldown : (cl.cooldown || 8);
+    return Math.max(0, Math.min(1, (cl.timer || 0) / total));
+  },
+
   update(scene, st, dt, rate, enemies) {
     const cl = st.commLoss;
     // El apagón va a su ritmo fijo; la versión normal sí se acelera con la cadencia.
@@ -160,7 +175,7 @@ export const COMM_LOSS = {
     id: 'apagon',
     name: 'Apagón General',
     icon: '🌑',
-    desc: `Cada ${BLACKOUT.cooldown} s se va la luz: <strong>aturde a TODOS los enemigos de la pantalla</strong> (los jefes, menos tiempo).`,
+    desc: `Cada ${BLACKOUT.cooldown} s se va la luz: <strong>aturde a TODOS los enemigos de la pantalla</strong> (los jefes, menos tiempo) y, mientras dura, quedan <strong>desconectados: +${Math.round((BLACKOUT.vulnMult - 1) * 100)} % de daño recibido</strong>.`,
     passive: 'luck', // Suerte
     apply: (p) => { p.commLoss.timer = Math.min(p.commLoss.timer, 1); }
   }

@@ -8,13 +8,13 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=177';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=177';
-import { isEvolved } from '../../data/evolutions.js?v=177';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=177';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=177';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=177';
-import { HORDES } from '../../data/hordes.js?v=177';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=182';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=182';
+import { isEvolved } from '../../data/evolutions.js?v=182';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=182';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=182';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=182';
+import { HORDES } from '../../data/hordes.js?v=182';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
@@ -182,6 +182,7 @@ export const DebugMethods = {
         `física ${(stats.physSteps / f).toFixed(2)} pasos/frame`,
         `enemigos ${this.enemies.countActive(true)} · gemas ${this.gems.countActive(true)} · balas ${this.projectiles.countActive(true)} · balas-enem ${this.enemyProjectiles.countActive(true)}`,
         `textos ${this.floatingLabelActive ? this.floatingLabelActive.length : 0} · objetos ${this.children.list.length} · t ${Math.floor(this.elapsedTime)}s`,
+        `equipo ${Math.round((this._playerPower || 0) * 100)} % · final ×${(this._lateFactor ?? 1).toFixed(2)} · cabreo ${Math.round((this._campRage || 0) * 100)} %`,
         `canvas ${this.sys.game.canvas.width}x${this.sys.game.canvas.height} · dpr ${window.devicePixelRatio} · ${gl ? 'WebGL' : 'Canvas'}`
       ];
       el.textContent = lines.join('\n');

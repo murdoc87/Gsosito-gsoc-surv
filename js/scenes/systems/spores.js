@@ -6,15 +6,16 @@
 // (no se acumula). Se cura con un botiquín, con "Restauración" o con un Serranito (curePoison).
 // 10/12/2026: antes la nube hacía daño y frenaba solo mientras estabas dentro.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=177';
+import { getWorldEntityDepth } from '../../utils.js?v=182';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
 // drift: lo que se desplaza en toda su vida (px) · max: nubes a la vez (las más viejas se quitan)
 export const SPORES = { every: 1.2, life: 5, radius: 30, drift: 15, max: 60 };
 
-// Veneno: time s · slowMult: velocidad del jugador (0,8 = al 80 %) · damage cada `tick` s (24 en
-// total si dura entero) · tint: color del palpitar.
-export const POISON = { time: 12, slowMult: 0.8, damage: 2, tick: 1, tint: 0x84cc16 };
+// Veneno: time s · slowMult: velocidad del jugador (0,85 = al 85 %) · damage cada `tick` s (10 en
+// total si dura entero) · tint: color del palpitar. (Antes 12 s, ×0,8 y 2/s: en el simulador era de lo
+// que más daño hacía de noche, porque con tantas setas casi nunca se te quitaba.)
+export const POISON = { time: 10, slowMult: 0.85, damage: 1, tick: 1, tint: 0x84cc16 };
 
 export const SporeMethods = {
   // Al empezar o terminar la partida.

@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=177';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=177';
-import { isShopWeapon } from './weaponShop.js?v=177';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=182';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=182';
+import { isShopWeapon } from './weaponShop.js?v=182';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -88,7 +88,7 @@ export const PASSIVE_UPGRADES = [
     maxLevel: 5,
     icon: '👁️',
     title: 'Sentidos',
-    desc: 'Aumenta un 10% el área de tus armas de área (Defensa, Voceo, órbita de los Drones y saltos de la Tormenta Eléctrica)',
+    desc: 'Aumenta un 10% el área de tus armas de área (Defensa, Voceo, órbita de los Drones y descarga del Ataque estático)',
     apply: (p) => { p.areaMult = Number(((p.areaMult || 1) * 1.1).toFixed(3)); }
   },
   {

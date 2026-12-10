@@ -16,6 +16,8 @@ export const NIGHT_SHIFT = {
   // porque la vida de los enemigos ya no sube con el tiempo.
   // late (7/12/2026): desde el 10:00, +20 %/min de vida y +5 %/min de daño (a los 20:00, ×3 y ×1,5):
   // una noche completada a nivel 95 fue un paseo desde el 2º mini-jefe.
+  // 10/12/2026: ese aumento se multiplica según tu equipo (×0,4 flojo … ×1,3 al máximo:
+  // scenes/systems/pressure.js), y el tractor baja de 450 a 380 de vida.
   toughness: { from: 180, to: 360, hpMult: 1.6, damageMult: 1.35, late: { from: 600, hpPerMin: 0.2, dmgPerMin: 0.05 } },
 
   waves: [

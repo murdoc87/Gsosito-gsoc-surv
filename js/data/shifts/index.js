@@ -52,10 +52,10 @@
 //  1. Copia day.js a miTurno.js y cámbialo.
 //  2. Impórtalo aquí y añádelo a SHIFTS con el mismo id que tiene en data/levels.js.
 //  3. Ejecuta `npm run bump`.
-import { DAY_SHIFT } from './day.js?v=177';
-import { AFTERNOON_SHIFT } from './afternoon.js?v=177';
-import { NIGHT_SHIFT } from './night.js?v=177';
-import { DEFAULT_LEVEL_ID } from '../levels.js?v=177';
+import { DAY_SHIFT } from './day.js?v=182';
+import { AFTERNOON_SHIFT } from './afternoon.js?v=182';
+import { NIGHT_SHIFT } from './night.js?v=182';
+import { DEFAULT_LEVEL_ID } from '../levels.js?v=182';
 
 export const SHIFTS = {
   day: DAY_SHIFT,
@@ -64,7 +64,8 @@ export const SHIFTS = {
 };
 
 // Multiplicadores de dureza del turno en el segundo t: { hp, damage } (1 y 1 si no tiene).
-export function getShiftToughness(shift, t) {
+// lateFactor: multiplica el aumento de `late` (según tu equipo: systems/pressure.js; 1 = tal cual).
+export function getShiftToughness(shift, t, lateFactor = 1) {
   const T = shift && shift.toughness;
   if (!T) return { hp: 1, damage: 1 };
   let hp = 1;
@@ -78,8 +79,8 @@ export function getShiftToughness(shift, t) {
   const L = T.late;
   if (L && t > L.from) {
     const mins = (t - L.from) / 60;
-    hp *= 1 + (L.hpPerMin || 0) * mins;
-    damage *= 1 + (L.dmgPerMin || 0) * mins;
+    hp *= 1 + (L.hpPerMin || 0) * lateFactor * mins;
+    damage *= 1 + (L.dmgPerMin || 0) * lateFactor * mins;
   }
   return { hp, damage };
 }

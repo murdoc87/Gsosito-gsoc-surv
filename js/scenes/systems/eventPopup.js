@@ -7,12 +7,12 @@
 // queda encima del pop-up y se ve bajar.
 // Lo programa y lanza el organizador de eventos (systems/mapEvents.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=177';
-import { AudioSys } from '../../audio.js?v=177';
-import { POPUP } from '../../data/mapEvents.js?v=177';
-import { checkOrientation, isPortraitViewport } from '../../orientation.js?v=177';
-import { track } from '../../achievements.js?v=177';
-import { HUD_BASE_DEPTH, getDpr } from '../../utils.js?v=177';
+import Phaser from '../../phaser.js?v=182';
+import { AudioSys } from '../../audio.js?v=182';
+import { POPUP } from '../../data/mapEvents.js?v=182';
+import { checkOrientation, isPortraitViewport } from '../../orientation.js?v=182';
+import { track } from '../../achievements.js?v=182';
+import { HUD_BASE_DEPTH, getDpr } from '../../utils.js?v=182';
 
 const POPUP_DEPTH = HUD_BASE_DEPTH - 20; // por debajo de todo el HUD
 const PLACEHOLDER_KEY = 'pop_up_placeholder';

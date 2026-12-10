@@ -1,21 +1,27 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=177';
-import { AudioSys } from '../../audio.js?v=177';
-import { getXpValueByTier } from '../../data/enemies.js?v=177';
-import { ZDRINK } from '../../data/powerups.js?v=177';
-import { getParteMult } from '../../data/inspector.js?v=177';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=177';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=177';
-import { track } from '../../achievements.js?v=177';
-import { TOLCRAP_PUSH } from './bosses.js?v=177';
+import Phaser from '../../phaser.js?v=182';
+import { AudioSys } from '../../audio.js?v=182';
+import { getXpValueByTier } from '../../data/enemies.js?v=182';
+import { ZDRINK } from '../../data/powerups.js?v=182';
+import { getParteMult } from '../../data/inspector.js?v=182';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=182';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=182';
+import { track } from '../../achievements.js?v=182';
+import { TOLCRAP_PUSH } from './bosses.js?v=182';
 
-// Pila de XP: cada GEM_MERGE_INTERVAL segundos, si hay al menos GEM_MERGE_MIN gemas de XP fuera
-// de la pantalla (con margen), se juntan en una sola pila con la suma de su XP.
+// Pila de XP: cada GEM_MERGE_INTERVAL segundos,
+//  · si hay al menos GEM_MERGE_MIN gemas de XP fuera de la pantalla (con margen), se juntan en una
+//    pila fuera de la pantalla con la suma de su XP;
+//  · si a la vista hay más de GEM_SCREEN_MAX sueltas, las que sobran (las más lejanas al jugador)
+//    vuelan a una pila visible (como mucho GEM_FLY_MAX con animación; el resto desaparece sin más).
+// 10/12/2026: antes solo se juntaban las de fuera (y con 30 como mínimo): en pantalla había cientos.
 const GEM_MERGE_INTERVAL = 1;
-const GEM_MERGE_MIN = 30;
+const GEM_MERGE_MIN = 5;
 const GEM_MERGE_VIEW_PAD = 80;
+const GEM_SCREEN_MAX = 40;
+const GEM_FLY_MAX = 25;
 
 // Probabilidad de que un enemigo normal suelte chatarra (2 de valor). Va en su propia franja,
 // detrás de la gema de XP (que sigue saliendo el 77 % de las veces): el resto de las veces, nada.
@@ -58,6 +64,10 @@ export const CombatMethods = {
     }
     // Escudo temporal (p. ej. la sobrecarga del Operador Corrupto).
     if (eData.damageTakenMult != null) dmg = Math.max(1, Math.round(dmg * eData.damageTakenMult));
+    // Desconectado por el Apagón General (weapons/commLoss.js): recibe más daño mientras dura.
+    if (eData.vulnT > 0 && eData.vulnMult) dmg = Math.round(dmg * eData.vulnMult);
+    // ¡Se están cabreando! (campear, systems/pressure.js): reciben menos daño.
+    if (this._campRage > 0) dmg = Math.max(1, Math.round(dmg * this.getCampArmorMult(eData)));
     const source = opts.source || this._dmgSource || 'other';
     this.reportDamageDealt(source, dmg, eData.hp, isCrit, eData);
     eData.hp -= dmg;
@@ -396,7 +406,7 @@ export const CombatMethods = {
       }
       return;
     }
-    const hit = this.damagePlayer(eData.damage, { source: this.getDamageSourceLabel(eData) });
+    const hit = this.damagePlayer(eData.damage * this.getCampDamageMult(eData), { source: this.getDamageSourceLabel(eData) });
     // Logro "Simulacro superado": la estampida de ¡EVACUACIÓN! te ha tocado.
     if (hit && eData.isStampede && !eData.anacondaSnake) track('stampede_hit');
   },
@@ -799,17 +809,20 @@ export const CombatMethods = {
     touched.length = 0;
   },
 
-  // Junta las gemas de XP que hay fuera de la pantalla en una única pila (menos objetos que mover,
-  // comprobar y dibujar). Si ya existe una pila, se suman a ella; si no, se crea en la posición de
-  // la gema más cercana al jugador. No se tocan las gemas atraídas por el imán.
+  // Junta gemas de XP en pilas (menos objetos que mover, comprobar y dibujar): las de fuera de la
+  // pantalla en una pila de fuera, y las que sobran a la vista (más de GEM_SCREEN_MAX) en una pila
+  // visible. La XP se suma al momento con el mismo redondeo que al recoger cada gema: no se pierde ni
+  // se gana nada. No se tocan las gemas atraídas por el imán ni las que ya vienen hacia ti.
   mergeOffscreenGems(st) {
     const view = this.cameras.main.worldView;
     const minX = view.x - GEM_MERGE_VIEW_PAD, maxX = view.right + GEM_MERGE_VIEW_PAD;
     const minY = view.y - GEM_MERGE_VIEW_PAD, maxY = view.bottom + GEM_MERGE_VIEW_PAD;
     const gems = this.gems.getChildren();
-    const offscreen = this._offscreenGems || (this._offscreenGems = []);
-    offscreen.length = 0;
-    let pile = null;
+    const offscreen = [];
+    const onscreen = [];
+    let pileOff = null;
+    let pileOn = null;
+    const inView = (o) => o.x >= view.x && o.x <= view.right && o.y >= view.y && o.y <= view.bottom;
 
     for (let i = 0; i < gems.length; i++) {
       const gem = gems[i];
@@ -817,42 +830,73 @@ export const CombatMethods = {
       const gd = gem.getData('gem');
       if (!gd) continue;
       if (gd.type === 'xp_pile') {
-        if (!pile) pile = gem;
+        if (inView(gem)) { if (!pileOn) pileOn = gem; } else if (!pileOff) pileOff = gem;
         continue;
       }
       if (gd.type !== 'xp_tier' || gd.magnetPulled || gd.attracted) continue;
-      if (gem.x >= minX && gem.x <= maxX && gem.y >= minY && gem.y <= maxY) continue;
-      offscreen.push(gem);
-    }
-    if (offscreen.length < GEM_MERGE_MIN) {
-      offscreen.length = 0;
-      return;
+      if (gem.x >= minX && gem.x <= maxX && gem.y >= minY && gem.y <= maxY) onscreen.push(gem);
+      else offscreen.push(gem);
     }
 
     const mult = st?.xpValueMult || 1;
-    let total = 0;
-    let nearest = null;
-    let nearestSq = Infinity;
-    for (let i = 0; i < offscreen.length; i++) {
-      const gem = offscreen[i];
-      // Mismo redondeo que al recoger cada gema por separado: no se pierde ni se gana XP.
-      total += Math.max(1, Math.round((gem.getData('gem').value || 5) * mult));
-      const dx = gem.x - this.player.x;
-      const dy = gem.y - this.player.y;
-      const dsq = dx * dx + dy * dy;
-      if (dsq < nearestSq) { nearestSq = dsq; nearest = gem; }
-    }
-
-    if (!pile) {
+    const px = this.player.x;
+    const py = this.player.y;
+    const valueOf = (gem) => Math.max(1, Math.round((gem.getData('gem').value || 5) * mult));
+    const distSq = (gem) => (gem.x - px) * (gem.x - px) + (gem.y - py) * (gem.y - py);
+    const makePile = (x, y) => {
       // Gráfico: img/Items/pila.png (si no carga, el dibujo de gemas amarillas de textures.js).
-      pile = this.gems.create(nearest.x, nearest.y, this.resolveCustomOrFallbackTexture('xp_pile_img', 'xp_pile')).setDepth(getWorldEntityDepth(nearest.y, -5));
+      const pile = this.gems.create(x, y, this.resolveCustomOrFallbackTexture('xp_pile_img', 'xp_pile')).setDepth(getWorldEntityDepth(y, -5));
       pile.setData('gem', { type: 'xp_pile', value: 0, count: 0 });
-    }
-    const pd = pile.getData('gem');
-    pd.value += total;
-    pd.count += offscreen.length;
+      return pile;
+    };
 
-    for (let i = 0; i < offscreen.length; i++) offscreen[i].destroy();
-    offscreen.length = 0;
+    // Fuera de la pantalla.
+    if (offscreen.length >= GEM_MERGE_MIN) {
+      let total = 0;
+      let nearest = null;
+      let nearestSq = Infinity;
+      for (const gem of offscreen) {
+        total += valueOf(gem);
+        const dsq = distSq(gem);
+        if (dsq < nearestSq) { nearestSq = dsq; nearest = gem; }
+      }
+      if (!pileOff) pileOff = makePile(nearest.x, nearest.y);
+      const pd = pileOff.getData('gem');
+      pd.value += total;
+      pd.count += offscreen.length;
+      for (const gem of offscreen) gem.destroy();
+    }
+
+    // A la vista: las que sobran, de la más lejana a la más cercana, vuelan a la pila visible.
+    if (onscreen.length > GEM_SCREEN_MAX) {
+      onscreen.sort((a, b) => distSq(b) - distSq(a));
+      const extra = onscreen.slice(0, onscreen.length - GEM_SCREEN_MAX);
+      if (!pileOn) {
+        // Donde se amontonan: en la sobrante más cercana al jugador (la última de la lista).
+        const at = extra[extra.length - 1];
+        pileOn = makePile(at.x, at.y);
+      }
+      const pd = pileOn.getData('gem');
+      let flown = 0;
+      for (const gem of extra) {
+        pd.value += valueOf(gem);
+        pd.count++;
+        if (flown < GEM_FLY_MAX) {
+          // Ya no cuenta como gema (no se puede recoger ni se vuelve a juntar): solo la animación.
+          flown++;
+          gem.setData('gem', null);
+          this.gems.remove(gem);
+          this.tweens.add({ targets: gem, x: pileOn.x, y: pileOn.y, scale: 0.4, duration: 200, ease: 'Quad.easeIn', onComplete: () => gem.destroy() });
+        } else {
+          gem.destroy();
+        }
+      }
+      // Saltito de la pila al recibir.
+      if (!pileOn._bounce) {
+        pileOn._bounce = true;
+        const sy = pileOn.scaleY;
+        this.tweens.add({ targets: pileOn, scaleY: sy * 1.25, duration: 110, yoyo: true, delay: 200, onComplete: () => { pileOn._bounce = false; } });
+      }
+    }
   }
 };

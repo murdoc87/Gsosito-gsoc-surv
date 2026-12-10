@@ -11,11 +11,11 @@
 // El botón 📋 copia todos los datos en JSON (también salen en la consola) para pegarlos donde sea.
 // La chatarra de la partida se suma SIEMPRE con addRunChapas(cantidad, origen), haya informe o no.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=177';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=177';
-import { removeDomElement } from '../../dom.js?v=177';
-import { formatTime } from '../../utils.js?v=177';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=177';
+import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=182';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=182';
+import { removeDomElement } from '../../dom.js?v=182';
+import { formatTime } from '../../utils.js?v=182';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=182';
 
 const REPORT_ID = 'run-report';
 const SAMPLE_EVERY = 60; // segundos entre filas de la tabla "minuto a minuto"

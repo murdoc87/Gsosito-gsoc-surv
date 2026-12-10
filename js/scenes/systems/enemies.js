@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=177';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=177';
-import { HORDES } from '../../data/hordes.js?v=177';
-import Phaser from '../../phaser.js?v=177';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=177';
-import { getShiftToughness } from '../../data/shifts/index.js?v=177';
+import { AudioSys } from '../../audio.js?v=182';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=182';
+import { HORDES } from '../../data/hordes.js?v=182';
+import Phaser from '../../phaser.js?v=182';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=182';
+import { getShiftToughness } from '../../data/shifts/index.js?v=182';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
@@ -138,7 +138,7 @@ export const EnemyMethods = {
       ? pickEnemySpawnConfig([{ until: Infinity, mix: { [eliteOpts.forceType]: 1 } }], 0, 0)
       : pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
     // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
-    const tough = getShiftToughness(this.shift, this.elapsedTime);
+    const tough = getShiftToughness(this.shift, this.elapsedTime, this._lateFactor ?? 1);
     // Vida fija por tipo (data/enemies.js) × hpScale de la aparición (hordas) × dureza del turno.
     const cfg = { ...baseCfg, hp: baseCfg.hp * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
@@ -542,7 +542,8 @@ export const EnemyMethods = {
       }
 
       // Ralentización de Voceo.
-      let moveSpeed = eData.speed;
+      // ¡Se están cabreando! (campear, systems/pressure.js): más rápidos.
+      let moveSpeed = eData.speed * this.getCampSpeedMult(eData);
       if (eData.slowTimer > 0) {
         eData.slowTimer -= dt;
         moveSpeed *= eData.slowMult || 0.6;
@@ -550,6 +551,8 @@ export const EnemyMethods = {
 
       // Sin ataduras (esbirro de UNION libre): no se le puede aturdir.
       if (eData.unstoppable) eData.stunTimer = 0;
+      // Desconectado por el Apagón General (+daño recibido, combat.js): se le acaba con el tiempo.
+      if (eData.vulnT > 0) eData.vulnT -= dt;
 
       if (eData.stunTimer && eData.stunTimer > 0) {
         eData.stunTimer = Math.max(0, eData.stunTimer - dt);

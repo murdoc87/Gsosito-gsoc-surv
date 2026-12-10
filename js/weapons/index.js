@@ -31,17 +31,17 @@
 //  3. Si usa texturas nuevas, créalas en js/textures.js.
 //  4. Ejecuta `npm run bump` para que los navegadores carguen la versión nueva.
 
-import { LASER } from './laser.js?v=177';
-import { DOMOFISH } from './domofish.js?v=177';
-import { TAMPER } from './tamper.js?v=177';
-import { COMM_LOSS } from './commLoss.js?v=177';
-import { DRONES } from './drones.js?v=177';
-import { VOCEO } from './voceo.js?v=177';
-import { BATON_WEAPON } from './baton.js?v=177';
-import { PUNCH_WEAPON } from './punch.js?v=177';
-import { PCI_WEAPON } from './pci.js?v=177';
-import { TURRET_WEAPON } from './turret.js?v=177';
-import { SKELETONS_WEAPON } from './skeletons.js?v=177';
+import { LASER } from './laser.js?v=182';
+import { DOMOFISH } from './domofish.js?v=182';
+import { TAMPER } from './tamper.js?v=182';
+import { COMM_LOSS } from './commLoss.js?v=182';
+import { DRONES } from './drones.js?v=182';
+import { VOCEO } from './voceo.js?v=182';
+import { BATON_WEAPON } from './baton.js?v=182';
+import { PUNCH_WEAPON } from './punch.js?v=182';
+import { PCI_WEAPON } from './pci.js?v=182';
+import { TURRET_WEAPON } from './turret.js?v=182';
+import { SKELETONS_WEAPON } from './skeletons.js?v=182';
 
 export const WEAPONS = [LASER, DOMOFISH, TAMPER, COMM_LOSS, DRONES, VOCEO, BATON_WEAPON, PUNCH_WEAPON, PCI_WEAPON, TURRET_WEAPON, SKELETONS_WEAPON];
 
