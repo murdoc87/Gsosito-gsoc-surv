@@ -10,10 +10,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=189';
-import { AudioSys } from '../../audio.js?v=189';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr, getBossHpScale } from '../../utils.js?v=189';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { AudioSys } from '../../audio.js?v=204';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr, getBossHpScale } from '../../utils.js?v=204';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=204';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -44,7 +44,7 @@ export const InspectorMethods = {
     const texKey = poseKey || 'inspector_boss';
     const boss = this.enemies.create(pos.x, pos.y, texKey, hasPoses ? 'front' : undefined)
       .setDepth(getEnemyDepth({ y: pos.y }, true));
-    const maxHp = Math.round(INSPECTOR.baseHp * Math.max(1, diff));
+    const maxHp = Math.round(INSPECTOR.baseHp * Math.max(1, diff) * this.getShopMult('hp')); // × tienda (pressure.js)
     boss.setData('enemy', {
       name: 'CHICOTE',
       paperHand: poseKey === 'rrhh_img' ? CHICOTE_PAPER_HAND : null,
@@ -80,7 +80,7 @@ export const InspectorMethods = {
 
     AudioSys.hordeAlert();
     this.cameras.main.shake(220, 0.01);
-    this.showHordeBanner('📋 ¡CHICOTE HA LLEGADO! 📋', '#facc15');
+    this.showBossWarning(); // sin texto de aviso (hud.js)
     this.bossSay(boss, '📋 «A ver ese checklist...»', '#fde047');
     this.inspectorPaperBurst(pos.x, pos.y, 18);
   },
@@ -185,13 +185,13 @@ export const InspectorMethods = {
       this.spawnInspectorProtocol(eData);
     } else if (type === 'audit') {
       act.chargeDur = 0.7;
-      this.bossSay(boss, '🧑‍💼 ¡AUDITORÍA! QUE VENGA EL EQUIPO', '#fde047');
+      this.bossSay(boss, '🧑‍💼 ¡¡REUNION DE TRABAJADORES!!', '#fde047');
     } else if (type === 'storm') {
       act.chargeDur = 0.45;
       act.fired = 0;
       act.angle = Math.random() * Math.PI * 2;
       AudioSys.paperRustle();
-      this.bossSay(boss, '🌪️ ¡TORMENTA DE PAPELEO!', '#e2e8f0');
+      this.bossSay(boss, '🌪️ ¡PIM-PAM, TRUCU TRUCU!', '#e2e8f0');
     } else if (type === 'rage') {
       act.chargeDur = 1.3;
     }
@@ -273,7 +273,7 @@ export const InspectorMethods = {
       const pd = proj.getData('enemyProj');
       if (pd) pd.parte = true;
     }
-    this.bossSay(boss, '📝 ¡PARTE DE INCIDENCIA!', '#f8fafc');
+    this.bossSay(boss, '📝 ¡¿Antipassback?! ¡Antipassback de quéee!', '#f8fafc');
     this.inspectorPaperBurst(hx + Math.cos(base) * 8, hy + Math.sin(base) * 8, 6, base);
     AudioSys.paperThrow();
   },
@@ -329,10 +329,11 @@ export const InspectorMethods = {
       const tool = this.add.image(sp.x, sp.y - 160, 'stamp_tool_red').setDepth(TOOL_DEPTH).setScale(1.6).setVisible(false);
       this.inspectorHazards.push({
         k: 'stamp', x: Math.round(sp.x), y: Math.round(sp.y), r: S.radius,
+        ox: sp.x - this.player.x, oy: sp.y - this.player.y, // te sigue (S.follow) con este desplazamiento
         warn: S.warn[p] + i * S.stagger, t: 0, tool
       });
     });
-    this.bossSay(boss, '🔴 ¡SELLO: DENEGADO!', '#f87171');
+    this.bossSay(boss, '🔴 ¡CHECKEO DE PRL!', '#f87171');
     AudioSys.hordeAlert();
   },
 
@@ -354,7 +355,7 @@ export const InspectorMethods = {
       resolution: getDpr()
     }).setOrigin(0.5).setDepth(AIR_DEPTH + 1);
     this.inspectorHazards.push({ k: 'protocol', x, y, r: P.radius[p], t: 0, dur: P.countdown, label });
-    this.addFloatingText(this.player.x, this.player.y - 44, '🟩 ¡CUMPLA EL PROTOCOLO! (entra en la zona)', '#4ade80');
+    this.addFloatingText(this.player.x, this.player.y - 44, '🟩 ¡¡A la zona de reunión!!', '#4ade80');
     AudioSys.protocolBeep();
   },
 
@@ -374,7 +375,6 @@ export const InspectorMethods = {
     this.cameras.main.shake(380, 0.014);
     this.cameras.main.flash(260, 248, 113, 113, false);
     AudioSys.fine();
-    this.bossSay(boss, '😤 ¡INSPECCIÓN EXHAUSTIVA!', '#f87171');
   },
 
   // ---------------------------------------------------------------------------
@@ -405,7 +405,7 @@ export const InspectorMethods = {
   clearPartes(st) {
     if (!st.partes || !Object.keys(st.partes).length) return;
     st.partes = {};
-    this.addFloatingText(this.player.x, this.player.y - 34, '📋 PARTES ANULADOS', '#4ade80');
+    this.addFloatingText(this.player.x, this.player.y - 34, '📋 PENALIZACIONES RESTAURADAS', '#4ade80');
   },
 
   // ---------------------------------------------------------------------------
@@ -498,6 +498,11 @@ export const InspectorMethods = {
       h.t += dt;
       if (h.k === 'stamp') {
         const p = Math.min(1, h.t / h.warn);
+        // Tratan de caer en tu zona: la primera parte del aviso (follow) el círculo te sigue.
+        if (h.t < h.warn * INSPECTOR.stamps.follow) {
+          h.x = Math.round(this.player.x + h.ox);
+          h.y = Math.round(this.player.y + h.oy);
+        }
         if (h.t < h.warn) {
           // Sombra del sello que crece y marco rojo
           gg.fillStyle(0x000000, 0.12 + p * 0.25);
@@ -552,11 +557,11 @@ export const InspectorMethods = {
         if (h.t < h.dur) { remaining.push(h); continue; }
         this.destroyInspectorHazard(h);
         if (inside) {
-          this.addFloatingText(h.x, h.y - 20, '✅ PROTOCOLO CUMPLIDO', '#4ade80');
+          this.addFloatingText(h.x, h.y - 20, '✅ SIMULACRO COMPLETADO', '#4ade80');
           this.addInspectorFx({ k: 'ring', x: h.x, y: h.y, r0: h.r * 0.5, r1: h.r * 1.4, w: 4, dur: 0.4, color: 0x4ade80 });
           AudioSys.pickup();
         } else {
-          this.addFloatingText(this.player.x, this.player.y - 50, '💸 ¡MULTA! NO CUMPLIÓ EL PROTOCOLO', '#f87171');
+          this.addFloatingText(this.player.x, this.player.y - 50, '💸 SIMULACRO NO CUMPLIMENTADO', '#f87171');
           AudioSys.fine();
           const st = this.player.getData('stats');
           this.damagePlayer(Math.round(INSPECTOR.contactDamage * INSPECTOR.protocol.fineDamageMult), { color: '#f87171', shakeIntensity: 0.012 });
@@ -658,10 +663,9 @@ export const InspectorMethods = {
   // DERROTA
   // ---------------------------------------------------------------------------
 
-  // Llamado desde damageEnemy al morir (el sprite ya está destruido): APROBADO gigante con confeti
-  // y después el final de siempre (cofre y puerta de salida).
+  // Llamado desde damageEnemy al morir (el sprite ya está destruido): el final de siempre (cofre y
+  // puerta de salida). 12/12/2026: sin el sello APROBADO gigante ni textos de victoria.
   onInspectorDefeated(x, y, height = 0) {
-    // El sello APROBADO cae a la altura de sus pies.
     y = Math.round(y + height * 0.38);
     if (this._inspectorPuppet) {
       const pup = this._inspectorPuppet;
@@ -676,24 +680,7 @@ export const InspectorMethods = {
     const st = this.player.getData('stats');
     if (st) st.partes = {};
 
-    const tool = this.add.image(x, y - 190, 'stamp_tool_green').setDepth(TOOL_DEPTH).setScale(2.4);
-    this.tweens.add({
-      targets: tool,
-      y: y - 26,
-      duration: 380,
-      ease: 'Cubic.easeIn',
-      onComplete: () => {
-        const mark = this.add.image(x, y, 'stamp_approved').setDepth(MARK_DEPTH).setAngle(-6).setScale(1.5);
-        this.tweens.add({ targets: mark, scale: 1, duration: 180, ease: 'Back.easeOut' });
-        this.inspectorMarks.push({ img: mark, t: 0, dur: 0, slow: 0 }); // se queda hasta el final
-        this.inspectorStampImpact(x, y, 'stamp_approved', tool);
-        this.inspectorPaperBurst(x, y, 40, null, [0xfacc15, 0x4ade80, 0x38bdf8, 0xf472b6, 0xf8fafc]);
-        this.addInspectorFx({ k: 'ring', x, y, r0: 20, r1: 220, w: 6, dur: 0.7, color: 0x4ade80 });
-        this.cameras.main.flash(300, 134, 239, 172, false);
-        AudioSys.approved();
-        this.addFloatingText(x, y - 60, '✅ ¡INSPECCIÓN SUPERADA!', '#4ade80');
-      }
-    });
+    AudioSys.approved();
     this.onSupremeBossDefeated(x, y);
   }
 };

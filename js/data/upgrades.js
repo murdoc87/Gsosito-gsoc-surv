@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=189';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=189';
-import { isShopWeapon } from './weaponShop.js?v=189';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=204';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=204';
+import { isShopWeapon } from './weaponShop.js?v=204';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -167,7 +167,17 @@ export function applyStartingWeapon(stats, weaponId) {
   const w = WEAPON_BY_ID.get(weaponId) || WEAPON_BY_ID.get('laser');
   const activator = w.upgrades.find(u => u.activator);
   if (activator) activator.apply(stats);
+  applyAmountBonus(stats, w.id);
   stats.weaponOrder = [w.id];
+}
+
+// Inventario (mejora de la tienda perm_amount; stats.amountBonus): al activarse un arma, +n a su
+// "cuántos" (disparos, puños, torretas...) con su ficha `amount(p, n)` (js/weapons/). Las que no la
+// tienen (el Voceo, un aura) no cambian. Los topes de sus mejoras del ticket se respetan.
+export function applyAmountBonus(stats, weaponId) {
+  const n = stats.amountBonus || 0;
+  const w = WEAPON_BY_ID.get(weaponId);
+  if (n > 0 && w && typeof w.amount === 'function') w.amount(stats, n);
 }
 
 // Orden de huecos por defecto (si se pierde): las armas que se llevan, en el orden del registro.
@@ -243,6 +253,8 @@ export function applyUpgradePick(upg, stats, scene) {
   stats.upgradeCounts = stats.upgradeCounts || {};
   stats.upgradeCounts[upg.id] = (Number(stats.upgradeCounts[upg.id]) || 0) + 1;
   upg.apply(stats, scene);
+  // Arma nueva cogida en el ticket: también recibe el Inventario.
+  if (upg.activator && upg.weapon) applyAmountBonus(stats, upg.weapon);
   syncSlotOrder(stats);
 }
 

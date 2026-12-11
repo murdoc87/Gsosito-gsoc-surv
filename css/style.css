@@ -270,11 +270,51 @@ h1.game-title {
   z-index: 50;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  /* safe: si el panel no cabe (móviles bajos), empieza por arriba en vez de salirse por arriba y
+     dejar fuera los botones de sesión, Nominatron y Biblia (pasaba en el iPhone 16 Pro Max). */
+  justify-content: safe flex-end;
   align-items: flex-start;
   padding: 40px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   pointer-events: auto;
+}
+
+/* Logo de la portada que late y chisporrotea (js/titleFx.js): img/Menu/logo.png (transparente) sobre
+   cover.jpg sin logo, recortado a su zona (posición, tamaño e imagen los pone el JS), y el canvas de
+   los rayos encima, latiendo igual. Por debajo del panel del menú y sin recibir clics. */
+.title-logo,
+.title-bolts {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.title-logo,
+.title-bolts {
+  transform-origin: 50% 50%;
+  animation: title-pulse 2.4s ease-in-out infinite;
+}
+
+.title-logo {
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  transition: filter 0.08s ease;
+}
+
+/* Destello de los rayos: más brillo y el contorno de las letras iluminado (el PNG es transparente). */
+.title-logo.is-flash {
+  filter: brightness(1.4) saturate(1.2) drop-shadow(0 0 6px rgba(125, 211, 252, 0.95)) drop-shadow(0 0 16px rgba(56, 189, 248, 0.6));
+}
+
+@keyframes title-pulse {
+  /* Solo escala: el brillo es del destello de los rayos (.is-flash; un filter aquí lo taparía). */
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-logo, .title-bolts { display: none; }
 }
 
 #start-screen .menu-panel {
@@ -314,15 +354,15 @@ h1.game-title {
 }
 
 /* Ajuste exclusivo para smartphones en apaisado (pantallas pequeñas) */
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   #start-screen {
     padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
   }
 
   #start-screen .menu-panel {
-    padding: 10px 14px !important;
-    max-width: 310px !important;
-    max-height: 92dvh !important;
+    padding: 9px 12px !important;
+    max-width: 300px !important;
+    max-height: calc(100dvh - 20px) !important;
     overflow-y: auto !important;
   }
 
@@ -332,8 +372,8 @@ h1.game-title {
   }
 
   #start-screen .game-title {
-    font-size: 19px !important;
-    margin-bottom: 4px !important;
+    font-size: 17px !important;
+    margin-bottom: 3px !important;
   }
 
   #start-screen .subtitle {
@@ -351,7 +391,7 @@ h1.game-title {
 
   #start-screen .menu-buttons-col button {
     padding: 6px 12px !important;
-    font-size: 11.5px !important;
+    font-size: 11px !important;
     border-radius: 6px !important;
   }
 }
@@ -551,7 +591,7 @@ h1.game-title {
 }
 
 /* Móvil apaisado: más compacto para que quepa sin scroll */
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .options-panel {
     padding: 10px 14px 8px;
   }
@@ -880,7 +920,8 @@ h1.game-title {
 
 .vending-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(300px, 1fr);
+  /* La máquina es ancha (5 columnas): se lleva más sitio que la ficha. */
+  grid-template-columns: minmax(280px, 0.8fr) minmax(360px, 1.4fr);
   gap: 18px;
   align-items: stretch;
 }
@@ -1019,9 +1060,10 @@ h1.game-title {
   width: 100%;
   /* Lo más grande posible sin que la tienda pase del alto de la pantalla (deja ~200 px para la
      barra de arriba y las pestañas): así el botón COMPRAR se ve sin hacer scroll. */
-  max-width: min(470px, calc((94dvh - 200px) * 0.75));
+  max-width: min(760px, calc((94dvh - 200px) * 1.244));
   justify-self: center;
-  aspect-ratio: 375 / 500;
+  align-self: start;
+  aspect-ratio: 933 / 750; /* img/Menu/vending_machine.jpg (12/12/2026: 933x750, antes 635x750) */
   background-color: #7f1d1d;
   background-image: var(--vending-machine-art, url('../img/Menu/vending_machine.jpg'));
   background-size: 100% 100%;
@@ -1036,19 +1078,20 @@ h1.game-title {
   display: none !important;
 }
 
-/* La cuadrícula se coloca encima del cristal de img/Menu/vending_machine.jpg. En la imagen (635x750) el
-   interior del cristal va de x 42 a 490 y de y 140 a 600, y las baldas están en y ~285, ~425 y ~575.
+/* La cuadrícula se coloca encima del cristal de img/Menu/vending_machine.jpg. En la imagen (933x750; se
+   ensanchó el 12/12/2026 repitiendo dos tramos de balda para tener 5 huecos por fila) el interior del
+   cristal va de x 42 a 788 y de y 140 a 600, y las baldas están en y ~285, ~425 y ~575.
    Se usa position: absolute con porcentajes porque left/right se miden sobre el ancho y top/bottom
    sobre el alto (con padding en % todo se mediría sobre el ancho y las filas quedarían desplazadas).
    Así las tres filas acaban justo encima de cada balda y la cuadrícula queda centrada en el cristal. */
 .vending-grid {
   position: absolute;
-  left: 7.5%;
-  right: 24%;
+  left: 5.1%;
+  right: 16.3%;
   top: 19.5%;
   bottom: 23%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 8px;
   background: transparent;
@@ -1219,12 +1262,97 @@ h1.game-title {
   }
 }
 
+/* TIENDA A TODO EL ALTO (12/12/2026), en cualquier pantalla: el panel ocupa casi todo el alto, la
+   ficha de la mejora hace scroll por dentro (COMPRAR siempre a la vista) y la máquina se lleva todo
+   el alto que queda. La máquina va algo más alta que su imagen (933/800 frente a 933x750: el dibujo
+   se estira un poco en vertical) para que los huecos tengan sitio para el icono, el nombre en dos
+   líneas y el precio. (Antes el alto lo daba un cálculo con 94dvh y en pantallas bajas, como una
+   tablet de 1024x600, COMPRAR se salía por abajo.) */
+.upgrades-vending-panel {
+  height: min(96dvh, 880px);
+  max-height: 96dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.upgrades-vending-panel > .vending-topbar {
+  flex-shrink: 0;
+}
+
+.vending-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.vending-inspector {
+  min-height: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+
+.vending-inspector-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.vending-actions {
+  flex-shrink: 0;
+}
+
+.vending-machine {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  align-self: center;
+  aspect-ratio: 933 / 800;
+}
+
+/* Armas Chang Choo Yo: el alto que deja el panel (antes un mínimo calculado que podía pasarse); si
+   no cabe (pantallas bajas), hace scroll por dentro en vez de cortar la ficha del arma. */
+.upgrades-vending-panel > .shop-coming-soon {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 680px) and (min-width: 951px) {
+  .upgrades-vending-panel > .shop-coming-soon {
+    gap: 10px;
+    padding: 14px 18px;
+  }
+}
+
+/* Cada hueco se adapta a SU tamaño (container queries; alto del interior del hueco): en huecos
+   bajos, icono y textos más pequeños; en los más bajos, el nombre en una línea; en los muy pequeños
+   (móvil), sin nombre (se lee en la ficha de la izquierda). */
+.vending-slot {
+  container-type: size;
+}
+
+@container (max-height: 82px) {
+  .vending-slot-icon { font-size: 19px; }
+  .vending-slot-name { font-size: 9.5px; line-height: 1.05; }
+  .vending-slot-price { font-size: 10px; padding: 0 4px; }
+}
+
+@container (max-height: 60px) {
+  .vending-slot-name { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
+@container (max-height: 48px) {
+  .vending-slot-name { display: none; }
+}
+
 /* Cuando el modal de tienda está abierto, el botón flotante de pantalla completa/pausa no debe bloquear el cierre (✕) */
 body.shop-modal-open #top-right-controls {
   z-index: 40;
 }
 
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   #upgrades-modal.overlay {
     padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   }
@@ -1327,7 +1455,7 @@ body.shop-modal-open #top-right-controls {
   }
 
   .vending-layout {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
     gap: 8px;
     flex: 1 1 auto;
     min-height: 0;
@@ -1434,14 +1562,13 @@ body.shop-modal-open #top-right-controls {
   }
   .vending-actions .vending-item-toggle ~ .vending-buy-btn { flex: 1 1 0; min-width: 0; }
 
-  /* Ocupa todo el alto disponible. Un poco más ancha que la imagen (375/430 en vez de 375/500; el
-     dibujo se estira algo) para que los huecos de la cuadrícula sean más grandes. */
+  /* Ocupa todo el alto disponible, algo más alta que la imagen (933/780 en vez de 933/750). */
   .vending-machine {
     width: auto;
     height: 100%;
     max-width: 100%;
     max-height: 100%;
-    aspect-ratio: 375 / 430;
+    aspect-ratio: 933 / 780; /* algo más alta que la imagen (933x750): huecos más altos */
   }
 
   .vending-grid {
@@ -2003,7 +2130,7 @@ body.shop-modal-open #top-right-controls {
 @media (hover: none) {
   .call-keys { display: none; }
 }
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .call-ticket { width: 190px; padding: 9px 9px 7px; }
   .call-icon { font-size: 20px; }
   .call-btn { padding: 9px 2px; }
@@ -2188,7 +2315,7 @@ body.shop-modal-open #top-right-controls {
 @media (hover: none) {
   .evo-choice-key { display: none; }
 }
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   #fusion-evolution-card.is-choice { padding: 10px 12px; }
   .evo-choice-grid { gap: 7px; }
   .evo-choice-btn { padding: 8px 7px; gap: 2px; }
@@ -3459,28 +3586,29 @@ body.shop-modal-open #top-right-controls {
 }
 
 /* Móvil apaisado */
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   #start-screen .menu-topbar {
     margin-bottom: 5px;
-    min-height: 28px;
+    min-height: 26px;
+    gap: 6px;
   }
 
   .menu-icon-btn {
-    width: 28px;
-    height: 28px;
-    font-size: 14px;
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
   }
 
   .menu-icon-btn.menu-icon-btn-wide {
     width: auto;
-    padding: 0 8px;
-    font-size: 11px;
+    padding: 0 7px;
+    font-size: 10.5px;
   }
 
   .account-chip {
-    height: 28px;
-    font-size: 11px;
-    max-width: 170px;
+    height: 26px;
+    font-size: 10.5px;
+    max-width: 150px;
   }
 
   .account-chip-g,
@@ -3612,7 +3740,7 @@ body.shop-modal-open #top-right-controls {
   font-size: 10px;
 }
 
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .vending-toggle {
     padding: 3px 8px 3px 3px;
     font-size: 9.5px;
@@ -3751,7 +3879,7 @@ body.shop-modal-open #top-right-controls {
   opacity: 0.8;
 }
 
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .achv-claim-all {
     padding: 6px 10px;
     font-size: 11px;
@@ -3816,7 +3944,7 @@ body.shop-modal-open #top-right-controls {
   white-space: nowrap;
 }
 
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .payroll-level-label {
     margin-bottom: 5px;
     font-size: 11px;
@@ -3835,7 +3963,7 @@ body.shop-modal-open #top-right-controls {
   color: #cbd5e1;
 }
 
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .volume-label {
     margin-bottom: -4px;
     font-size: 10px;
@@ -3956,7 +4084,7 @@ body.shop-modal-open #top-right-controls {
 }
 
 /* Móvil apaisado */
-@media (max-width: 950px) and (max-height: 500px) {
+@media (max-width: 1024px) and (max-height: 500px) {
   .clock-in-screen {
     gap: 10px;
   }

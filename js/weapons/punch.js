@@ -4,10 +4,10 @@
 // toca a la ida (el mismo retroceso que la Defensa: eData.knockT en systems/enemies.js; los jefes
 // no se mueven). Es un arma de "quitarte gente de encima", no la que mata. Sin evolución, de momento.
 // Gráfico: textura 'fist' generada en js/textures.js.
-import Phaser from '../phaser.js?v=189';
-import { AudioSys } from '../audio.js?v=189';
-import { getWorldEntityDepth } from '../utils.js?v=189';
-import { getWeaponDamageMult } from './damage.js?v=189';
+import Phaser from '../phaser.js?v=204';
+import { AudioSys } from '../audio.js?v=204';
+import { getWorldEntityDepth } from '../utils.js?v=204';
+import { getWeaponDamageMult } from './damage.js?v=204';
 
 const ICON = '👊';
 
@@ -94,6 +94,8 @@ export const PUNCH_WEAPON = {
     punch: { enabled: false, damage: 9, cooldown: 1.3, range: 64, fists: 1, knock: 160, timer: 0 }
   }),
   isActive: (p) => Boolean(p.punch?.enabled),
+  // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
+  amount: (p, n) => { p.punch.fists = (p.punch.fists || 1) + n; },
 
   upgrades: [
     {

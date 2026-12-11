@@ -21,10 +21,10 @@
 //   Huesos de metralla    no                al romperse: golpe ×1,5 / ×2,5 en 50 px (no por la correa)
 // Gráficos: hoja 'esqueleto_sheet' (img/Player/responsable/esqueleto.png, mismo formato que un
 // personaje) con las animaciones esqueleto_down / _up / _side (SurvivorScene.registerCharacterSheets).
-import Phaser from '../phaser.js?v=189';
-import { AudioSys } from '../audio.js?v=189';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=189';
-import { getWeaponDamageMult } from './damage.js?v=189';
+import Phaser from '../phaser.js?v=204';
+import { AudioSys } from '../audio.js?v=204';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=204';
+import { getWeaponDamageMult } from './damage.js?v=204';
 
 const ICON = '💀';
 const SHEET = 'esqueleto';
@@ -375,6 +375,8 @@ export const SKELETONS_WEAPON = {
     skeletons: { enabled: false, count: 1, damage: 12, hitRate: 0.8, hp: 40, life: 10, respawn: 3, speed: 110, knock: 0, blast: 0 }
   }),
   isActive: (p) => Boolean(p.skeletons?.enabled),
+  // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
+  amount: (p, n) => { p.skeletons.count = Math.min(4, (p.skeletons.count || 1) + n); },
 
   upgrades: [
     {

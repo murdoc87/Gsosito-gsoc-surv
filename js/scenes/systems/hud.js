@@ -1,12 +1,12 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=189';
-import { AudioSys } from '../../audio.js?v=189';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=189';
-import { PARTES } from '../../data/inspector.js?v=189';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=189';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { AudioSys } from '../../audio.js?v=204';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=204';
+import { PARTES } from '../../data/inspector.js?v=204';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=204';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=204';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -55,6 +55,22 @@ const SLOT_COLORS = {
   readyA: 0xfacc15,
   readyB: 0xe879f9
 };
+
+// Barra de vida de los jefes: morada por encima del 50 % y, por debajo, degradado hacia el rojo en
+// BOSS_BAR_STEPS escalones (bloques de BOSS_BAR_BLOCK px).
+const BOSS_BAR_PURPLE = 0xa855f7;
+const BOSS_BAR_RED = 0xe11d1d;
+const BOSS_BAR_STEPS = 6;
+const BOSS_BAR_BLOCK = 6;
+// Por debajo del 50 % ya empieza bastante rojiza (BOSS_BAR_RED_START del camino entre morado y rojo)
+// y acaba roja del todo en el extremo izquierdo.
+const BOSS_BAR_RED_START = 0.55;
+const WARN_SCALE = 1.4; // tamaño de la señal de aviso de jefe (showBossWarning)
+function bossBarColor(step) {
+  const k = BOSS_BAR_RED_START + (1 - BOSS_BAR_RED_START) * (step / (BOSS_BAR_STEPS - 1));
+  const ch = (sh) => Math.round(((BOSS_BAR_PURPLE >> sh) & 255) * (1 - k) + ((BOSS_BAR_RED >> sh) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 
 export const HudMethods = {
   createHUD() {
@@ -190,6 +206,8 @@ export const HudMethods = {
     this.createHudSlots(fontStyle);
 
     this.bossHudGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH);
+    // Señal de aviso al aparecer un jefe (showBossWarning), debajo del reloj.
+    this.bossWarningGraphics = this.add.graphics().setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 3).setVisible(false);
 
     this.bossHudNameText = this.add.text(this.scale.width / 2, this.scale.height - 42, '', {
       ...hudInfoStyle,
@@ -846,17 +864,36 @@ export const HudMethods = {
 
     g.fillStyle(0x3b0764, 1);
     g.fillRect(barX, barY, barW, barH);
-    g.fillStyle(enraged && bossData.auraColor === 0xef4444 ? 0xdc2626 : 0xa855f7, 1);
-    g.fillRect(barX, barY, Math.round(barW * pct), barH);
-
-    g.fillStyle(0xd8b4fe, 0.35);
-    g.fillRect(barX, barY, Math.round(barW * pct), 4);
-
-    // Operador Corrupto: marca del 50 % (ahí entra en sobrecarga).
-    if (bossData.isCorruptOperator) {
-      g.fillStyle(bossData.ai && bossData.ai.phase === 2 ? 0xef4444 : 0xffffff, 0.9);
-      g.fillRect(barX + Math.round(barW * 0.5) - 1, barY - 3, 2, barH + 6);
+    // Vida: morada hasta el 50 %; de ahí a la izquierda se va volviendo roja en escalones pixelados
+    // (cada bloque de BOSS_BAR_BLOCK px con su color; el borde de cada bloque, tramado con el anterior).
+    const fillW = Math.round(barW * pct);
+    const half = barW / 2;
+    const B = BOSS_BAR_BLOCK;
+    for (let x = 0; x < fillW; x += B) {
+      const w = Math.min(B, fillW - x);
+      if (x >= half) {
+        g.fillStyle(BOSS_BAR_PURPLE, 1);
+        g.fillRect(barX + x, barY, w, barH);
+        continue;
+      }
+      const k = 1 - (x + B / 2) / half; // 0 junto al 50 %, 1 en el extremo izquierdo
+      const step = Math.min(BOSS_BAR_STEPS - 1, Math.floor(k * BOSS_BAR_STEPS));
+      g.fillStyle(bossBarColor(step), 1);
+      g.fillRect(barX + x, barY, w, barH);
+      // Tramado: la columna derecha del bloque, a cuadros con el color del escalón siguiente (más morado).
+      if (step > 0 && w >= 2) {
+        g.fillStyle(bossBarColor(step - 1), 1);
+        for (let y = 0; y < barH; y += 4) g.fillRect(barX + x + w - 2, barY + y, 2, 2);
+      }
     }
+
+    g.fillStyle(0xffffff, 0.22);
+    g.fillRect(barX, barY, fillW, 4);
+
+    // Marca del 50 % (ahí empieza la fase 2): blanca y, ya en la fase 2, roja.
+    const phase2 = bossData.hp <= bossData.maxHp * 0.5;
+    g.fillStyle(phase2 ? 0xef4444 : 0xffffff, 0.95);
+    g.fillRect(barX + Math.round(half) - 1, barY - 3, 2, barH + 6);
 
     nameText
       .setPosition(this.scale.width / 2, barY - 5)
@@ -1130,6 +1167,53 @@ export const HudMethods = {
     if (!this.floatingLabelActive) return;
     for (const it of this.floatingLabelActive) this.releaseFloatingLabel(it);
     this.floatingLabelActive.length = 0;
+  },
+
+  // Aparece un jefe: señal de aviso (triángulo amarillo con "!") arriba en el centro, debajo del
+  // reloj, parpadeando unos segundos. Sustituye a los textos de "¡X HA APARECIDO!".
+  showBossWarning() {
+    const g = this.bossWarningGraphics;
+    if (!g) return;
+    this.hideBossWarning();
+    g.clear().setPosition(Math.round(this.scale.width / 2), 58).setVisible(true).setAlpha(1).setScale(WARN_SCALE);
+    // Triángulo pixelado: filas de 2 px cada vez más anchas (contorno oscuro y relleno amarillo).
+    const H = 30;
+    g.fillStyle(0x1c1003, 1);
+    for (let r = 0; r < H; r += 2) {
+      const half = Math.round((r / H) * 17) + 2;
+      g.fillRect(-half, -H / 2 + r, half * 2, 2);
+    }
+    g.fillRect(-19, H / 2, 38, 2);
+    for (let r = 4; r < H - 1; r += 2) {
+      const half = Math.round(((r - 4) / (H - 4)) * 15);
+      g.fillStyle(r % 4 === 0 ? 0xfacc15 : 0xfde047, 1);
+      g.fillRect(-half, -H / 2 + r, half * 2, 2);
+    }
+    // "!"
+    g.fillStyle(0x1c1003, 1);
+    g.fillRect(-2, -H / 2 + 11, 4, 9);
+    g.fillRect(-2, -H / 2 + 23, 4, 4);
+    const TOTAL = 3.2;
+    this._bossWarningTween = this.tweens.addCounter({
+      from: 0,
+      to: TOTAL,
+      duration: TOTAL * 1000,
+      onUpdate: (tw) => {
+        if (!g.scene) return;
+        const t = tw.getValue();
+        if (t < TOTAL - 0.5) g.setAlpha(Math.floor(t / 0.25) % 2 === 0 ? 1 : 0.35).setScale(WARN_SCALE * (1 + 0.06 * Math.sin(t * 12)));
+        else g.setAlpha(Math.max(0, (TOTAL - t) / 0.5)).setScale(WARN_SCALE);
+      },
+      onComplete: () => this.hideBossWarning()
+    });
+  },
+
+  hideBossWarning() {
+    if (this._bossWarningTween) {
+      this._bossWarningTween.stop();
+      this._bossWarningTween = null;
+    }
+    if (this.bossWarningGraphics) this.bossWarningGraphics.setVisible(false);
   },
 
   showHordeBanner(msg, color = '#ef4444') {

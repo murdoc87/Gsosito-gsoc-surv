@@ -440,6 +440,21 @@ function cashBill() {
   circle(g, 8, 4.5, 2, '#d9f99d');
   return c;
 }
+// Lápiz (lluvia de lápices de El Ciervan Gogh): cae de punta.
+function pencil() {
+  const { c, g } = canvas(10, 30);
+  rect(g, 1, 0, 8, 22, '#0f172a');
+  rect(g, 2, 0, 6, 4, '#f9a8d4');       // goma
+  rect(g, 2, 4, 6, 2, '#cbd5e1');       // virola
+  rect(g, 2, 6, 6, 15, '#facc15');      // cuerpo
+  rect(g, 2, 6, 2, 15, '#fde047');
+  rect(g, 6, 6, 2, 15, '#ca8a04');
+  rect(g, 2, 21, 6, 2, '#0f172a');
+  rect(g, 2, 22, 6, 3, '#fde68a');      // madera afilada
+  rect(g, 3, 25, 4, 2, '#fde68a');
+  rect(g, 4, 27, 2, 3, '#1e293b');      // mina
+  return c;
+}
 export const STAR_KEYS = ['star_yellow', 'star_blue', 'star_pink', 'star_green', 'star_white'];
 
 export function buildNightTextures(scene) {
@@ -470,4 +485,5 @@ export function buildNightTextures(scene) {
   add('office_paper', officePaper);
   add('cash_wad', cashWad);
   add('cash_bill', cashBill);
+  add('pencil', pencil);
 }

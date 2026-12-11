@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=189';
-import { AudioSys } from '../audio.js?v=189';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=189';
-import { getWeaponDamageMult } from './damage.js?v=189';
+import Phaser from '../phaser.js?v=204';
+import { AudioSys } from '../audio.js?v=204';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=204';
+import { getWeaponDamageMult } from './damage.js?v=204';
 
 const ICON = '🤖';
 
@@ -98,6 +98,8 @@ export const DRONES = {
     droneShotIdx: 0
   }),
   isActive: (p) => Boolean(p.dronesEnabled) && p.orbitals > 0,
+  // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
+  amount: (p, n) => { p.orbitals = Math.min(8, (p.orbitals || 1) + n); },
 
   upgrades: [
     {

@@ -8,7 +8,7 @@
 // los enemigos dorados cuando hay una evolución lista (ver combat.js / corruptOperator.js).
 // Una evolución por cofre. Con varias listas, el jugador elige cuál (11/12/2026; antes al azar):
 // systems/levelup.js → showEvolutionChoice. El cofre del Operador sigue dándola al azar.
-import { WEAPONS, isWeaponOwned, isWeaponMaxed, getWeaponLevel } from '../weapons/index.js?v=189';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed, getWeaponLevel } from '../weapons/index.js?v=204';
 
 export function isEvolved(stats, weaponId) {
   return Boolean(stats?.evolved?.[weaponId]);

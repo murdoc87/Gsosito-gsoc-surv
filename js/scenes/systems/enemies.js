@@ -1,14 +1,16 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=189';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=189';
-import { HORDES } from '../../data/hordes.js?v=189';
-import Phaser from '../../phaser.js?v=189';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=189';
-import { getShiftToughness } from '../../data/shifts/index.js?v=189';
+import { AudioSys } from '../../audio.js?v=204';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=204';
+import { HORDES } from '../../data/hordes.js?v=204';
+import Phaser from '../../phaser.js?v=204';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=204';
+import { GOLDEN_HP, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=204';
+import { getShiftToughness } from '../../data/shifts/index.js?v=204';
 
-// Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
+// Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y con un ataque según
+// su familia (embestida, lluvia de chapas, pisotón o esporas: systems/goldenEnemies.js).
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
 const GOLDEN_FIRST_MIN = 240;          // segundos de partida antes del primero
 const GOLDEN_FIRST_MAX = 300;
@@ -20,10 +22,10 @@ const GOLDEN_MAX_ALIVE = 2;            // como mucho 2 a la vez
 const GOLDEN_MAX_SPEED = 95;           // el extra del dorado no le hace más rápido que el jugador (100)
 const GOLDEN_TINT = 0xffd54a;
 const GOLDEN_SHINE_TINT = 0xfff7cc;    // destello breve
-// Más duros que su versión normal: x30 de vida (antes x20), +40 % de daño (antes +25 %), algo más
-// rápidos (+12 %), más grandes y x6 de XP (antes x4).
-const GOLDEN_MULT = { hp: 30, damage: 1.4, speed: 1.12, xp: 6, scale: 1.8 };
-const GOLDEN_SHOT_RANGE = 430;         // solo dispara si el jugador está a esta distancia o menos
+// Más duros que su versión normal: +40 % de daño (antes +25 %), algo más rápidos (+12 %), más
+// grandes y x6 de XP (antes x4). Sus ataques, por familias: systems/goldenEnemies.js.
+// (La vida va aparte: data/goldenEnemies.js → GOLDEN_HP, ×30 con tope.)
+const GOLDEN_MULT = { damage: 1.4, speed: 1.12, xp: 6, scale: 1.8 };
 
 // Presión fuera de las hordas: cuántos enemigos caben a la vez y cuántos salen en cada oleada
 // según el tiempo de turno (las hordas tienen sus propios valores, abajo).
@@ -153,7 +155,8 @@ export const EnemyMethods = {
     // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
     const tough = getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0);
     // Vida fija por tipo (data/enemies.js) × hpScale de la aparición (hordas) × dureza del turno.
-    const cfg = { ...baseCfg, hp: baseCfg.hp * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
+    // (× extra de la tienda: systems/pressure.js → getShopMult.)
+    const cfg = { ...baseCfg, hp: baseCfg.hp * hpScale * tough.hp * this.getShopMult('hp'), damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
     // orientación y círculo de colisión en lugar de los del gráfico generado por código.
     const img = ENEMY_IMAGE_SPRITES[cfg.key];
@@ -168,7 +171,9 @@ export const EnemyMethods = {
     const speedBeforeGolden = cfg.speed * (eliteOpts?.speedMult || 1);
     if (isGolden) {
       // El dorado sustituye al tinte rojo de la 3ª horda, pero conserva su velocidad y daño extra.
-      cfg.hp *= GOLDEN_MULT.hp;
+      // Más vida que su versión normal, pero nunca la de un mini-jefe (data/goldenEnemies.js → GOLDEN_HP).
+      const bossHp = GOLDEN_HP.bossRef * getBossHpScale(this.player?.getData('stats')?.level);
+      cfg.hp = Math.min(cfg.hp * GOLDEN_HP.mult, bossHp * GOLDEN_HP.maxBossFrac * this.getShopMult('hp'));
       cfg.xp = Math.round(cfg.xp * GOLDEN_MULT.xp);
       eliteOpts = {
         speedMult: (eliteOpts?.speedMult || 1) * GOLDEN_MULT.speed,
@@ -213,11 +218,13 @@ export const EnemyMethods = {
       facingLeftByDefault: Boolean(cfg.facingLeftByDefault),
       baseTint: eliteOpts?.tint ?? null,
       isGolden,
-      goldenShotTimer: isGolden ? Phaser.Math.FloatBetween(1.8, 2.6) : 0,
+      goldenShotTimer: isGolden ? Phaser.Math.FloatBetween(...GOLDEN_ATTACKS.first) : 0, // primer ataque
+      goldenAct: null,                                                                  // ataque en curso (goldenEnemies.js)
       goldenShineTimer: isGolden ? Phaser.Math.FloatBetween(0.4, 1.2) : 0,
       orbCd: 0,
       waterTrail: Boolean(cfg.waterTrail), // personal de limpieza: va dejando charcos (waterTrail.js)
-      sporeTrail: Boolean(cfg.sporeTrail)  // seta con patas: va dejando nubes de esporas (spores.js)
+      sporeTrail: Boolean(cfg.sporeTrail), // seta con patas: va dejando nubes de esporas (spores.js)
+      mudShot: Boolean(cfg.mudShot)        // caquita: lanza barro de vez en cuando (mud.js)
     });
 
     if (isGolden) {
@@ -226,20 +233,6 @@ export const EnemyMethods = {
       this.addFloatingText(this.player.x, this.player.y - 38, '✨ ¡HA APARECIDO UN ENEMIGO DORADO!', '#facc15');
     }
     return enemy;
-  },
-
-  // Ráfaga de 3 balas doradas en abanico hacia el jugador.
-  fireGoldenEnemyShot(enemy, eData, depth) {
-    const base = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
-    const dmg = Math.max(8, Math.round((eData.damage || 10) * 0.6));
-    for (let k = -1; k <= 1; k++) {
-      this.spawnEnemyProjectile(enemy.x, enemy.y, 'golden_shot', base + k * 0.24, 165, dmg, 3200, {
-        depth: depth + 2,
-        bodyCircle: [6, 3, 3],
-        angularVelocity: 600
-      });
-    }
-    AudioSys.bossOrbShoot();
   },
 
   // Brillo de los dorados: halo pulsante en el suelo (capa por debajo de todo) y destellos encima.
@@ -312,6 +305,7 @@ export const EnemyMethods = {
     d.trail = opts.trail ?? null;
     d.parte = false;
     d.slow = opts.slow ?? null; // { mult, time }: te ralentiza al golpearte (Despido masivo)
+    d.mud = opts.mud ?? null;   // s de mancha de barro al golpearte (caquitas: systems/mud.js)
     d.life = lifeMs / 1000;
     return proj;
   },
@@ -593,6 +587,8 @@ export const EnemyMethods = {
         if (eData.isTolcrap) this.finishTolcrapTurn(enemy, eData);
         // Los jefes de la tarde pierden el ataque que estaban preparando.
         if (eData.shiftBoss) this.cancelShiftBossAction(enemy, eData);
+        // Los dorados también (systems/goldenEnemies.js).
+        if (eData.goldenAct) this.cancelGoldenAttack(enemy, eData);
         this.drawStunIcon(enemy, eData, time);
       } else if (eData.isInspector) {
         // Se mueve y ataca él solo: ver systems/inspector.js.
@@ -619,6 +615,10 @@ export const EnemyMethods = {
         // Retroceso de la Defensa (weapons/baton.js): sale despedido un instante, sin perseguir.
         eData.knockT -= dt;
         enemy.setVelocity(eData.knockVx || 0, eData.knockVy || 0);
+      } else if (eData.goldenAct) {
+        // Dorado atacando: quieto mientras avisa o embistiendo (systems/goldenEnemies.js).
+        this.moveGoldenEnemy(enemy, eData);
+        if (eData.goldenAct?.type === 'dash') applyEnemyFacing(enemy, Math.cos(eData.goldenAct.aim), eData.facingLeftByDefault);
       } else if (eData.detourT > 0) {
         // Rodeo de un obstáculo en el que se había quedado atascado (checkEnemyStuck).
         eData.detourT -= dt;
@@ -631,17 +631,8 @@ export const EnemyMethods = {
         if (eData.isTolcrap) {
           this.updateTolcrapPhase(enemy, eData);
           this.applyTolcrapDirectionSprite(enemy, eData, vx, enemy.body.velocity.y, dt);
-          eData.sawTimer = (eData.sawTimer ?? 1.4) - dt;
-          if (eData.sawTimer <= 0) {
-            eData.sawTimer = eData.sawInterval || 2.6;
-            this.fireTolcrapSaw(enemy);
-          }
-          eData.giantSawTimer = (eData.giantSawTimer ?? 2.3) - dt;
-          if (eData.giantSawTimer <= 0) {
-            const [gMin, gMax] = eData.giantSaw || [2.4, 4.4];
-            eData.giantSawTimer = Phaser.Math.FloatBetween(gMin, gMax);
-            this.fireTolcrapGiantSaw(enemy);
-          }
+          // Sierras (anillos sueltos o en ráfaga) y sierras gigantes: systems/bosses.js.
+          this.updateTolcrapAttacks(enemy, eData, dt);
         } else {
           applyEnemyFacing(enemy, vx, eData.facingLeftByDefault);
           if (eData.waterTrail) this.dropWaterTrail(enemy, eData);
@@ -658,18 +649,8 @@ export const EnemyMethods = {
       if (eData.isGolden && eData.hp > 0) {
         goldenAlive++;
         if (onScreen) this.drawGoldenEnemyFx(enemy, eData, time || 0, dt);
-        // Dispara cada 2,6-3,4 s si está en pantalla, cerca del jugador y no aturdido.
-        if (!(eData.stunTimer > 0)) {
-          eData.goldenShotTimer -= dt;
-          if (eData.goldenShotTimer <= 0) {
-            eData.goldenShotTimer = Phaser.Math.FloatBetween(2.6, 3.4);
-            const dx = this.player.x - enemy.x;
-            const dy = this.player.y - enemy.y;
-            if (onScreen && dx * dx + dy * dy <= GOLDEN_SHOT_RANGE * GOLDEN_SHOT_RANGE) {
-              this.fireGoldenEnemyShot(enemy, eData, enemyDepth);
-            }
-          }
-        }
+        // Su ataque (por familias) si está en pantalla, cerca del jugador y no aturdido.
+        if (!(eData.stunTimer > 0)) this.updateGoldenAttack(enemy, eData, dt, onScreen, enemyDepth);
       }
 
       // Los dorados llevan siempre la barra (dorada); el resto solo cuando están heridos.
@@ -690,6 +671,9 @@ export const EnemyMethods = {
         this.enemyHpBarsGraphics.fillStyle(eData.isBoss ? 0xa855f7 : (eData.isGolden ? 0xeab308 : 0xef4444), 1);
         this.enemyHpBarsGraphics.fillRect(bx, by, Math.round(bw * pct), bh);
       }
+
+      // Caquitas: bola de barro de vez en cuando (systems/mud.js).
+      if (eData.mudShot && !(eData.stunTimer > 0) && eData.hp > 0) this.updateMudShot(enemy, eData, dt, onScreen, enemyDepth);
 
       if (eData.isBoss && !eData.isTolcrap && !eData.isSupremeBoss && !eData.isCorruptOperator && !eData.shiftBoss) {
         eData.orbCd -= dt;

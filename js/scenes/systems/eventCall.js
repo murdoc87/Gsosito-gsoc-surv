@@ -9,8 +9,8 @@
 // enseña en la columna de la izquierda (hud.js).
 // Lo programa y lanza el organizador de eventos (systems/mapEvents.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=189';
-import { CALL } from '../../data/mapEvents.js?v=189';
+import { AudioSys } from '../../audio.js?v=204';
+import { CALL } from '../../data/mapEvents.js?v=204';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 

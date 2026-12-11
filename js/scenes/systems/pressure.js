@@ -14,15 +14,23 @@
 //    los enemigos al final del turno. Así quien va flojo no se choca con un muro de vida y quien va al
 //    máximo sigue notando presión. (Hasta el 11/12/2026 multiplicaba el aumento por tiempo, `late`.)
 //
+// 3) Dificultad según la TIENDA (12/12/2026): _shopPower (0-1, data/shop.js → getShopPower, con las
+//    mejoras compradas y activas) se calcula al empezar. getShopMult('hp' | 'damage') da el extra en
+//    este momento del turno (entra en los 2 primeros minutos): vida de los enemigos (enemies.js) y de
+//    los jefes (bosses.js, inspector.js, corruptOperator.js, shiftBosses.js) y daño que recibes
+//    (combat.js → damagePlayer, para todo: enemigos, jefes, proyectiles y veneno).
+//
 // 3) «🎯 ESPECIALISTA» (para el reto «Navaja Suiza Táctica»): si el jugador sube su arma inicial al
 //    máximo sin coger ningún arma más, todo su daño × (1 + SPECIALIST.perSlot × huecos de arma libres):
 //    +48 % con los 4 libres. Al coger otra arma se pierde para el resto de la partida. Se aplica en combat.js
 //    (damageEnemy) y se ve en el HUD (hud.js).
 //
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=189';
-import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=189';
-import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=189';
+import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=204';
+import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=204';
+import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=204';
+import { getShopPower, getShopToughness } from '../../data/shop.js?v=204';
+import { loadMeta, getActiveLevels } from '../../meta.js?v=204';
 
 // radius: círculo en el que se cuenta como "en el mismo sitio" (px) · grace: s sin castigo
 // ramp: s hasta el cabreo máximo · calm: s en volver a 0 al moverse
@@ -66,11 +74,17 @@ export const PressureMethods = {
     this._campWarned = false;
     this._playerPower = 0;
     this._powerT = 0;
+    this._shopPower = getShopPower(getActiveLevels(loadMeta()));
     this._specialistMult = 1;
     this._specialistLost = false;
     this._specialistShown = false;
     if (this._campVignette) this._campVignette.clear();
     if (this._campMarks) this._campMarks.clear();
+  },
+
+  // Extra de la tienda ahora mismo: key 'hp' (vida de enemigos y jefes) o 'damage' (daño que recibes).
+  getShopMult(key) {
+    return getShopToughness(this._shopPower || 0, this.elapsedTime || 0)[key] || 1;
   },
 
   // Cada frame (desde update, después de mover al jugador).

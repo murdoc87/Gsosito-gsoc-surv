@@ -1,14 +1,16 @@
 // @ts-nocheck
-// PUESTO FIJO: si el personaje se queda quieto `delay` segundos, recibe menos daño y sus armas
-// disparan más rápido hasta que vuelve a moverse. Solo lo tienen los personajes con `standStill` en
-// data/characters.js (de momento, el Técnico: premia pelear junto a sus torretas).
+// PUESTO FIJO: si el personaje se queda quieto `delay` segundos, recibe menos daño y (según su
+// `standStill`) sus armas o sus torretas cercanas disparan más rápido hasta que vuelve a moverse. Solo
+// lo tienen los personajes con `standStill` en data/characters.js (de momento, el Técnico: premia
+// pelear junto a sus torretas).
 //   Daño recibido: scenes/systems/combat.js (damagePlayer).
-//   Cadencia: scenes/systems/weapons.js (updatePlayerWeapons).
+//   Cadencia de todas las armas (fireRateMult): scenes/systems/weapons.js (updatePlayerWeapons).
+//   Cadencia de las torretas cercanas (turretRateMult, turretRange): weapons/turret.js (turretRateBoost).
 // Se ve un anillo de engranaje que gira despacio a sus pies.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { CHARACTERS } from '../../data/characters.js?v=189';
-import { getSelectedCharacter } from '../../achievements.js?v=189';
-import { getWorldEntityDepth } from '../../utils.js?v=189';
+import { CHARACTERS } from '../../data/characters.js?v=204';
+import { getSelectedCharacter } from '../../achievements.js?v=204';
+import { getWorldEntityDepth } from '../../utils.js?v=204';
 
 // Segundos en movimiento tras los que vuelve a salir el texto "¡Puesto fijo!" al activarse
 // (si solo se recoloca un poco, no se repite el texto cada vez).

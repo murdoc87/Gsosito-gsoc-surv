@@ -1,10 +1,10 @@
 // @ts-nocheck
 // Láser Táctico: arma inicial. Dispara al enemigo más cercano (uno por cada proyectil).
 // Evolución: Rayo Omega Solar (Láser MAX + Domo-Fish MAX). Consume el Domo-Fish.
-import Phaser from '../phaser.js?v=189';
-import { AudioSys } from '../audio.js?v=189';
-import { getWorldEntityDepth } from '../utils.js?v=189';
-import { getWeaponDamageMult } from './damage.js?v=189';
+import Phaser from '../phaser.js?v=204';
+import { AudioSys } from '../audio.js?v=204';
+import { getWorldEntityDepth } from '../utils.js?v=204';
+import { getWeaponDamageMult } from './damage.js?v=204';
 
 const ICON = '🔴';
 
@@ -112,6 +112,8 @@ export const LASER = {
     fusionRingOffset: 0
   }),
   isActive: (p) => Boolean(p.weapon?.enabled),
+  // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
+  amount: (p, n) => { p.weapon.projectileCount = (p.weapon.projectileCount || 1) + n; },
 
   upgrades: [
     {

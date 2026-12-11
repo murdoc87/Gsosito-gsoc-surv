@@ -41,6 +41,10 @@ export const ENEMY_TYPES = {
   // Personal de limpieza (turno de tarde): lento, aguanta algo y va fregando: deja un rastro de agua
   // que ralentiza al jugador (waterTrail, ver abajo y scenes/systems/waterTrail.js).
   cleaner:   { speed: 58, hp: 60, damage: 10, xp: 9, radius: 12, facingLeftByDefault: false, waterTrail: true },
+  // Caquita con patitas (turno de tarde; 12/12/2026, sustituye a la logística en sus oleadas): más
+  // blanda y algo más rápida que la logística, y de vez en cuando lanza barro que, si te da, te tapa la
+  // vista un momento (mudShot; scenes/systems/mud.js → MUD_SHOT).
+  poop:      { speed: 64, hp: 90, damage: 11, xp: 10, radius: 10, facingLeftByDefault: true, mudShot: true },
   // ANIMALES DE LA FINCA (turno de noche). Dibujos en img/Enemies/ (ENEMY_IMAGE_SPRITES, abajo); la
   // serpiente sigue con el gráfico generado en js/nightTextures.js.
   fox:       { speed: 86, hp: 11, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },   // zorro: como la rata

@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=189';
-import { AudioSys } from '../audio.js?v=189';
-import { HUD_BASE_DEPTH } from '../utils.js?v=189';
+import Phaser from '../phaser.js?v=204';
+import { AudioSys } from '../audio.js?v=204';
+import { HUD_BASE_DEPTH } from '../utils.js?v=204';
 
 const ICON = '📡';
 
@@ -103,6 +103,8 @@ export const COMM_LOSS = {
     commLoss: { enabled: false, level: 0, cooldown: 8, minTargets: 1, maxTargets: 2, stunDuration: 2.4, timer: 0 }
   }),
   isActive: (p) => Boolean(p.commLoss?.enabled),
+  // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
+  amount: (p, n) => { p.commLoss.maxTargets = Math.min(12, (p.commLoss.maxTargets || 2) + n); },
 
   upgrades: [
     {

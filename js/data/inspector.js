@@ -18,7 +18,8 @@ export const INSPECTOR = {
   // Parte de incidencia: abanico de hojas. Si una te toca, te cae un parte al azar.
   papers: { charge: 0.5, count: [5, 7], spread: [0.95, 1.25], speed: [170, 195], damageMult: 0.4, lifeMs: 3200 },
   // Sello DENEGADO: caen sobre círculos marcados; la marca que dejan ralentiza.
-  stamps: { count: [3, 5], radius: 44, warn: [1.15, 0.95], stagger: 0.18, damageMult: 0.9, markDuration: 5, markSlow: 0.55 },
+  // follow: durante esa fracción del aviso los círculos te siguen (tratan de caer en tu zona; 12/12/2026).
+  stamps: { count: [3, 5], radius: 44, warn: [1.15, 0.95], stagger: 0.18, damageMult: 0.9, markDuration: 5, markSlow: 0.55, follow: 0.5 },
   // Zona de protocolo: hay que estar dentro al acabar la cuenta atrás o te multa (daño + parte).
   protocol: { radius: [92, 72], countdown: 3, distance: [150, 230], fineDamageMult: 0.8 },
   // Auditoría: llama a su equipo, que entra en formación cortándote el paso.
@@ -31,10 +32,10 @@ export const INSPECTOR = {
 // Un botiquín los anula todos.
 export const PARTE_DURATION = 7;
 export const PARTES = {
-  uniforme: { name: 'Uniforme incorrecto', short: 'Uniforme', icon: '👕', effect: '-30% velocidad', speedMult: 0.7 },
-  retraso: { name: 'Retraso en el puesto', short: 'Retraso', icon: '⏰', effect: '-35% cadencia', fireRateMult: 0.65 },
-  registro: { name: 'Falta de registro', short: 'Registro', icon: '📝', effect: '-50% XP', xpMult: 0.5 },
-  fichaje: { name: 'Fichaje pendiente', short: 'Fichaje', icon: '🕒', effect: '+25% daño recibido', damageTakenMult: 1.25 }
+  uniforme: { name: 'Sin zapatos de seguridad', short: 'Zapatos', icon: '👕', effect: '-30% velocidad', speedMult: 0.7 },
+  retraso: { name: 'Retraso en el relevo', short: 'Relevo', icon: '⏰', effect: '-35% cadencia', fireRateMult: 0.65 },
+  registro: { name: 'Olvido de tarjeta', short: 'Tarjeta', icon: '📝', effect: '-50% XP', xpMult: 0.5 },
+  fichaje: { name: 'Fichaje erróneo', short: 'Fichaje', icon: '🕒', effect: '+25% daño recibido', damageTakenMult: 1.25 }
 };
 
 // Multiplicador total de un efecto (speedMult, fireRateMult, xpMult, damageTakenMult) según los

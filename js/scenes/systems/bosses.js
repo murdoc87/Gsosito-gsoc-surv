@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=189';
-import { AudioSys } from '../../audio.js?v=189';
-import { getWorldEntityDepth, getEnemyDepth, getDpr, getBossHpScale } from '../../utils.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { AudioSys } from '../../audio.js?v=204';
+import { getWorldEntityDepth, getEnemyDepth, getDpr, getBossHpScale } from '../../utils.js?v=204';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
@@ -46,32 +46,39 @@ const smoothstep = (k) => k * k * (3 - 2 * k);
 // spawnTolcrap('id') (o spawnEnemy(true, false, x, y, 1, { tolcrapVariant: 'id' })).
 //   hpMult      vida respecto a la base (2150 × dificultad del momento)
 //   scale       tamaño del sprite · tint: color (null = el normal)
-//   sawInterval segundos entre ataques de sierras pequeñas
-//   sawPattern  'cone': abanico de 3 sierras hacia el jugador · 'ring': pulso de ringCount sierras en
-//               todas las direcciones (cada pulso gira medio hueco, para que no salgan siempre igual)
-//   giantSaw    [mín, máx] segundos entre ataques de sierras gigantes
-//   giantCount  sierras gigantes por ataque · giantAim: 'player' (hacia ti, con algo de error) o
-//               'random' (direcciones al azar) · giantScale: tamaño de la sierra gigante
+//   ringCount   sierras de cada anillo (pulso en todas las direcciones; cada pulso gira medio hueco
+//               respecto al anterior, para que se pueda esquivar pasando por los huecos)
+//   sawInterval sin `burst`: segundos entre un anillo y el siguiente
+//   burst       opcional, ráfagas: { pulses, gap, rest }: `pulses` anillos separados `gap` s y luego
+//               `rest` s de descanso. Con probabilidad `giant.chance`, en lugar de los anillos dispara
+//               `giant.count` sierras gigantes (una cada `giant.gap` s, de tamaño `giant.scale` y a
+//               `giant.speed` px/s) apuntando a donde vas a estar (calcula tu trayectoria).
+//   (12/12/2026: antes abanico de 3 sierras + sierra gigante en el 1º pesaje, y anillos + 2 gigantes
+//   al azar en el 2º.)
 //   phase2      opcional: variante cuyos ataques, tinte y tamaño toma al bajar del 50 % de vida
 //               ("2º pesaje"; ver updateTolcrapPhase)
+// Frase del Tolcrap: de vez en cuando (cada `every` s, en cualquier fase).
+const TOLCRAP_QUIP = { every: [25, 40], say: '💬 ¡Joder, ya me he pasado de peso!' };
+
 export const TOLCRAP_VARIANTS = {
   // Turno de día (5:00): un solo Tolcrap. Con más del 50 % de vida es el 1º pesaje; por debajo pasa
   // al 2º pesaje (los ataques, el tinte rojizo y el tamaño de 'heavy'). Antes eran dos combates
   // (5:00 con vida 0.6 y 8:30 con 1.15); ahora uno solo con vida 0.55.
   normal: {
-    name: 'MINI BOSS · TOLCRAP 1º PESAJE', announce: '⚠️ TOLCRAP HA APARECIDO!',
+    name: 'MINI BOSS · TOLCRAP 1º PESAJE',
     // Vida 0.55 (antes 1.0 y luego 0.75): casi nadie lo tumbaba, y su cofre es el primero que puede
     // traer una evolución (simulaciones 4/12/2026).
     hpMult: 0.55, damage: 32, speed: 45, xp: 260, scale: 1, tint: null, phase2: 'heavy',
-    sawInterval: 3.2, sawPattern: 'cone', giantSaw: [3.0, 5.2], giantCount: 1, giantAim: 'player', giantScale: 2.15
+    ringCount: 12, sawInterval: 3.5
   },
   // 2º pesaje (la fase 2 del Tolcrap del día; también se puede lanzar solo desde el menú de pruebas).
   heavy: {
-    name: 'MINI BOSS · TOLCRAP 2º PESAJE', announce: '⚠️ ¡TOLCRAP HA REGRESADO!',
-    // Distinto del 1º: pulsos de sierras en todas direcciones y 2 sierras gigantes (más grandes) al
-    // azar, en lugar del abanico y la gigante apuntada.
-    hpMult: 1.15, damage: 38, speed: 45, xp: 200, scale: 1.15, tint: 0xf87171,
-    sawInterval: 2.4, sawPattern: 'ring', ringCount: 12, giantSaw: [2.2, 3.6], giantCount: 2, giantAim: 'random', giantScale: 2.6
+    name: 'MINI BOSS · TOLCRAP 2º PESAJE',
+    // Mismo tamaño que el 1º (solo cambia el tinte, rojizo): ráfagas de 3 anillos y, a veces, 3
+    // sierras gigantes que te buscan.
+    hpMult: 1.15, damage: 38, speed: 45, xp: 200, scale: 1, tint: 0xf87171,
+    ringCount: 12, burst: { pulses: 3, gap: 1.0, rest: 5 },
+    giant: { chance: 0.2, count: 3, gap: 1.0, scale: 3.2, speed: 210 }
   }
 };
 
@@ -85,7 +92,7 @@ export const BossMethods = {
     boss.setScale(v.scale);
     if (v.tint != null) boss.setTint(v.tint);
     this.syncTolcrapHitbox(boss, 'right');
-    const maxHp = Math.round(2150 * Math.max(1, diff) * v.hpMult);
+    const maxHp = Math.round(2150 * Math.max(1, diff) * v.hpMult * this.getShopMult('hp')); // × tienda (pressure.js)
 
     boss.setData('enemy', {
       name: v.name,
@@ -105,15 +112,13 @@ export const BossMethods = {
       turn: null,
       facingLeftByDefault: false,
       sawTimer: 1.4,
-      sawInterval: v.sawInterval,
-      sawPattern: v.sawPattern || 'cone',
+      sawInterval: v.sawInterval || 3.5,
       ringCount: v.ringCount || 12,
       ringOffset: 0,
-      giantSawTimer: 2.3,
-      giantSaw: v.giantSaw,
-      giantCount: v.giantCount || 1,
-      giantAim: v.giantAim || 'player',
-      giantScale: v.giantScale || 2.15,
+      burst: v.burst || null,   // ráfagas de anillos (2º pesaje)
+      giant: v.giant || null,   // sierras gigantes (2º pesaje)
+      volley: null,             // ráfaga en curso: { kind: 'ring'|'giant', n, t }
+      quipT: Phaser.Math.FloatBetween(...TOLCRAP_QUIP.every),
       orbCd: 0,
       phase2Variant: v.phase2 || null, // ver updateTolcrapPhase
       spawnedAt: this.elapsedTime // para el logro "Desguace exprés"
@@ -121,12 +126,12 @@ export const BossMethods = {
 
     this.lastHitBossSprite = boss;
     AudioSys.hordeAlert();
-    this.addFloatingText(this.player.x, this.player.y - 38, v.announce, '#facc15');
+    this.showBossWarning(); // sin texto de aviso (hud.js)
     return boss;
   },
 
   // Al bajar del 50 % de vida, el Tolcrap pasa a su 2º pesaje (TOLCRAP_VARIANTS[phase2]): nombre,
-  // daño, tinte rojizo, tamaño y ataques de esa variante. Se llama cada frame desde updateEnemies.
+  // daño, tinte rojizo y ataques de esa variante (sin texto: lo dicen la barra y el tinte). Se llama cada frame desde updateEnemies.
   updateTolcrapPhase(boss, eData) {
     if (!eData.phase2Variant || eData.hp > eData.maxHp * 0.5) return;
     const v = TOLCRAP_VARIANTS[eData.phase2Variant];
@@ -138,22 +143,18 @@ export const BossMethods = {
       tolcrapVariant: 'heavy',
       baseTint: v.tint,
       baseScale: v.scale,
-      sawInterval: v.sawInterval,
-      sawPattern: v.sawPattern || 'cone',
+      sawInterval: v.sawInterval || 3.5,
       ringCount: v.ringCount || 12,
-      giantSaw: v.giantSaw,
-      giantCount: v.giantCount || 1,
-      giantAim: v.giantAim || 'player',
-      giantScale: v.giantScale || 2.15,
-      sawTimer: 0.6,
-      giantSawTimer: 1.2,
+      burst: v.burst || null,
+      giant: v.giant || null,
+      volley: null,
+      sawTimer: 1.0,
       box: null // la caja de choque se recalcula con el nuevo tamaño
     });
     if (v.tint != null) boss.setTint(v.tint);
     this.cameras.main.flash(220, 255, 90, 90, false);
     this.cameras.main.shake(200, 0.008);
     AudioSys.hordeAlert();
-    this.bossSay(boss, '⚖️ ¡SEGUNDO PESAJE!', '#f87171');
   },
 
   getTolcrapBaseTexture() {
@@ -359,64 +360,91 @@ export const BossMethods = {
     this.syncTolcrapHitbox(boss, eData.facing);
   },
 
+  // Cada frame (desde updateEnemies): anillos de sierras, ráfagas, sierras gigantes y su frase.
+  updateTolcrapAttacks(boss, eData, dt) {
+    // De vez en cuando (no a menudo) se queja del peso.
+    eData.quipT -= dt;
+    if (eData.quipT <= 0) {
+      eData.quipT = Phaser.Math.FloatBetween(...TOLCRAP_QUIP.every);
+      this.bossSay(boss, TOLCRAP_QUIP.say, '#f87171');
+    }
+    const burst = eData.burst;
+    const vol = eData.volley;
+    if (vol) {
+      vol.t -= dt;
+      if (vol.t > 0) return;
+      const giant = vol.kind === 'giant';
+      if (giant) this.fireTolcrapGiantSaw(boss);
+      else this.fireTolcrapSaw(boss);
+      vol.n++;
+      const total = giant ? eData.giant.count : burst.pulses;
+      vol.t = giant ? eData.giant.gap : burst.gap;
+      if (vol.n >= total) {
+        eData.volley = null;
+        eData.sawTimer = burst.rest;
+      }
+      return;
+    }
+    eData.sawTimer -= dt;
+    if (eData.sawTimer > 0) return;
+    if (burst) {
+      // Ráfaga: anillos, o (pocas veces) sierras gigantes.
+      const kind = eData.giant && Math.random() < eData.giant.chance ? 'giant' : 'ring';
+      eData.volley = { kind, n: 0, t: 0 };
+      return;
+    }
+    eData.sawTimer = eData.sawInterval;
+    this.fireTolcrapSaw(boss);
+  },
+
+  // Un anillo de ringCount sierras en todas direcciones. Cada uno sale girado medio hueco respecto
+  // al anterior (se esquivan pasando por los huecos).
   fireTolcrapSaw(boss) {
     if (!boss || !boss.active || !this.player || !this.player.active) return;
     const eData = boss.getData('enemy');
     const sawDmg = Math.max(12, Math.round((eData?.damage || 30) * 0.65));
     const speed = 245;
-    // 'cone': abanico de 3 hacia el jugador · 'ring': pulso en todas las direcciones.
-    const ring = eData?.sawPattern === 'ring';
-    const count = ring ? Math.max(4, eData.ringCount || 12) : 3;
-    const spread = ring ? (Math.PI * 2) / count : 0.22;
-    let baseAngle;
-    if (ring) {
-      baseAngle = eData.ringOffset || 0;
-      eData.ringOffset = baseAngle + spread / 2; // el siguiente pulso sale por los huecos de este
-    } else {
-      baseAngle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
-    }
-
+    const count = Math.max(4, eData.ringCount || 12);
+    const spread = (Math.PI * 2) / count;
+    const baseAngle = eData.ringOffset || 0;
+    eData.ringOffset = baseAngle + spread / 2;
     for (let i = 0; i < count; i++) {
-      const angle = ring ? baseAngle + i * spread : baseAngle + (i - (count - 1) / 2) * spread;
-      const spawnX = boss.x + Math.cos(angle) * 24;
-      const spawnY = boss.y + Math.sin(angle) * 24;
-
-      this.spawnEnemyProjectile(spawnX, spawnY, 'tolcrap_saw', angle, speed, sawDmg, 3400, {
+      const angle = baseAngle + i * spread;
+      this.spawnEnemyProjectile(boss.x + Math.cos(angle) * 24, boss.y + Math.sin(angle) * 24, 'tolcrap_saw', angle, speed, sawDmg, 3400, {
         depth: getEnemyDepth(boss, true) + 2,
         bodyCircle: [9, 2, 2],
         angularVelocity: 580
       });
     }
-
     AudioSys.sawShoot();
   },
 
+  // Una sierra gigante hacia donde VAS A ESTAR: tu posición + tu velocidad × lo que tarda en llegar
+  // (se recalcula dos veces para afinar).
   fireTolcrapGiantSaw(boss) {
     if (!boss || !boss.active || !this.player || !this.player.active) return;
     const eData = boss.getData('enemy');
+    const G = eData.giant;
     const giantDmg = Math.max(20, Math.round((eData?.damage || 32) * 1.05));
-    const count = Math.max(1, eData?.giantCount || 1);
-    const scale = eData?.giantScale || 2.15;
-    const toPlayer = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
-    // Al azar: la segunda sale como mínimo a 60° de la primera (para que no vayan juntas).
-    const first = Math.random() * Math.PI * 2;
-
-    for (let i = 0; i < count; i++) {
-      const angle = eData?.giantAim === 'random'
-        ? first + i * (Math.PI / 3 + Math.random() * (Math.PI * 4 / 3))
-        : toPlayer + (Math.random() - 0.5) * 0.75;
-      const speed = Phaser.Math.Between(185, 225);
-      const spawnX = boss.x + Math.cos(angle) * 28;
-      const spawnY = boss.y + Math.sin(angle) * 28;
-      this.spawnEnemyProjectile(spawnX, spawnY, 'tolcrap_saw', angle, speed, giantDmg, 4200, {
-        depth: getEnemyDepth(boss, true) + 3,
-        scale,
-        tint: 0xfca5a5,
-        bodyCircle: [10, 1, 1],
-        angularVelocity: 420
-      });
+    const sx = boss.x;
+    const sy = boss.y;
+    const vx = this.player.body?.velocity.x || 0;
+    const vy = this.player.body?.velocity.y || 0;
+    let tx = this.player.x;
+    let ty = this.player.y;
+    for (let k = 0; k < 2; k++) {
+      const tFly = Math.hypot(tx - sx, ty - sy) / G.speed;
+      tx = this.player.x + vx * tFly;
+      ty = this.player.y + vy * tFly;
     }
-
+    const angle = Math.atan2(ty - sy, tx - sx);
+    this.spawnEnemyProjectile(sx + Math.cos(angle) * 28, sy + Math.sin(angle) * 28, 'tolcrap_saw', angle, G.speed, giantDmg, 4600, {
+      depth: getEnemyDepth(boss, true) + 3,
+      scale: G.scale,
+      tint: 0xfca5a5,
+      bodyCircle: [10, 1, 1],
+      angularVelocity: 420
+    });
     AudioSys.sawShoot();
   },
 
@@ -492,7 +520,8 @@ export const BossMethods = {
 
     AudioSys.portalOpen();
     this.cameras.main.flash(320, 250, 204, 21, false);
-    this.addFloatingText(this.player.x, this.player.y - 44, text || '🏆 ¡INSPECCIÓN SUPERADA! RECOGE EL COFRE Y CRUZA LA PUERTA', '#facc15');
+    // Aviso de victoria del jefe (victoryText); sin texto (Chicote), ninguno.
+    if (text) this.addFloatingText(this.player.x, this.player.y - 44, text, '#facc15');
     if (this.clearShiftBossEffects) this.clearShiftBossEffects();
   },
 

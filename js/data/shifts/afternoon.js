@@ -21,16 +21,18 @@ export const AFTERNOON_SHIFT = {
   toughness: { from: 150, to: 300, hpMult: 1.4, damageMult: 1.25, power: { from: 480, ramp: 240, hp: 0.8, damage: 0.25 } },
 
   waves: [
+    // 12/12/2026: cada tipo nuevo llega más espaciado (antes uno cada ~1 min); la cantidad (min/every)
+    // sigue subiendo con el tiempo como antes: solo la variedad llega más despacio.
     // Ratas de siempre (mutantRat): con el dibujo de rat.png o el de rat_1.png al azar (data/enemies.js).
-    { until: 75, min: 15, every: 0.8, mix: { mutantRat: 1 } },                                              // 0:00 solo ratas
-    { until: 150, min: 25, every: 0.7, mix: { mutantRat: 4, rat2: 3, cleaner: 3 } },                         // 1:15 + ratas de la nave y limpieza
-    { until: 225, min: 35, every: 0.6, mix: { mutantRat: 2, rat2: 3, cleaner: 3, eagle: 3 } },               // 2:30 + águilas
-    { until: 300, min: 45, every: 0.55, mix: { mutantRat: 1, rat2: 3, cleaner: 2, eagle: 3, thief: 3 } }, // 3:45 + ladrones (1ª horda)
-    { until: 410, min: 60, every: 0.5, mix: { rat2: 2, cleaner: 2, eagle: 3, thief: 3, logistics: 3 } },    // 5:00 + logística (ya solo las de la nave)
-    { until: 525, min: 75, every: 0.45, mix: { cleaner: 2, eagle: 2, thief: 3, logistics: 3, forklift: 1 } },  // 6:50 + carretillas
-    { until: 640, min: 88, every: 0.4, mix: { cleaner: 2, thief: 2, logistics: 3, forklift: 3, foreman: 3 } }, // 8:45 + capataces
-    { until: 750, min: 100, every: 0.38, mix: { cleaner: 1, eagle: 1, logistics: 2, forklift: 3, foreman: 3, execSuit: 3 } }, // 10:40 + trajeados
-    { until: Infinity, min: 110, every: 0.35, mix: { cleaner: 1, eagle: 2, forklift: 3, foreman: 3, execSuit: 4 } } // 12:30 los más duros
+    { until: 90, min: 17, every: 0.8, mix: { mutantRat: 1 } },                                              // 0:00 solo ratas
+    { until: 180, min: 28, every: 0.7, mix: { mutantRat: 4, rat2: 3 } },                                      // 1:30 + ratas de la nave
+    { until: 270, min: 40, every: 0.6, mix: { mutantRat: 3, rat2: 3, cleaner: 3 } },                           // 3:00 + limpieza (1ª horda)
+    { until: 360, min: 53, every: 0.55, mix: { mutantRat: 1, rat2: 3, cleaner: 2, eagle: 3 } },                // 4:30 + águilas
+    { until: 450, min: 65, every: 0.5, mix: { rat2: 2, cleaner: 2, eagle: 3, thief: 3 } },                     // 6:00 + ladrones
+    { until: 540, min: 77, every: 0.45, mix: { rat2: 1, cleaner: 2, eagle: 2, thief: 3, poop: 3 } },      // 7:30 + caquitas (lanzan barro)
+    { until: 630, min: 88, every: 0.41, mix: { cleaner: 2, eagle: 2, thief: 3, poop: 3, forklift: 1 } },  // 9:00 + carretillas
+    { until: 720, min: 98, every: 0.38, mix: { cleaner: 2, thief: 2, poop: 3, forklift: 3, foreman: 3 } }, // 10:30 + capataces
+    { until: Infinity, min: 110, every: 0.35, mix: { cleaner: 1, eagle: 1, poop: 2, forklift: 3, foreman: 3, execSuit: 3 } } // 12:00 + trajeados
   ],
 
   // Estructura en tres tercios de 5 minutos, cada uno cerrado por un jefe (data/shiftBosses.js),

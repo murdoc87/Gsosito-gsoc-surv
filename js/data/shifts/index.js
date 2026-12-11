@@ -43,6 +43,8 @@
 //              (segundos), vida × (1 + hp × equipo) y daño × (1 + damage × equipo), entrando poco a
 //              poco en `ramp` s. equipo (0-1) = getPlayerPower (systems/pressure.js): niveles de armas,
 //              pasivas y EVOs. Puede ir solo: { power: {...} }.
+//              Además, desde el principio, un extra según lo comprado en la TIENDA (data/shop.js →
+//              SHOP_TOUGHNESS, systems/pressure.js → getShopMult), igual en todos los turnos.
 //              (Hasta el 11/12/2026 era `late`: +X % por minuto, multiplicado por el equipo. Al final de
 //              la noche los enemigos tenían ~×4-6 de vida: muro de tractores. Ahora no sube con el
 //              tiempo; la dificultad del tiempo la llevan qué enemigos salen y cuántos.)
@@ -60,10 +62,10 @@
 //  1. Copia day.js a miTurno.js y cámbialo.
 //  2. Impórtalo aquí y añádelo a SHIFTS con el mismo id que tiene en data/levels.js.
 //  3. Ejecuta `npm run bump`.
-import { DAY_SHIFT } from './day.js?v=189';
-import { AFTERNOON_SHIFT } from './afternoon.js?v=189';
-import { NIGHT_SHIFT } from './night.js?v=189';
-import { DEFAULT_LEVEL_ID } from '../levels.js?v=189';
+import { DAY_SHIFT } from './day.js?v=204';
+import { AFTERNOON_SHIFT } from './afternoon.js?v=204';
+import { NIGHT_SHIFT } from './night.js?v=204';
+import { DEFAULT_LEVEL_ID } from '../levels.js?v=204';
 
 export const SHIFTS = {
   day: DAY_SHIFT,

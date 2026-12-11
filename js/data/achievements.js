@@ -21,7 +21,7 @@
 //             hasta conseguirlo (y su arma de la tienda, como "???": data/weaponShop.js).
 //
 // Estadísticas de s.life disponibles:
-//   runs, wins (derrotas = runs − wins: solo cuentan los turnos ganados o perdidos, no los abandonados), kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, thiefNight, logistics,
+//   runs, wins (derrotas = runs − wins: solo cuentan los turnos ganados o perdidos, no los abandonados), kills, killsByType.<tipo> (catOrange, catGray, mutantRat, rat1, rat2, crow, eagle, thief, thiefNight, logistics, poop,
 //   foreman, execSuit, forklift, cleaner, fox, boar, deer, vulture, shroom, tractor, snake), goldenKills, bossKills, revives, goldenTickets, popupsClosed,
 //   popupFastest (segundos, null si ninguno), evacClean (evacuaciones esquivadas), evacCleanWins
 //   (turnos completados con alguna evacuación y sin que te golpee ninguna), tolcrapFast, corruptDefeated,
@@ -287,8 +287,8 @@ export const ACHIEVEMENTS = [
     reward: { chapas: 20 }
   },
   {
-    id: 'evo_cafe_cigarro', category: 'armamento', icon: '🚬',
-    name: '...muñeco de barro', desc: 'Consigue Café y cigarro... (Torreta + Cafeína).',
+    id: 'evo_cafe_cigarro', category: 'armamento', icon: '💎',
+    name: 'Diamantes en bruto', desc: 'Consigue Ejército Esquirlado (Torreta + Cafeína).',
     target: 1, progress: (s) => (s.life.evolutions.cafe_cigarro ? 1 : 0),
     reward: { chapas: 20 }
   },

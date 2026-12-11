@@ -12,7 +12,8 @@
 //     sala estallan) y "Revisar grabación" (tu recorrido de 2 s estalla al revés).
 //   · Animación: glitches (copias de color que se separan), el ojo de la cámara brilla y cada
 //     ataque tiene su gesto (flota, retrocede, coge impulso, se inclina...).
-//   · Con el 50 % de vida entra en SOBRECARGA: escudo breve, onda que empuja, ataques más rápidos y
+//   · Con el 50 % de vida entra en SOBRECARGA: escudo (−75 % de daño mientras se transforma y −5 %
+//     el resto de la fase 2, OVERLOAD_SHIELD), onda que empuja, ataques más rápidos y
 //     densos y un ataque nuevo (Barrido de cortafuegos).
 //   · Pérdida de comunicación solo le aturde 1,2 s y luego es inmune un rato (si no, se le podía
 //     tener aturdido siempre). Aturdirle cancela el ataque que esté preparando.
@@ -21,11 +22,11 @@
 //
 // Separación lógica / dibujo: updateCorruptOperatorAI() (desde updateEnemies) solo decide y mueve;
 // updateCorruptRoom() (desde update(), después) dibuja avisos, auras y efectos y avanza las runas.
-import Phaser from '../../phaser.js?v=189';
-import { AudioSys } from '../../audio.js?v=189';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=189';
-import { removeDomElement } from '../../dom.js?v=189';
-import { checkOrientation } from '../../orientation.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { AudioSys } from '../../audio.js?v=204';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=204';
+import { removeDomElement } from '../../dom.js?v=204';
+import { checkOrientation } from '../../orientation.js?v=204';
 
 // Capas de efectos: el suelo va por debajo de todo lo del mundo; el aire, por encima de los
 // personajes pero por debajo de los textos flotantes (getWorldEntityDepth(y, 11000)).
@@ -68,6 +69,7 @@ const SAY = {
   loop: ['🔁 REVISAR GRABACIÓN', '#67e8f9']
 };
 const STUN_DURATION = 1.2;
+const OVERLOAD_SHIELD = 0.95; // daño recibido en la fase 2 (escudo de la sobrecarga: −5 %)
 
 // Gráfico: img/Bosses/corrupt_operator.png con 3 poses (frente, lado, espaldas; ver
 // registerCorruptOperatorFrames en SurvivorScene.js). La pose de lado del dibujo mira a la derecha.
@@ -122,7 +124,7 @@ export const CorruptOperatorMethods = {
     const boss = this.enemies.create(bx, by, texKey, hasPoses ? 'front' : undefined)
       .setDepth(getEnemyDepth({ y: by }, true));
 
-    const maxHp = Math.round(BOSS_BASE_HP * Math.max(1, diff));
+    const maxHp = Math.round(BOSS_BASE_HP * Math.max(1, diff) * this.getShopMult('hp')); // × tienda (pressure.js)
 
     boss.setData('enemy', {
       name: 'OPERADOR CORRUPTO',
@@ -163,7 +165,7 @@ export const CorruptOperatorMethods = {
     });
     this.ensureCorruptFxGraphics();
     this.corruptBurst(bx, by, PURPLE, { rings: 2, sparks: 18, radius: 70 });
-    this.addFloatingText(this.player.x, this.player.y - 36, '⚠️ SALA CRA BLANCA · OPERADOR CORRUPTO', '#c084fc');
+    this.showBossWarning(); // sin texto de aviso (hud.js)
   },
 
   ensureCorruptFxGraphics() {
@@ -604,7 +606,8 @@ export const CorruptOperatorMethods = {
       case 'overload': {
         boss.setVelocity(0, 0);
         if (act.t >= act.dur) {
-          eData.damageTakenMult = null;
+          // Escudo de la sobrecarga: −5 % de daño recibido toda la fase 2 (drawCorruptAura lo dibuja).
+          eData.damageTakenMult = OVERLOAD_SHIELD;
           this.endCorruptAction(boss, eData, 0.6);
         }
         break;
@@ -937,7 +940,6 @@ export const CorruptOperatorMethods = {
     this.cameras.main.flash(380, 239, 68, 68, false);
     this.cameras.main.shake(420, 0.018);
     AudioSys.corruptPhase();
-    this.bossSay(boss, '⚠️ ¡SOBRECARGA DEL SISTEMA!', '#ef4444');
   },
 
   // Onda de choque instantánea: daña si el jugador está dentro y deja efectos.
@@ -1062,6 +1064,21 @@ export const CorruptOperatorMethods = {
     gg.fillEllipse(fx, fy, 86 + pulse * 10, 30 + pulse * 4);
     gg.fillStyle(0x090d14, 0.45 * alpha);
     gg.fillEllipse(fx, fy, 50, 16);
+
+    // Escudo de la sobrecarga (fase 2): hexágono rojo tenue que late y gira a su alrededor.
+    if (p2) {
+      const cy = boss.y - boss.displayHeight * 0.05;
+      const R = Math.max(boss.displayWidth, boss.displayHeight) * 0.55 + pulse * 3;
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = T * 0.6 + (i * Math.PI) / 3;
+        pts.push({ x: fx + Math.cos(a) * R, y: cy + Math.sin(a) * R * 0.92 });
+      }
+      ag.fillStyle(RED, (0.05 + pulse * 0.04) * alpha);
+      ag.fillPoints(pts, true);
+      ag.lineStyle(2, 0xfca5a5, (0.35 + pulse * 0.25) * alpha);
+      ag.strokePoints(pts, true, true);
+    }
 
     // Tres arcos que giran a sus pies (como un círculo de invocación).
     gg.lineStyle(2, p2 ? 0xfca5a5 : LILAC, 0.75 * alpha);

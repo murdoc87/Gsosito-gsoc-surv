@@ -6,8 +6,8 @@
 // Los avisos que no dice el jefe (partes, multas, "¡PROTOCOLO CUMPLIDO!"...) siguen siendo textos
 // flotantes normales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=189';
-import { HUD_BASE_DEPTH, getDpr } from '../../utils.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { HUD_BASE_DEPTH, getDpr } from '../../utils.js?v=204';
 
 const SHOW_TIME = 2.2;   // segundos que se ve el bocadillo
 const FADE_TIME = 0.3;   // segundos que tarda en desaparecer (dentro de SHOW_TIME)

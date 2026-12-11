@@ -8,9 +8,9 @@
 // camina el jugador queda un rastro de fuego que quema a los enemigos y se va apagando, y si se queda
 // quieto, brota cada poco un anillo de llamas a su alrededor.
 // Gráfico: texturas 'pci_flame_0' / 'pci_flame_1' generadas en js/textures.js.
-import { AudioSys } from '../audio.js?v=189';
-import { getWorldEntityDepth } from '../utils.js?v=189';
-import { getWeaponDamageMult } from './damage.js?v=189';
+import { AudioSys } from '../audio.js?v=204';
+import { getWorldEntityDepth } from '../utils.js?v=204';
+import { getWeaponDamageMult } from './damage.js?v=204';
 
 const ICON = '🚨';
 
@@ -109,6 +109,8 @@ export const PCI_WEAPON = {
     pci: { enabled: false, damage: 6, burn: 2, cooldown: 3.0, range: 150, flames: 1, radius: 24, life: 3, timer: 0 }
   }),
   isActive: (p) => Boolean(p.pci?.enabled),
+  // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
+  amount: (p, n) => { p.pci.flames = (p.pci.flames || 1) + n; },
 
   upgrades: [
     {

@@ -9,12 +9,12 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=189';
-import { AudioSys } from '../../audio.js?v=189';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=189';
-import { STAR_KEYS } from '../../nightTextures.js?v=189';
-import { getShiftToughness } from '../../data/shifts/index.js?v=189';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { AudioSys } from '../../audio.js?v=204';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=204';
+import { STAR_KEYS } from '../../nightTextures.js?v=204';
+import { getShiftToughness } from '../../data/shifts/index.js?v=204';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=204';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -22,9 +22,16 @@ const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los pe
 const OVER_DEPTH = getWorldEntityDepth(WORLD_Y_SPAN, 20000);
 const SHOCK_COLOR = 0xfacc15; // descarga del Técnico de limpieza
 const TAU = Math.PI * 2;
+// Tinte de la fase 2 (rojo suave). mixTint: lo combina con el tinte propio del jefe (multiplica).
+const PHASE2_TINT = 0xffc4c4;
+const mixTint = (a, b) => {
+  if (a == null) return b;
+  const m = (sh) => Math.round((((a >> sh) & 255) * ((b >> sh) & 255)) / 255);
+  return (m(16) << 16) | (m(8) << 8) | m(0);
+};
 const SCRAP_KEYS = ['scrap_nut', 'scrap_bolt', 'scrap_gear', 'scrap_plate', 'scrap_hubcap'];
 // Ataques de embestida: el jefe se mueve durante el ataque (no se le para al empezar).
-const CHARGES = new Set(['bull', 'lunge', 'gore', 'sketch', 'rampage']);
+const CHARGES = new Set(['bull', 'lunge', 'gore', 'rampage']);
 // Colores del Bote de pintura (El Ciervan Gogh).
 const FILL_COLORS = [0x3b82f6, 0xfacc15, 0xef4444, 0x22c55e, 0xec4899];
 // Salida por la puerta roja (jefe final de la noche): segundos que tarda y px que baja.
@@ -81,7 +88,7 @@ export const ShiftBossMethods = {
       boss.body.setCircle(r, boss.width / 2 - r, boss.height - 2 * r - 4);
       boss.setScale(cfg.scale || 1);
     }
-    const maxHp = Math.round(cfg.baseHp * (cfg.hpMult || 1) * Math.max(1, diff));
+    const maxHp = Math.round(cfg.baseHp * (cfg.hpMult || 1) * Math.max(1, diff) * this.getShopMult('hp')); // × tienda (pressure.js)
     // Dureza del turno: a los jefes solo se les sube el daño.
     const bossDamage = Math.round(cfg.damage * getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0).damage);
     boss.setData('enemy', {
@@ -144,7 +151,8 @@ export const ShiftBossMethods = {
     if (cfg.final && !opts.keepClean) this._finalBossClean = true;
     this.lastHitBossSprite = boss;
     AudioSys.hordeAlert();
-    if (!opts.quiet) this.addFloatingText(this.player.x, this.player.y - 38, opts.announce || cfg.announce, '#facc15');
+    // Sin texto de aviso: señal parpadeante debajo del reloj (hud.js → showBossWarning).
+    if (!opts.quiet) this.showBossWarning();
     return boss;
   },
 
@@ -152,7 +160,7 @@ export const ShiftBossMethods = {
   // con el reloj de la partida) y quedan enlazados (eData.duoPartner).
   spawnShiftBossDuo(id, partnerId, x, y, opts = {}) {
     this.ensureShiftBossFx();
-    const first = this.spawnShiftBoss(partnerId, x, y, { ...opts, announce: SHIFT_BOSSES[id]?.duoAnnounce });
+    const first = this.spawnShiftBoss(partnerId, x, y, opts);
     // duoIndex: orden fijo de las barras de vida (la del primero, abajo).
     const link = (second) => {
       if (!first || !second) return;
@@ -191,8 +199,7 @@ export const ShiftBossMethods = {
   // empodera.
   onDuoBossDefeated(x, y, eData) {
     const xpDrop = this.rollXpTierDrop(eData);
-    const gem = this.gems.create(x, y, 'bolt').setDepth(getWorldEntityDepth(y, -5)).setTint(xpDrop.tint).setScale(xpDrop.scale);
-    gem.setData('gem', { type: 'xp_tier', tier: xpDrop.tier, value: xpDrop.value });
+    this.spawnXpGem(x, y, xpDrop);
     this.cameras.main.shake(260, 0.01);
     this._sb.rings.push({ x, y, r0: 10, r1: 120, t: 0, dur: 0.5, color: eData.auraColor ?? 0xa855f7 });
     const partner = eData.duoPartner;
@@ -306,13 +313,16 @@ export const ShiftBossMethods = {
     ai.gap = 0.8;
   },
 
-  // La Seta Madre vuelve a salir (en x, y si se da): visible, con cuerpo y se le puede dañar.
+  // La Seta Madre vuelve a salir (con su cuerpo en x, y si se da): visible, con cuerpo y se le
+  // puede dañar. Con dibujo (marioneta) el sprite sigue invisible: se ve la marioneta, que copia su alpha.
   unburrowShiftBoss(boss, eData, x = null, y = null) {
     this.tweens.killTweensOf(boss);
-    boss.setAlpha(1).setVisible(true);
+    boss.setAlpha(1).setVisible(!eData.puppet);
     if (boss.body) {
       boss.body.enable = true;
-      if (x != null) boss.body.reset(x, y);
+      // El cuerpo (círculo de colisión) no está en el centro del sprite: se coloca el cuerpo en x, y.
+      const off = boss.body.center.y - boss.y;
+      if (x != null) boss.body.reset(x, y - off);
     }
     eData.burrowT = 0;
   },
@@ -338,7 +348,9 @@ export const ShiftBossMethods = {
       ai.phase = 2;
       eData.speed = pick(cfg.speed, 1);
       this.cameras.main.flash(220, 255, 80, 80, false);
-      this.bossSay(boss, '🔥 ¡SE HA CABREADO!', '#f87171');
+      // Fase 2: ligero tinte rojo (sin texto; la barra de vida ya lo indica). La marioneta lo copia.
+      eData.baseTint = mixTint(cfg.tint, PHASE2_TINT);
+      if (!(eData.hitFlashTimer > 0)) this.restoreEnemyTint(boss);
     }
     const ph = ai.phase === 2 ? 1 : 0;
     const px = this.player.x;
@@ -370,20 +382,28 @@ export const ShiftBossMethods = {
       }
       ai.gap -= dt;
       if (ai.gap <= 0 && dist < 560) {
-        const list = emp ? emp.rotation : cfg.rotation[ph];
+        const list = emp ? emp.rotation : cfg.rotation?.[ph];
+        // Siguiente ataque: por frecuencia (cfg.weights, sorteo con pesos) o en orden (rotation).
+        const nextAttack = () => {
+          const w = !emp && cfg.weights?.[ph];
+          if (!w) return list[ai.index++ % list.length];
+          let r = Math.random() * Object.values(w).reduce((s, v) => s + v, 0);
+          for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+          return Object.keys(w)[0];
+        };
         let type;
         // Ataque raro (cfg.rare) cuando le toca; si no, el siguiente de la rotación.
         const rareDue = rare && this.elapsedTime >= (ai.rareAt ??= this.elapsedTime + rare.first);
         // minMissing: si aún no le falta tanta vida, lo deja para dentro de unos segundos.
         if (rareDue && rare.minMissing && eData.hp > eData.maxHp * (1 - rare.minMissing)) {
           ai.rareAt = this.elapsedTime + 4;
-          type = list[ai.index++ % list.length];
+          type = nextAttack();
         } else if (rareDue) {
           type = rare.type;
           const [mn, mx] = pick(rare.every, ph);
           ai.rareAt = this.elapsedTime + Phaser.Math.FloatBetween(mn, mx);
         } else {
-          type = list[ai.index++ % list.length];
+          type = nextAttack();
         }
         ai.action = { type, t: 0, step: 0, aim: Math.atan2(dy, dx) };
         boss.setVelocity(0, 0);
@@ -398,6 +418,7 @@ export const ShiftBossMethods = {
     ai.moving = moving;
     if (eData.puppet) {
       if (cfg.waterTrail) this.dropWaterTrail(boss, eData, cfg.sprite.footY ?? cfg.footY * eData.scale, this.shiftTrailOpts(cfg));
+      if (cfg.sporeTrail && moving && !(eData.burrowT > 0)) this.dropSpores(boss, eData, dt);
       return;
     }
     ai.walkT += dt * (moving ? 9 : 2);
@@ -471,18 +492,6 @@ export const ShiftBossMethods = {
           }
         }
         AudioSys.voceoPulse();
-        return end();
-      }
-      case 'splash': {
-        const c = cfg.splash;
-        const n = between(c.count, ph);
-        const warn = pick(c.warn, ph);
-        for (let i = 0; i < n; i++) {
-          const ang = Math.random() * TAU;
-          const d = i === 0 ? 0 : 40 + Math.random() * c.spread;
-          this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 14 + Math.sin(ang) * d, radius: 28, warn: warn + i * 0.08, color: 0x60a5fa, owner: null, damage: 0, puddle: true });
-        }
-        this.bossSay(boss, '🪣 ¡CUBO VA!', '#93c5fd');
         return end();
       }
       case 'bucket': {
@@ -587,7 +596,7 @@ export const ShiftBossMethods = {
         const keys = c.keys || SCRAP_KEYS;
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, c.say || '🔘 ¡DALE AL BOTONCITO!!', '#fbbf24');
+          this.bossSay(boss, c.say, '#fbbf24');
         }
         this.drawChargeRing(boss, a.t / c.charge, 0xf59e0b, sc);
         if (a.t < c.charge) return;
@@ -608,7 +617,8 @@ export const ShiftBossMethods = {
       // cashrain (Director de UNION, ¡Bonus para nadie!): el fajo de billetes.
       case 'bombs':
       case 'desk':
-      case 'cashrain': {
+      case 'cashrain':
+      case 'pencils': {
         // ¡VIVA ESPAÑA!: áreas rojas que parpadean y, a los 3 s, bombas con la bandera.
         const c = cfg[a.type];
         if (a.step === 0) {
@@ -621,13 +631,13 @@ export const ShiftBossMethods = {
             const y = this.player.y + 12 + Math.sin(ang) * d;
             const img = this.add.image(x, y, c.tex || 'flag_bomb').setScale(c.texScale ?? (c.tex ? 2.4 : 1.6)).setVisible(false).setDepth(AIR_DEPTH - 2);
             this.addShiftTelegraph({
-              kind: 'circle', x, y, radius: c.radius, warn: c.warn + i * c.stagger, color: c.color ?? 0xdc2626, owner: null,
-              damage: dmg(c.damageMult), source: src, blink: true, bomb: { img, fall: c.fall, rings: c.rings, burst: c.burst }, linger
+              kind: 'circle', x, y, radius: c.radius, warn: c.warn + i * c.stagger, color: c.color ?? 0xdc2626, owner: null, stripes: c.stripes,
+              damage: dmg(c.damageMult), source: src, blink: true, bomb: { img, fall: c.fall, rings: c.rings, burst: c.burst, soft: c.soft }, linger
             });
           }
-          this.bossSay(boss, c.say || '🇪🇸 ¡VIVA ESPAÑA!', '#facc15');
+          this.bossSay(boss, c.say, '#facc15');
           if (eData.puppet) this.puppetPop(eData);
-          AudioSys.evacuationSiren();
+          if (c.soft) AudioSys.paperThrow(); else AudioSys.evacuationSiren();
         }
         if (a.t < 0.6) return;
         return end();
@@ -653,7 +663,7 @@ export const ShiftBossMethods = {
           a.step = 2;
           a.t = 0;
           eData.damage = dmg(c.damageMult);
-          this.bossSay(boss, c.say || '🐂 ¡EH, TORO!!', '#f87171');
+          this.bossSay(boss, c.say, '#f87171');
           AudioSys.corruptDash();
         }
         boss.setVelocity(Math.cos(a.aim) * c.speed, Math.sin(a.aim) * c.speed);
@@ -669,7 +679,7 @@ export const ShiftBossMethods = {
         const keys = c.keys || SCRAP_KEYS;
         const pulses = (emp && emp.layoffPulses) || c.pulses; // más anillos al quedarse solo
         this.drawChargeRing(boss, a.t / c.charge, c.color ?? 0xdc2626, sc);
-        if (a.step === 0 && a.t >= c.charge) { a.step = 1; this.bossSay(boss, c.say || '🇪🇸 ¡VIVA LA CHATARRA!', '#facc15'); }
+        if (a.step === 0 && a.t >= c.charge) { a.step = 1; this.bossSay(boss, c.say, '#facc15'); }
         const fired = a.step - 1;
         if (a.step >= 1 && fired < pulses && a.t >= c.charge + fired * c.gap) {
           const off = fired * (Math.PI / c.count);
@@ -698,10 +708,13 @@ export const ShiftBossMethods = {
           if (c.beam != null && eData.puppet) this.puppetPop(eData);
           const n = (a.type === 'glare' && emp?.glareCount) || between(c.count, ph); // glareCount: abanico al quedarse solo
           const spread = pick(c.spread, ph);
-          const base = toPlayer();
+          // Sale de las gafas (beam) o de sus pies, y apunta a tus pies desde ahí (antes, paralelo a la
+          // línea entre centros: el destello pasaba por encima de ti).
+          const oy = boss.y + (c.beam != null ? -18 * sc : 10);
+          const base = Math.atan2(this.player.y + 12 - oy, this.player.x - boss.x);
           for (let i = 0; i < n; i++) {
             const aim = base + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0);
-            this.addShiftTelegraph({ kind: 'line', x: boss.x, y: boss.y + (c.beam != null ? -18 * sc : 10), aim, length: c.length, width: c.width, warn, color: c.color ?? 0xfacc15, owner: boss, damage: dmg(c.damageMult), source: src, zap: c.beam == null, beam: c.beam });
+            this.addShiftTelegraph({ kind: 'line', x: boss.x, y: oy, aim, length: c.length, width: c.width, warn, color: c.color ?? 0xfacc15, owner: boss, damage: dmg(c.damageMult), source: src, zap: c.beam == null, beam: c.beam, dazzle: c.dazzle });
           }
         }
         if (a.t < warn + 0.2) return;
@@ -780,7 +793,7 @@ export const ShiftBossMethods = {
             const d = i === 0 ? 0 : 30 + Math.random() * c.spread;
             this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d, radius: c.radius, warn: warn + i * c.stagger, color: 0xef4444, owner: null, damage: dmg(c.damageMult), source: src, tool: true });
           }
-          this.bossSay(boss, '🔧 ¡ORDEN DE TRABAJO!', '#fca5a5');
+          this.bossSay(boss, c.say, '#fca5a5');
         }
         if (a.t < 0.5) return;
         return end();
@@ -791,7 +804,7 @@ export const ShiftBossMethods = {
         const c = cfg[a.type] || cfg.summon;
         if (a.step === 0) {
           a.step = 1;
-          this.bossSay(boss, c.say || '📣 ¡EMPRESA MANTENEDORA!', '#f87171');
+          this.bossSay(boss, c.say, '#f87171');
           this.cameras.main.shake(180, 0.006);
           AudioSys.hordeAlert();
         }
@@ -807,14 +820,28 @@ export const ShiftBossMethods = {
         if (eData.puppet) this.puppetPop(eData);
         return end();
       }
+      // Barridos en espiral: marca un círculo completo por delante (hacia ti), avanza hasta ahí
+      // mientras avisa y gira la barrera una vuelta entera. Dos seguidos.
       case 'octa': {
         const c = cfg.octa;
         if (a.step < c.slashes && a.t >= a.step * c.interval) {
-          const side = a.step % 2 ? 1 : -1;
-          this.addShiftTelegraph({ kind: 'sector', x: boss.x, y: boss.y, aim: toPlayer() + side * 0.45, radius: c.radius, arc: c.arcDeg * Math.PI / 180, warn: c.warn, color: 0xdc2626, owner: boss, damage: dmg(c.damageMult), source: src, swing: true });
+          const ang = toPlayer();
+          const tx = boss.x + Math.cos(ang) * c.advance;
+          const ty = boss.y + Math.sin(ang) * c.advance;
+          a.moveT = c.warn * 0.8;
+          a.vx = (Math.cos(ang) * c.advance) / a.moveT;
+          a.vy = (Math.sin(ang) * c.advance) / a.moveT;
+          this.addShiftTelegraph({ kind: 'sector', x: tx, y: ty, aim: ang, radius: c.radius, arc: TAU, warn: c.warn, color: 0xdc2626, owner: boss, damage: dmg(c.damageMult), source: src, swing: true });
           a.step++;
         }
-        if (a.t < c.slashes * c.interval + c.warn + 0.2) return;
+        if (a.moveT > 0) {
+          a.moveT -= dt;
+          boss.setVelocity(a.vx, a.vy);
+        } else {
+          boss.setVelocity(0, 0);
+        }
+        if (a.t < (c.slashes - 1) * c.interval + c.warn + 0.25) return;
+        boss.setVelocity(0, 0);
         return end();
       }
       // --- LA SETA MADRE ---------------------------------------------------------
@@ -881,19 +908,6 @@ export const ShiftBossMethods = {
       }
 
       // --- EL ANACONDA ------------------------------------------------------------
-      // ¡Te voy a estrujar!: un círculo alrededor de ti que se va cerrando; si sigues dentro al
-      // cerrarse, te estruja (daño y te deja inmóvil un momento).
-      case 'coil': {
-        const c = cfg.coil;
-        if (a.step === 0) {
-          a.step = 1;
-          this.bossSay(boss, c.say || '🐍 ¡TE VOY A ESTRUJAR!', '#a3e635');
-          this.addShiftTelegraph({ kind: 'circle', x: this.player.x, y: this.player.y + 12, radius: c.radius, warn: pick(c.warn, ph), color: 0x65a30d, owner: boss, damage: dmg(c.damageMult), source: src, constrict: c.hold });
-        }
-        if (a.t < 0.6) return;
-        return end();
-      }
-
       // Meadita: chorro corto hacia ti. Lo hace crecer, girar, golpear y dibuja updateShiftBossFx
       // (sb.streams); aquí solo se queda quieto mientras dura.
       case 'pee': {
@@ -993,66 +1007,6 @@ export const ShiftBossMethods = {
         if (a.t < c.charge + c.duration) return;
         return end();
       }
-      // Trazo a mano alzada: zigzag a lápiz en el suelo (2-3 tramos que acaban más allá de ti) y,
-      // tras el aviso, embiste recorriéndolo tramo a tramo.
-      case 'sketch': {
-        const c = cfg.sketch;
-        const warn = pick(c.warn, ph);
-        if (a.step === 0) {
-          a.step = 1;
-          const n = between(c.segs, ph);
-          const ang = toPlayer();
-          const far = Math.hypot(this.player.x - boss.x, this.player.y - boss.y) + c.overshoot;
-          const ca = Math.cos(ang);
-          const sa = Math.sin(ang);
-          let side = Math.random() < 0.5 ? 1 : -1;
-          a.path = [];
-          let x0 = boss.x;
-          let y0 = boss.y;
-          for (let i = 1; i <= n; i++) {
-            const k = i / n;
-            const off = i < n ? side * c.zig * (0.7 + Math.random() * 0.6) : 0;
-            side = -side;
-            const x = boss.x + ca * far * k - sa * off;
-            const y = boss.y + sa * far * k + ca * off;
-            const len = Math.hypot(x - x0, y - y0);
-            a.path.push({ x, y, max: len / c.speed + 0.15 });
-            this.addShiftTelegraph({ kind: 'line', x: x0, y: y0, aim: Math.atan2(y - y0, x - x0), length: len, width: cfg.bodyRadius * 2 * sc + 18, warn, color: 0x94a3b8, pencil: true, owner: boss, damage: 0, visualOnly: true, ghostOf: boss, ghostCount: 1 });
-            x0 = x;
-            y0 = y;
-          }
-          a.seg = 0;
-          a.aim = Math.atan2(a.path[0].y - boss.y, a.path[0].x - boss.x);
-          this.bossSay(boss, c.say, '#e2e8f0');
-        }
-        if (a.step === 1) {
-          boss.setVelocity(0, 0);
-          boss.setFlipX(Math.cos(a.aim) < 0);
-          if (a.t < warn) return;
-          a.step = 2;
-          a.t = 0;
-          eData.damage = dmg(c.damageMult);
-          AudioSys.corruptDash();
-        }
-        const p = a.path[a.seg];
-        const dx = p.x - boss.x;
-        const dy = p.y - boss.y;
-        if (Math.hypot(dx, dy) <= c.speed * dt * 1.2 || a.t > p.max) {
-          a.seg++;
-          a.t = 0;
-          if (a.seg >= a.path.length) {
-            boss.setVelocity(0, 0);
-            eData.damage = eData.baseDamage;
-            return end();
-          }
-          return;
-        }
-        a.aim = Math.atan2(dy, dx);
-        boss.setVelocity(Math.cos(a.aim) * c.speed, Math.sin(a.aim) * c.speed);
-        return;
-      }
-      // Bote de pintura: manchas de color alrededor de ti que se rellenan y, al llenarse, hacen daño
-      // (dibujo: drawTelegraph con t.blob; pintura que queda: sb.stains).
       case 'fill': {
         const c = cfg.fill;
         if (a.step === 0) {
@@ -1114,12 +1068,19 @@ export const ShiftBossMethods = {
             const x = this.player.x + Math.cos(ang) * c.dist;
             const y = this.player.y + Math.sin(ang) * c.dist;
             const aim = Math.atan2(this.player.y - y, this.player.x - x);
-            const img = this.add.image(x, y, texKey, frame).setScale(scale).setAlpha(0).setFlipX(Math.cos(aim) < 0);
+            // Cada copia SALE DE ÉL: se desliza desde el jefe hasta su sitio (c.travel s) y, al llegar,
+            // marca su línea y avisa `warn` s antes de embestir.
+            const img = this.add.image(boss.x, boss.y, texKey, frame).setScale(scale).setAlpha(0.7).setFlipX(Math.cos(aim) < 0);
             img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-            const warn = c.warn + i * c.stagger;
-            this._sb.clones.push({ img, x, y, aim, t: 0, warn, speed: c.speed, dur: c.duration, radius: c.radius * sc, damage: dmg(c.damageMult), source: src, hit: false });
-            this.addShiftTelegraph({ kind: 'line', x, y, aim, length: c.speed * c.duration, width: 40, warn, color: 0xe2e8f0, owner: boss, damage: 0, visualOnly: true, ghostOf: boss, ghostCount: 2 });
+            const travel = c.travel + i * c.stagger;
+            this._sb.clones.push({
+              img, x, y, fx: boss.x, fy: boss.y, travel, aim, t: 0, warn: travel + c.warn, speed: c.speed, dur: c.duration,
+              radius: c.radius * sc, damage: dmg(c.damageMult), source: src, hit: false,
+              tele: { kind: 'line', x, y, aim, length: c.speed * c.duration, width: 40, warn: c.warn, color: 0xe2e8f0, owner: boss, damage: 0, visualOnly: true, ghostOf: boss, ghostCount: 2 }
+            });
           }
+          // Destello blanco en él al "copiar".
+          this._sb.rings.push({ x: boss.x, y: boss.y, r0: 10, r1: 70, t: 0, dur: 0.3, color: 0xffffff });
           AudioSys.voceoPulse();
           if (eData.puppet) this.puppetPop(eData);
         }
@@ -1215,9 +1176,11 @@ export const ShiftBossMethods = {
   // AVISOS DEL SUELO
   // ---------------------------------------------------------------------------
   // t: { kind: 'circle'|'sector'|'line'|'rect', x, y, radius, aim, arc, length, width, w, h, warn, color,
+  //      stripes ([c1, c2]: círculo con franjas de bandera, c1-c2-c1),
   //      owner (si muere antes, se cancela), damage, source, puddle, tool, swing, thrust, visualOnly,
 //      blink (parpadea), bomb ({ img, fall }: bomba de Rabito que cae y explota),
-//      El Ciervan Gogh: pencil (trazo a lápiz), blob (mancha irregular; semilla) + paint (s que queda
+//      roots (raíces de La Seta Madre, sin rectángulo),
+//      El Ciervan Gogh: blob (mancha irregular; semilla) + paint (s que queda
 //      la pintura), ants (rectángulo de selección con borde de hormigas: "SUPR") }
   addShiftTelegraph(t) {
     this.ensureShiftBossFx();
@@ -1228,7 +1191,7 @@ export const ShiftBossMethods = {
     // recorrido (spawnChargeGhosts). Bandera de Rabito: siluetas rojas y amarillas; lápiz: gris.
     if (t.ghostOf && t.kind === 'line') {
       const sb = this._sb;
-      const colors = t.flag ? [0xc60b1e, 0xffc400] : [t.pencil ? 0x475569 : t.color];
+      const colors = t.flag ? [0xc60b1e, 0xffc400] : [t.color];
       this.spawnChargeGhosts(this.chargeGhostLook(t.ghostOf, t.ghostOf.getData('enemy'), t.aim), t.x, t.y, t.aim, t.length, colors, {
         count: t.ghostCount || 3,
         progress: () => (sb.tele.includes(t) ? (t.flash > 0 ? 1 : Math.min(1, t.t / t.warn)) : null)
@@ -1361,13 +1324,14 @@ export const ShiftBossMethods = {
     // La Seta Madre sale de debajo: reaparece en el centro, anillo de esporas (empujón y daño, abajo).
     if (t.burrow) {
       const { boss, eData, clouds } = t.burrow;
-      if (boss.active) this.unburrowShiftBoss(boss, eData, t.x, t.y - 20);
+      if (boss.active) this.unburrowShiftBoss(boss, eData, t.x, t.y);
       this.cameras.main.shake(160, 0.008);
       for (let i = 0; i < clouds; i++) {
         const ang = (i / clouds) * TAU;
         this.spawnSporeCloud(t.x + Math.cos(ang) * t.radius * 0.9, t.y + Math.sin(ang) * t.radius * 0.7, 1.3);
       }
       this._sb.rings.push({ x: t.x, y: t.y, r0: 10, r1: t.radius * 1.4, t: 0, dur: 0.4, color: 0x92400e });
+      if (!this.inCraDimension) this.burstDirt(t.x, t.y, 18);
     }
     // Técnico Owlen
     if (t.zap) {
@@ -1431,16 +1395,6 @@ export const ShiftBossMethods = {
       }
       return;
     }
-    if (t.constrict) {
-      // El Anaconda: el anillo se cierra.
-      this._sb.rings.push({ x: t.x, y: t.y, r0: t.radius * 1.1, r1: 8, t: 0, dur: 0.3, color: 0x65a30d });
-      if (this.isPlayerInTelegraph(t)) {
-        this.damagePlayer(t.damage, { source: t.source, color: '#a3e635' });
-        this.paralyzePlayer(t.constrict);
-      }
-      AudioSys.batonHit();
-      return;
-    }
     if (t.bucket) {
       // Cubo de agua: cae, salpica, deja un charco grande y hace daño si estás dentro.
       if (t.bucket.img) { t.bucket.img.destroy(); t.bucket.img = null; }
@@ -1472,8 +1426,13 @@ export const ShiftBossMethods = {
       const [c1, c2] = t.bomb.rings || [0xffc400, 0xc60b1e];
       this._sb.rings.push({ x: t.x, y: t.y, r0: 8, r1: t.radius * 1.3, t: 0, dur: 0.35, color: c1 });
       this._sb.rings.push({ x: t.x, y: t.y, r0: 4, r1: t.radius * 0.9, t: 0, dur: 0.28, color: c2 });
-      this.cameras.main.shake(110, 0.007);
-      AudioSys.bombExplosion();
+      // soft (lápices): golpe seco, sin explosión ni temblor.
+      if (t.bomb.soft) {
+        AudioSys.batonHit();
+      } else {
+        this.cameras.main.shake(110, 0.007);
+        AudioSys.bombExplosion();
+      }
       // ¡Bonus para nadie!: el fajo revienta en billetes que salen volando (solo se ven).
       if (t.bomb.burst && !this.inCraDimension) {
         for (let i = 0; i < t.bomb.burst; i++) {
@@ -1499,7 +1458,12 @@ export const ShiftBossMethods = {
     }
     if (t.swing || t.thrust) AudioSys.batonSwing();
     if (!t.visualOnly && t.damage > 0 && this.isPlayerInTelegraph(t)) {
-      this.damagePlayer(t.damage, { source: t.source });
+      const hit = this.damagePlayer(t.damage, { source: t.source });
+      // Destello del esbirro (dazzle): si te da, te deslumbra (paralizado un momento).
+      if (hit && t.dazzle) {
+        this.paralyzePlayer(t.dazzle, '😵 ¡DESLUMBRADO!', '#67e8f9');
+        this.cameras.main.flash(160, 255, 255, 255, false);
+      }
     }
   },
 
@@ -1732,6 +1696,23 @@ export const ShiftBossMethods = {
     for (let i = list.length - 1; i >= 0; i--) {
       const c = list[i];
       c.t += dt;
+      // Saliendo del jefe: se desliza hasta su sitio dejando copias tenues; al llegar, su aviso.
+      if (c.travel && c.t < c.travel) {
+        const k = 1 - Math.pow(1 - c.t / c.travel, 3);
+        const px = c.fx + (c.x - c.fx) * k;
+        const py = c.fy + (c.y - c.fy) * k;
+        c.img.setPosition(px, py).setAlpha(0.75).setVisible(!hidden).setDepth(getEnemyDepth({ y: py }, true));
+        if (!hidden && Math.random() < 0.5) {
+          const ghost = this.add.image(px, py, c.img.texture.key, c.img.frame.name).setScale(c.img.scaleX).setFlipX(c.img.flipX).setAlpha(0.3).setDepth(c.img.depth - 0.1);
+          ghost.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+          this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+        }
+        continue;
+      }
+      if (c.tele) {
+        this.addShiftTelegraph(c.tele);
+        c.tele = null;
+      }
       const run = c.t - c.warn;
       if (run > c.dur + 0.3) { c.img.destroy(); list.splice(i, 1); continue; }
       if (run > 0 && run <= c.dur) {
@@ -1742,7 +1723,7 @@ export const ShiftBossMethods = {
           this.damagePlayer(c.damage, { source: c.source });
         }
       }
-      const alpha = run < 0 ? Math.min(0.6, (c.t / 0.3) * 0.6) : run <= c.dur ? 0.6 : 0.6 * (1 - (run - c.dur) / 0.3);
+      const alpha = run <= c.dur ? 0.6 : 0.6 * (1 - (run - c.dur) / 0.3);
       // Temblor de boceto
       const wob = Math.sin(c.t * 40) * 1.2;
       c.img.setPosition(c.x + wob, c.y).setAlpha(alpha).setVisible(!hidden).setDepth(getEnemyDepth({ y: c.y }, true));
@@ -1774,6 +1755,24 @@ export const ShiftBossMethods = {
         gA.fillStyle(col, 0.75 * (1 - u));
         gA.fillCircle(x, fy - u * h * 0.9, 2.2 * (1 - u * 0.5));
       }
+    }
+  },
+
+  // Terrones de tierra que saltan en abanico desde (x, y) y caen (La Seta Madre al salir de debajo).
+  burstDirt(x, y, count) {
+    const cols = [0x78350f, 0x92400e, 0x451a03, 0xa16207];
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
+      const d = 30 + Math.random() * 70;
+      const size = 3 + Math.floor(Math.random() * 4);
+      const clod = this.add.rectangle(x, y - 6, size, size, cols[i % cols.length]).setDepth(AIR_DEPTH - 2).setRotation(Math.random() * TAU);
+      const tx = x + Math.cos(ang) * d;
+      const peak = y - 6 + Math.sin(ang) * d - 20;
+      this.tweens.add({ targets: clod, x: tx, duration: 620, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: clod, y: peak, duration: 260, ease: 'Quad.easeOut', onComplete: () => {
+        this.tweens.add({ targets: clod, y: peak + 40 + Math.random() * 30, alpha: 0, duration: 360, ease: 'Quad.easeIn', onComplete: () => clod.destroy() });
+      } });
+      this.tweens.add({ targets: clod, angle: (Math.random() < 0.5 ? -1 : 1) * 360, duration: 620 });
     }
   },
 
@@ -1853,6 +1852,17 @@ export const ShiftBossMethods = {
       g.fillPoints(blobPoints(t.x, t.y, t.radius, t.blob), true);
       g.fillStyle(col, flashAlpha > 0 ? Math.min(1, flashAlpha * 1.5) : 0.25 + 0.35 * fill);
       g.fillPoints(blobPoints(t.x, t.y, r, t.blob), true);
+    } else if (t.kind === 'circle' && t.stripes) {
+      // Con los colores de una bandera (Rabito, ¡¡ES-PA-ÑA!!): franjas horizontales (la del medio
+      // el doble de ancha), recortadas al círculo fila a fila (2 px), que se van rellenando.
+      const r = t.radius * (flashAlpha > 0 ? 1 : 0.25 + 0.75 * fill);
+      const [c1, c2] = t.stripes;
+      const alpha = flashAlpha > 0 ? flashAlpha : (0.22 + 0.3 * fill) * blink;
+      for (let y = -r; y < r; y += 2) {
+        const half = Math.sqrt(Math.max(0, r * r - (y + 1) * (y + 1)));
+        g.fillStyle(Math.abs(y + 1) < r / 2 ? c2 : c1, alpha);
+        g.fillRect(t.x - half, t.y + y, half * 2, 2);
+      }
     } else if (t.kind === 'circle') {
       g.fillStyle(col, a);
       g.fillCircle(t.x, t.y, t.radius * (flashAlpha > 0 ? 1 : 0.25 + 0.75 * fill));
@@ -1875,22 +1885,48 @@ export const ShiftBossMethods = {
         { x: t.x + nx, y: t.y + ny }, { x: t.x + ca * len + nx, y: t.y + sa * len + ny },
         { x: t.x + ca * len - nx, y: t.y + sa * len - ny }, { x: t.x - nx, y: t.y - ny }
       ];
-      if (t.pencil) {
-        // Trazo a lápiz: franja tenue y una línea de grafito que se va dibujando, con la punta.
-        g.fillStyle(0x94a3b8, flashAlpha > 0 ? flashAlpha * 0.5 : 0.1);
-        g.fillPoints(pts(t.length), true);
-        const ex = t.x + ca * L;
-        const ey = t.y + sa * L;
-        g.lineStyle(5, 0x0f172a, 0.55);
-        g.lineBetween(t.x, t.y, ex, ey);
-        g.lineStyle(3, 0x475569, 0.95);
-        g.lineBetween(t.x, t.y, ex, ey);
-        if (flashAlpha <= 0 && fill < 1) {
-          // Punta del lápiz
-          g.fillStyle(0xfacc15, 1);
+      if (t.roots) {
+        // ¡Raíces! (La Seta Madre): 3 hebras marrones en zigzag que crecen desde ella hasta la punta,
+        // con ramitas a los lados y un brote al frente; puntitos de tierra marcan el largo total.
+        const flash = flashAlpha > 0;
+        const len = flash ? t.length : t.length * (0.1 + 0.9 * fill);
+        const seed = (t.seed ??= Math.random() * 100);
+        const white = flash && Math.floor(this.time.now / 60) % 2 === 0;
+        g.fillStyle(0x78350f, flash ? flashAlpha * 0.6 : 0.3 + 0.2 * fill);
+        for (let d = 10; d <= t.length; d += 18) {
+          g.fillCircle(t.x + ca * d + Math.sin(seed + d) * 6, t.y + sa * d + Math.cos(seed + d) * 6, 1.6);
+        }
+        for (let s = 0; s < 3; s++) {
+          const off = (s - 1) * t.width * 0.3;
+          const strand = [];
+          for (let d = 0; d <= len; d += 10) {
+            const w = off + Math.sin(seed + s * 1.9 + d * 0.11) * t.width * 0.16 * Math.min(1, d / 30);
+            strand.push({ x: t.x + ca * d - sa * w, y: t.y + sa * d + ca * w });
+          }
+          if (strand.length < 2) continue;
+          g.lineStyle(s === 1 ? 6 : 4, 0x1c0a00, flash ? flashAlpha : 0.55);
+          g.strokePoints(strand, false);
+          g.lineStyle(s === 1 ? 3.5 : 2, white ? 0xffffff : (s === 1 ? 0xa16207 : 0x92400e), flash ? flashAlpha : 0.75 + 0.25 * fill);
+          g.strokePoints(strand, false);
+        }
+        // Ramitas
+        g.lineStyle(2, 0x92400e, flash ? flashAlpha : 0.7);
+        for (let d = 28, k = 0; d < len - 8; d += 30, k++) {
+          const side = k % 2 ? 1 : -1;
+          const bx = t.x + ca * d;
+          const by = t.y + sa * d;
+          const ang = t.aim + side * (0.8 + 0.3 * Math.sin(seed + k));
+          const l = t.width * 0.45 + (k % 3) * 3;
+          g.lineBetween(bx, by, bx + Math.cos(ang) * l, by + Math.sin(ang) * l);
+        }
+        // Brote al frente
+        if (!flash) {
+          const ex = t.x + ca * len;
+          const ey = t.y + sa * len;
+          g.fillStyle(0x65a30d, 0.9);
           g.fillCircle(ex, ey, 4);
-          g.fillStyle(0x1e293b, 1);
-          g.fillCircle(ex + ca * 3, ey + sa * 3, 2);
+          g.fillStyle(0xbef264, 0.9);
+          g.fillCircle(ex + ca * 2, ey + sa * 2 - 2, 2);
         }
         return;
       }
@@ -1968,7 +2004,7 @@ export const ShiftBossMethods = {
   strokeTelegraphOver(t, fill, flashAlpha) {
     const g = this._sbOver;
     if (!g) return;
-    if ((t.ghostOf || t.drip) && t.kind === 'line') return; // embestida (siluetas) y Meadita (gotas): sin rectángulo
+    if ((t.ghostOf || t.drip || t.roots) && t.kind === 'line') return; // embestida (siluetas), Meadita (gotas) y raíces: sin rectángulo
     let col = t.color;
     let alpha = 0.9;
     let width = 3;

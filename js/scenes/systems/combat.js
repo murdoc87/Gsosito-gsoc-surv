@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=189';
-import { AudioSys } from '../../audio.js?v=189';
-import { getXpValueByTier } from '../../data/enemies.js?v=189';
-import { ZDRINK } from '../../data/powerups.js?v=189';
-import { getParteMult } from '../../data/inspector.js?v=189';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=189';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=189';
-import { track } from '../../achievements.js?v=189';
-import { TOLCRAP_PUSH } from './bosses.js?v=189';
+import Phaser from '../../phaser.js?v=204';
+import { AudioSys } from '../../audio.js?v=204';
+import { getXpValueByTier } from '../../data/enemies.js?v=204';
+import { ZDRINK } from '../../data/powerups.js?v=204';
+import { getParteMult } from '../../data/inspector.js?v=204';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=204';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=204';
+import { track } from '../../achievements.js?v=204';
+import { TOLCRAP_PUSH } from './bosses.js?v=204';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos,
 //  · si hay al menos GEM_MERGE_MIN gemas de XP fuera de la pantalla (con margen), se juntan en una
@@ -18,6 +18,12 @@ import { TOLCRAP_PUSH } from './bosses.js?v=189';
 //    vuelan a una pila visible (como mucho GEM_FLY_MAX con animación; el resto desaparece sin más).
 // 10/12/2026: antes solo se juntaban las de fuera (y con 30 como mínimo): en pantalla había cientos.
 const GEM_MERGE_INTERVAL = 1;
+// Gemas de XP (estilo «Chispa de energía»): tamaño sobre el dibujo (10x12) y color de su halo.
+const XP_GEM_SCALE = 1.35;
+const XP_GEM_GLOW = { yellow: 0xfacc15, blue: 0x38bdf8, red: 0xef4444 };
+// Rayo de los cofres ([exterior, medio, núcleo]) y su alto (px): llega por encima de la pantalla.
+const CHEST_BEAM = { white: [0xcbd5e1, 0xf1f5f9, 0xffffff], gold: [0xf59e0b, 0xfacc15, 0xfef9c3], height: 620 };
+const CHEST_REFRESH = 0.25; // cada cuánto se mira si un cofre pasa a ser dorado (refreshChestKinds)
 const GEM_MERGE_MIN = 5;
 const GEM_MERGE_VIEW_PAD = 80;
 const GEM_SCREEN_MAX = 40;
@@ -173,15 +179,7 @@ export const CombatMethods = {
         this.spawnBossLootChest(enemy.x, enemy.y, chestScrap);
 
         const xpDrop = this.rollXpTierDrop(eData);
-        const bossXp = this.gems.create(enemy.x - 22, enemy.y + 8, 'bolt')
-          .setDepth(getWorldEntityDepth(enemy.y + 8, -5))
-          .setTint(xpDrop.tint)
-          .setScale(xpDrop.scale);
-        bossXp.setData('gem', {
-          type: 'xp_tier',
-          tier: xpDrop.tier,
-          value: xpDrop.value
-        });
+        this.spawnXpGem(enemy.x - 22, enemy.y + 8, xpDrop);
       } else if (eData.isGolden) {
         this.dropGoldenEnemyLoot(enemy, eData);
       } else {
@@ -201,16 +199,7 @@ export const CombatMethods = {
           const drop = this.gems.create(enemy.x, enemy.y, item.tex).setDepth(getWorldEntityDepth(enemy.y, -5));
           drop.setData('gem', { type: item.type, value: 0 });
         } else if (r < XP_DROP_UNTIL) {
-          const xpDrop = this.rollXpTierDrop(eData);
-          const gem = this.gems.create(enemy.x, enemy.y, 'bolt')
-            .setDepth(getWorldEntityDepth(enemy.y, -5))
-            .setTint(xpDrop.tint)
-            .setScale(xpDrop.scale);
-          gem.setData('gem', {
-            type: 'xp_tier',
-            tier: xpDrop.tier,
-            value: xpDrop.value
-          });
+          this.spawnXpGem(enemy.x, enemy.y, this.rollXpTierDrop(eData));
         } else if (r < XP_DROP_UNTIL + SCRAP_DROP_CHANCE) {
           const chapaTex = this.resolveCustomOrFallbackTexture('chapa', 'chapa_fallback');
           const scrap = this.gems.create(enemy.x, enemy.y, chapaTex)
@@ -252,11 +241,7 @@ export const CombatMethods = {
       this.spawnBossLootChest(x + 20, y - 6, 10);
       this.addFloatingText(x, y - 46, '🎁 ¡COFRE!', '#facc15');
     }
-    const gem = this.gems.create(x, y, 'bolt')
-      .setDepth(getWorldEntityDepth(y, -5))
-      .setTint(0xef4444)
-      .setScale(1.35);
-    gem.setData('gem', { type: 'xp_tier', tier: 'red', value: getXpValueByTier('red', eData.xp) });
+    this.spawnXpGem(x, y, { tier: 'red', scale: 1.35, value: getXpValueByTier('red', eData.xp) });
 
     const chapaTex = this.resolveCustomOrFallbackTexture('chapa', 'chapa_fallback');
     for (let k = 0; k < 3; k++) {
@@ -315,7 +300,8 @@ export const CombatMethods = {
 
     // Parte "Fichaje pendiente" del Inspector: +25 % de daño recibido.
     // Puesto fijo (el Técnico, quieto): menos daño recibido (systems/standStill.js).
-    const dmg = Math.round(getReducedDamage(st, rawDamage) * getParteMult(st, 'damageTakenMult') * this.getStandStillMult(st, 'damageTakenMult'));
+    // Dificultad según la tienda: más daño cuanto más tienes comprado (systems/pressure.js → getShopMult).
+    const dmg = Math.round(getReducedDamage(st, rawDamage * this.getShopMult('damage')) * getParteMult(st, 'damageTakenMult') * this.getStandStillMult(st, 'damageTakenMult'));
     st.hp -= dmg;
     if (dmg > 0) this._finalBossClean = false; // logro oculto "Jefe sin rasguños"
     if (!dot) st.invulnTimer = 0.5;
@@ -434,6 +420,42 @@ export const CombatMethods = {
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
     // Cartas del Despido masivo: además, te dejan muy lento un rato.
     if (hit && pData.slow && this.gameState === 'PLAYING') this.applyLayoffSlow(pData.slow);
+    // Barro de las caquitas: te tapa la vista un momento (systems/mud.js).
+    if (hit && pData.mud && this.gameState === 'PLAYING') this.applyMudBlind(pData.mud);
+  },
+
+  // Gema de XP en (x, y): drop = { tier: 'yellow'|'blue'|'red', scale, value } (rollXpTierDrop).
+  // Textura de su color (js/textures.js → xp_gem_*), algo más grande que el dibujo (XP_GEM_SCALE).
+  // phase: desfase de su bote y su halo (drawGemFx), para que no latan todas a la vez.
+  spawnXpGem(x, y, drop) {
+    const gem = this.gems.create(x, y, `xp_gem_${drop.tier}`)
+      .setDepth(getWorldEntityDepth(y, -5))
+      .setScale((drop.scale || 1) * XP_GEM_SCALE);
+    gem.setData('gem', { type: 'xp_tier', tier: drop.tier, value: drop.value, phase: Math.random() * Math.PI * 2 });
+    return gem;
+  },
+
+  // Halo que late bajo cada gema de XP, bote suave y alguna chispita (solo las que se ven). Una sola
+  // capa de dibujo para todas (puede haber cientos), y el bote mueve el dibujo, no la gema (setOrigin).
+  drawGemFx(gem, gData, now, view) {
+    if (gem.x < view.x - 20 || gem.x > view.right + 20 || gem.y < view.y - 20 || gem.y > view.bottom + 20) return;
+    const g = this._gemFxGfx;
+    const ph = gData.phase || 0;
+    const s = Math.sin(now * 3.2 + ph);
+    gem.setOrigin(0.5, 0.5 + s * 0.09);
+    const col = XP_GEM_GLOW[gData.tier] || XP_GEM_GLOW.yellow;
+    const w = gem.displayWidth * (1.15 + 0.25 * (0.5 + 0.5 * Math.sin(now * 4.4 + ph)));
+    g.fillStyle(col, 0.22 + 0.16 * (0.5 + 0.5 * s));
+    g.fillEllipse(gem.x, gem.y + gem.displayHeight * 0.48, w, w * 0.34);
+    // Chispita de vez en cuando (más a menudo cuanto más vale la gema)
+    const every = gData.tier === 'red' ? 0.9 : (gData.tier === 'blue' ? 1.3 : 2);
+    const k = ((now + ph) % every) / every;
+    if (k < 0.16) {
+      const a = ph * 7 + Math.floor((now + ph) / every);
+      const r = gem.displayWidth * 0.6 + k * 30;
+      g.fillStyle(0xffffff, 1 - k / 0.16);
+      g.fillRect(gem.x + Math.cos(a) * r - 1, gem.y - 4 + Math.sin(a) * r * 0.6 - 1, 2, 2);
+    }
   },
 
   rollXpTierDrop(eData) {
@@ -499,8 +521,8 @@ export const CombatMethods = {
       this.cameras.main.flash(240, 250, 204, 21, false);
       this.cameras.main.shake(140, 0.008);
       this.playChestRewardCelebration(gem.x, gem.y, amount, healAmount);
-      // Momento cofre: si hay una evolución lista, se entrega aquí (una por cofre).
-      this.grantReadyEvolution();
+      // Momento cofre: el cofre dorado entrega una evolución lista (una por cofre).
+      if (gData.gold) this.grantReadyEvolution();
     } else if (gData.type === 'scrap_chapa') {
       const amount = Math.max(1, Number(gData.value) || 1);
       this.addRunChapas(amount, gData.source || 'enemies');
@@ -605,18 +627,42 @@ export const CombatMethods = {
   },
 
   spawnBossLootChest(x, y, scrapAmount) {
-    const chest = this.gems.create(x, y, 'boss_chest')
+    const chest = this.gems.create(x, y, 'chest_wood')
       .setDepth(getWorldEntityDepth(y, 5))
       .setScale(1.15);
 
+    this._chestSeq = (this._chestSeq || 0) + 1;
     chest.setData('gem', {
       type: 'boss_chest',
       isChest: true,
       value: scrapAmount,
+      order: this._chestSeq, // los más antiguos se vuelven dorados primero
+      gold: null,            // true: trae una evolución (refreshChestKinds)
       beamGfx: null,
       beamTween: null
     });
-    this.attachChestBeam(chest);
+    this.refreshChestKinds();
+  },
+
+  // Cofres de MADERA (recompensa normal, rayo blanco) o DORADOS (traen una evolución, rayo dorado).
+  // Con N evoluciones listas, los N cofres más antiguos del suelo son dorados; al cogerlo, solo el
+  // dorado entrega la evolución. Se recalcula al soltar uno y cada 0,25 s (updateGems), por si una
+  // evolución se pone lista con el cofre ya en el suelo.
+  refreshChestKinds() {
+    const st = this.player?.getData('stats');
+    let left = st ? getReadyEvolutions(st).length : 0;
+    const chests = this.gems.getChildren()
+      .filter(g => g.active && g.getData('gem')?.type === 'boss_chest')
+      .sort((a, b) => (a.getData('gem').order || 0) - (b.getData('gem').order || 0));
+    for (const chest of chests) {
+      const gd = chest.getData('gem');
+      const gold = left > 0;
+      if (gold) left--;
+      if (gd.gold === gold) continue;
+      gd.gold = gold;
+      chest.setTexture(gold ? 'chest_gold' : 'chest_wood');
+      this.attachChestBeam(chest);
+    }
   },
 
   // Para el tween y destruye el haz de luz de un cofre (si lo tiene).
@@ -641,17 +687,20 @@ export const CombatMethods = {
       beamGfx.clear();
       const cx = chest.x;
       const cy = chest.y;
-      beamGfx.fillStyle(0xf97316, 0.24 + pulse * 0.14);
+      // Rayo hasta el cielo: dorado si trae evolución, blanco si es normal.
+      const [outer, mid, core] = gd.gold ? CHEST_BEAM.gold : CHEST_BEAM.white;
+      const H = CHEST_BEAM.height;
+      beamGfx.fillStyle(outer, 0.24 + pulse * 0.14);
       beamGfx.fillEllipse(cx, cy + 8, 42 + pulse * 8, 16 + pulse * 4);
-      beamGfx.lineStyle(2, 0xfacc15, 0.85);
+      beamGfx.lineStyle(2, mid, 0.85);
       beamGfx.strokeEllipse(cx, cy + 8, 38 + pulse * 6, 14 + pulse * 3);
 
-      beamGfx.fillStyle(0xf97316, 0.22 + pulse * 0.1);
-      beamGfx.fillRect(cx - 11, cy - 155, 22, 163);
-      beamGfx.fillStyle(0xfacc15, 0.34 + pulse * 0.14);
-      beamGfx.fillRect(cx - 5, cy - 175, 10, 183);
-      beamGfx.fillStyle(0xfef9c3, 0.65 + pulse * 0.2);
-      beamGfx.fillRect(cx - 2, cy - 190, 4, 198);
+      beamGfx.fillStyle(outer, 0.2 + pulse * 0.1);
+      beamGfx.fillRect(cx - 11, cy - H, 22, H + 8);
+      beamGfx.fillStyle(mid, 0.32 + pulse * 0.14);
+      beamGfx.fillRect(cx - 5, cy - H, 10, H + 8);
+      beamGfx.fillStyle(core, 0.65 + pulse * 0.2);
+      beamGfx.fillRect(cx - 2, cy - H, 4, H + 8);
     };
     drawBeam(0.5);
 
@@ -756,6 +805,11 @@ export const CombatMethods = {
   //  · Se recogen cuando el círculo de colisión del jugador (radio 12) toca la caja de la gema,
   //    la misma prueba que hacía Arcade (punto más cercano de la caja dentro del círculo).
   updateGems(st, dt) {
+    this._chestRefreshT = (this._chestRefreshT ?? 0) - dt;
+    if (this._chestRefreshT <= 0) {
+      this._chestRefreshT = CHEST_REFRESH;
+      this.refreshChestKinds();
+    }
     this._gemMergeTimer = (this._gemMergeTimer ?? GEM_MERGE_INTERVAL) - dt;
     if (this._gemMergeTimer <= 0) {
       this._gemMergeTimer = GEM_MERGE_INTERVAL;
@@ -778,6 +832,11 @@ export const CombatMethods = {
     const gems = this.gems.getChildren();
     const touched = this._touchedGems || (this._touchedGems = []);
     touched.length = 0;
+    // Halos y chispitas de las gemas de XP (drawGemFx): capa del suelo, bajo las gemas.
+    if (!this._gemFxGfx || !this._gemFxGfx.scene) this._gemFxGfx = this.add.graphics().setDepth(WORLD_BASE_DEPTH - 2);
+    this._gemFxGfx.clear().setVisible(!this.inCraDimension);
+    const gemNow = this.time.now / 1000;
+    const gemView = this.cameras.main.worldView;
 
     for (let i = 0; i < gems.length; i++) {
       const gem = gems[i];
@@ -803,6 +862,7 @@ export const CombatMethods = {
           gem.y += (dy / dist) * move;
         }
         setDepthIfChanged(gem, getWorldEntityDepth(gem.y, -5));
+        if (gData && gData.type === 'xp_tier') this.drawGemFx(gem, gData, gemNow, gemView);
       }
 
       // ¿Toca al jugador? (caja de la gema según su tamaño en pantalla, centrada en su posición)

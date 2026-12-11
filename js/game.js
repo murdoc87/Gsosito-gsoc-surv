@@ -1,11 +1,12 @@
 // @ts-nocheck
 // Punto de entrada: configuración de Phaser y arranque del juego.
-import Phaser from './phaser.js?v=189';
-import { SurvivorScene } from './scenes/SurvivorScene.js?v=189';
-import { getDpr } from './utils.js?v=189';
-import { initCloudUi } from './cloud/cloudUi.js?v=189';
-import { initClockIn } from './clockIn.js?v=189';
-import './install.js?v=189'; // "Instalar el juego" en Opciones (y su service worker)
+import Phaser from './phaser.js?v=204';
+import { SurvivorScene } from './scenes/SurvivorScene.js?v=204';
+import { getDpr } from './utils.js?v=204';
+import { initCloudUi } from './cloud/cloudUi.js?v=204';
+import { initClockIn } from './clockIn.js?v=204';
+import { initTitleFx } from './titleFx.js?v=204'; // logo de la portada que late con rayos
+import './install.js?v=204'; // "Instalar el juego" en Opciones (y su service worker)
 
 const config = {
   type: Phaser.AUTO,
@@ -42,6 +43,9 @@ const config = {
 };
 
 new Phaser.Game(config);
+
+// Logo de la portada (menú principal): late y lo recorren rayos (js/titleFx.js).
+initTitleFx();
 
 // Inicio de sesión con Google, guardado en la nube y Nóminas (no hace nada si no está configurado:
 // ver js/cloud/config.js).

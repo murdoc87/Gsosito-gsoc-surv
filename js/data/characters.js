@@ -27,7 +27,8 @@
 //                 growPerUse, max    cada vez cuesta growPerUse puntos más, hasta max
 //                 damageMult, fireRateMult   daño y cadencia mientras dura
 //   standStill  Puesto fijo (opcional; scenes/systems/standStill.js): quieto `delay` segundos, recibe
-//               damageTakenMult del daño y sus armas disparan fireRateMult más rápido hasta que se mueve.
+//               damageTakenMult del daño hasta que se mueve. fireRateMult: sus armas disparan más rápido;
+//               turretRateMult: solo sus torretas a menos de turretRange px (weapons/turret.js).
 //   raiseDead   Alzar caídos (opcional; scenes/systems/raiseDead.js): cada baja que no sea un jefe se
 //               levanta como esqueleto aliado con probabilidad `chance`, `max` a la vez, durante `life` s.
 //   assemble    ¡ASSEMBLE! (opcional; scenes/systems/assemble.js): cada baja suma perKill puntos; al llegar
@@ -95,10 +96,11 @@ export const CHARACTERS = [
     id: 'tecnico',
     name: 'Técnico',
     title: 'Laboratorio CRA',
-    desc: 'Arma inicial: Torreta automática (empieza con 2) · Puesto fijo: quieto 1 s, −25 % de daño recibido y +15 % de cadencia · Radio de recogida +50 %.',
+    desc: 'Arma inicial: Torreta automática (empieza con 2) · Puesto fijo: quieto 1 s, −25 % de daño recibido y tus torretas a menos de 200 px disparan +25 % más rápido · Radio de recogida +50 %.',
     startingWeapon: 'turret',
     mods: { pickupRangeMult: 1.5, turretBonus: 1 },
-    standStill: { delay: 1, damageTakenMult: 0.75, fireRateMult: 1.15 },
+    // 12/12/2026: el +cadencia era +15 % a todas sus armas; ahora +25 % solo a sus torretas cercanas.
+    standStill: { delay: 1, damageTakenMult: 0.75, turretRateMult: 1.25, turretRange: 200 },
     unlockedBy: 'laboratorio',
     // 800 (antes 1200): ya pide un logro difícil (5 evoluciones) y es un personaje de nicho.
     cost: 800,

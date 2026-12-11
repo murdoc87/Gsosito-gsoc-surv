@@ -4,11 +4,11 @@
 // (js/data/upgrades.js), así que un arma, pasiva o evolución nueva aparece sola. Lo descubierto se guarda en el progreso (js/achievements.js → codex).
 // Lo que no has descubierto sale totalmente oculto ("???"), como en Vampire Survivors.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=189';
-import { WEAPONS, getWeaponMaxLevel, WEAPON_BY_ID } from '../../weapons/index.js?v=189';
-import { PASSIVE_UPGRADES } from '../../data/upgrades.js?v=189';
-import { isShopWeapon } from '../../data/weaponShop.js?v=189';
-import { getCodex } from '../../achievements.js?v=189';
+import { AudioSys } from '../../audio.js?v=204';
+import { WEAPONS, getWeaponMaxLevel, WEAPON_BY_ID } from '../../weapons/index.js?v=204';
+import { PASSIVE_UPGRADES } from '../../data/upgrades.js?v=204';
+import { isShopWeapon } from '../../data/weaponShop.js?v=204';
+import { getCodex } from '../../achievements.js?v=204';
 
 const KIND_LABEL = { melee: 'Cuerpo a cuerpo', ranged: 'A distancia', aura: 'A tu alrededor' };
 const PASSIVE_BY_ID = new Map(PASSIVE_UPGRADES.map(p => [p.id, p]));

@@ -211,6 +211,52 @@ export function buildAllTextures(scene) {
     });
   });
 
+  // CAQUITA con patitas (enemigo 'poop' del turno de tarde; lanza barro: systems/mud.js). Tres pisos
+  // marrones con la punta en rizo, ojos, sonrisa pícara, patitas que se alternan y una mosca.
+  [0, 1].forEach(frame => {
+    registerCanvasTexture(scene, `poop_${frame}`, 26, 30, (g) => {
+      const O = '#2a1606';
+      const ell = (cx, cy, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+      const tier = (cx, cy, rx, ry, col, hi) => {
+        ell(cx, cy, rx + 1.2, ry + 1.2, O);
+        ell(cx, cy, rx, ry, col);
+        ell(cx - rx * 0.32, cy - ry * 0.4, rx * 0.45, ry * 0.32, hi);
+      };
+      const step = frame === 1 ? 1 : -1;
+      // Patitas (se alternan al andar)
+      pxRect(g, 7 + step, 22, 4, 6, O); pxRect(g, 8 + step, 22, 2, 5, '#5b3413');
+      pxRect(g, 6 + step, 27, 6, 3, O); pxRect(g, 7 + step, 27, 4, 2, '#7c4a1e');
+      pxRect(g, 15 - step, 22, 4, 6, O); pxRect(g, 16 - step, 22, 2, 5, '#5b3413');
+      pxRect(g, 14 - step, 27, 6, 3, O); pxRect(g, 15 - step, 27, 4, 2, '#7c4a1e');
+      // Pisos, de abajo arriba, y la punta en rizo
+      tier(13, 19, 10.5, 4.6, '#6b3d16', '#8a5424');
+      tier(13, 13, 8, 4.2, '#7c4a1e', '#a0642c');
+      tier(13, 8, 5.4, 3.4, '#8a5424', '#b8763a');
+      ell(15, 4.2, 2.9, 2.3, O); ell(15, 4.2, 1.9, 1.4, '#a0642c');
+      ell(17.6, 2.6, 1.6, 1.3, O); ell(17.6, 2.6, 0.8, 0.6, '#b8763a');
+      // Ojos (miran a la izquierda: facingLeftByDefault) y sonrisa pícara con mejillas
+      ell(9.5, 13.6, 2.3, 2.7, O); ell(9.5, 13.6, 1.6, 2, '#ffffff');
+      ell(15.5, 13.6, 2.3, 2.7, O); ell(15.5, 13.6, 1.6, 2, '#ffffff');
+      pxRect(g, 8, 13, 2, 2, '#111827'); pxRect(g, 14, 13, 2, 2, '#111827');
+      pxRect(g, 8, 13, 1, 1, '#ffffff'); pxRect(g, 14, 13, 1, 1, '#ffffff');
+      pxRect(g, 10, 19, 6, 1, O); pxRect(g, 9, 18, 1, 1, O); pxRect(g, 16, 18, 1, 1, O);
+      pxRect(g, 11, 20, 4, 1, '#f87171');
+      pxRect(g, 6, 17, 2, 1, '#e58f73'); pxRect(g, 18, 17, 2, 1, '#e58f73');
+      // Mosca
+      const fx = frame ? 22 : 24;
+      const fy = frame ? 3 : 6;
+      pxRect(g, fx - 1, fy - 1, 1, 1, '#cbd5e1'); pxRect(g, fx + 1, fy - 1, 1, 1, '#cbd5e1');
+      pxRect(g, fx, fy, 1, 1, '#111827');
+    });
+  });
+  // Bola de barro de las caquitas (proyectil; al darte, mancha de barro: systems/mud.js).
+  registerCanvasTexture(scene, 'mud_ball', 10, 10, (g) => {
+    g.fillStyle = '#2a1606'; g.beginPath(); g.arc(5, 5, 4.8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5b3413'; g.beginPath(); g.arc(5, 5, 3.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#7c4a1e'; g.beginPath(); g.arc(4.2, 4.2, 2.2, 0, Math.PI * 2); g.fill();
+    pxRect(g, 3, 3, 1, 1, '#c98a4b');
+  });
+
   [0, 1].forEach(frame => {
     registerCanvasTexture(scene, `logistics_${frame}`, 38, 44, (g) => {
       const step = frame === 1 ? 1 : -1;
@@ -432,6 +478,34 @@ export function buildAllTextures(scene) {
     pxRect(g, 6, 6, 3, 3, '#ffffff');
   });
 
+  // GEMAS DE XP (estilo «Chispa de energía», 12/12/2026): un rayo de cristal con el núcleo brillante,
+  // una textura por color (xp_gem_yellow / _blue / _red; antes 'bolt' teñido). El halo que late debajo,
+  // el bote y las chispitas los dibuja combat.js → drawGemFx.
+  const XP_GEM_SHAPE = [
+    '.....oooo.',
+    '....owllo.',
+    '...ollmo..',
+    '..ollmo...',
+    '.owllooooo',
+    'olllllllmo',
+    'oooolllmo.',
+    '...olmmo..',
+    '..olmmo...',
+    '.olmdo....',
+    '.omdo.....',
+    '.ooo......'
+  ];
+  const XP_GEM_PAL = {
+    yellow: { o: '#3b2300', d: '#b45309', m: '#f59e0b', l: '#fde047', w: '#fffbeb' },
+    blue: { o: '#0b1e3b', d: '#1d4ed8', m: '#38bdf8', l: '#a5f3fc', w: '#ffffff' },
+    red: { o: '#3b0707', d: '#991b1b', m: '#ef4444', l: '#fca5a5', w: '#fff1f2' }
+  };
+  Object.entries(XP_GEM_PAL).forEach(([tier, pal]) => {
+    registerCanvasTexture(scene, `xp_gem_${tier}`, 10, 12, (g) => {
+      XP_GEM_SHAPE.forEach((row, y) => row.split('').forEach((ch, x) => { if (pal[ch]) pxRect(g, x, y, 1, 1, pal[ch]); }));
+    });
+  });
+
   // Bala del enemigo dorado: estrella de 4 puntas (gira al volar) con núcleo rojo, para que no se
   // confunda con las gemas de XP (rombos lisos y quietos).
   registerCanvasTexture(scene, 'golden_shot', 18, 18, (g) => {
@@ -493,19 +567,39 @@ export function buildAllTextures(scene) {
     pxRect(g, 10, 7, 3, 3, '#fef9c3');
   });
 
-  registerCanvasTexture(scene, 'boss_chest', 32, 28, (g) => {
+  // Cofres que sueltan jefes y dorados (combat.js → spawnBossLootChest): de MADERA si la recompensa
+  // es normal y DORADO si trae una evolución (refreshChestKinds).
+  registerCanvasTexture(scene, 'chest_wood', 32, 28, (g) => {
     pxRect(g, 4, 22, 24, 5, 'rgba(0,0,0,0.5)');
     pxRect(g, 3, 7, 26, 17, '#090d14');
-    pxRect(g, 4, 8, 24, 15, '#78350f');
-    pxRect(g, 5, 9, 22, 5, '#b45309');
+    pxRect(g, 4, 8, 24, 15, '#7c4a1e');      // madera
+    pxRect(g, 4, 8, 24, 2, '#a0642c');       // tapa iluminada
+    pxRect(g, 4, 11, 24, 1, '#5b3413');      // vetas
+    pxRect(g, 4, 18, 24, 1, '#5b3413');
+    pxRect(g, 4, 14, 24, 2, '#090d14');      // junta de la tapa
+    pxRect(g, 4, 8, 3, 15, '#6b7280');       // herrajes de hierro
+    pxRect(g, 25, 8, 3, 15, '#6b7280');
+    pxRect(g, 5, 8, 1, 15, '#9ca3af');
+    pxRect(g, 26, 8, 1, 15, '#9ca3af');
+    pxRect(g, 13, 12, 6, 7, '#090d14');      // cerradura
+    pxRect(g, 14, 13, 4, 5, '#9ca3af');
+    pxRect(g, 15, 15, 2, 2, '#1f2937');
+  });
+  registerCanvasTexture(scene, 'chest_gold', 32, 28, (g) => {
+    pxRect(g, 4, 22, 24, 5, 'rgba(0,0,0,0.5)');
+    pxRect(g, 3, 7, 26, 17, '#090d14');
+    pxRect(g, 4, 8, 24, 15, '#ca8a04');      // oro
+    pxRect(g, 5, 9, 22, 5, '#facc15');
+    pxRect(g, 4, 8, 24, 2, '#fef08a');
     pxRect(g, 4, 14, 24, 2, '#090d14');
-    pxRect(g, 4, 8, 3, 15, '#facc15');
-    pxRect(g, 25, 8, 3, 15, '#facc15');
-    pxRect(g, 4, 8, 24, 2, '#fde047');
-    pxRect(g, 4, 21, 24, 2, '#eab308');
-    pxRect(g, 13, 12, 6, 7, '#090d14');
-    pxRect(g, 14, 13, 4, 5, '#facc15');
-    pxRect(g, 15, 14, 2, 2, '#38bdf8');
+    pxRect(g, 4, 21, 24, 2, '#a16207');
+    pxRect(g, 4, 8, 3, 15, '#fde047');       // herrajes claros
+    pxRect(g, 25, 8, 3, 15, '#fde047');
+    pxRect(g, 7, 10, 2, 2, '#ffffff');       // destellos
+    pxRect(g, 22, 17, 2, 2, '#fffbeb');
+    pxRect(g, 13, 12, 6, 7, '#090d14');      // cerradura con gema morada (evolución)
+    pxRect(g, 14, 13, 4, 5, '#fef08a');
+    pxRect(g, 15, 14, 2, 3, '#c026d3');
   });
 
   // Flecha de brújula del HUD (apunta a la derecha; se gira y se tiñe al usarla). Va en blanco y
@@ -676,34 +770,64 @@ export function buildAllTextures(scene) {
     pxRect(g, 3, 0, 5, 4, '#facc15');
     pxRect(g, 5, 1, 3, 2, '#fef9c3');
   });
-  // EVO «Café y cigarro...»: azul eléctrico (a juego con sus rayos), doble cañón y balas cian.
-  registerCanvasTexture(scene, 'turret_base_evo', 22, 18, (g) => {
-    pxRect(g, 2, 13, 18, 4, 'rgba(0,0,0,0.35)');   // sombra
-    pxRect(g, 3, 9, 2, 7, '#0f172a');              // patas del trípode
-    pxRect(g, 17, 9, 2, 7, '#0f172a');
-    pxRect(g, 10, 10, 2, 7, '#0f172a');
-    pxRect(g, 5, 3, 12, 8, '#0f172a');             // caja
-    pxRect(g, 6, 4, 10, 6, '#2563eb');
-    pxRect(g, 6, 4, 10, 2, '#7dd3fc');
-    pxRect(g, 7, 7, 3, 1, '#0c4a6e');              // rejilla
-    pxRect(g, 12, 7, 3, 1, '#0c4a6e');
-    pxRect(g, 10, 1, 2, 3, '#0f172a');             // antena
-    pxRect(g, 10, 0, 2, 1, '#22d3ee');
+  // EVO «Ejército Esquirlado» (weapons/turret.js): torretas de DIAMANTE sobre ruedas (te siguen),
+  // doble cañón de cristal y balas que son esquirlas. Las estrellitas y las púas de anclaje se dibujan
+  // aparte (drawBars / drawPatrolGround en turret.js).
+  registerCanvasTexture(scene, 'turret_base_evo', 26, 24, (g) => {
+    const OUT = '#0c1a2e';
+    pxRect(g, 4, 21, 18, 3, 'rgba(0,0,0,0.35)');           // sombra
+    pxRect(g, 7, 17, 12, 2, OUT);                            // eje
+    [[2, 16], [19, 16]].forEach(([x, y]) => {                // ruedas con tapacubos plateado
+      pxRect(g, x, y, 5, 5, OUT);
+      pxRect(g, x + 1, y + 1, 3, 3, '#475569');
+      pxRect(g, x + 2, y + 2, 1, 1, '#e2e8f0');
+    });
+    // Diamante tallado: corona (filas 1-5), cintura (6) y pabellón en punta (7-19). Medio ancho por fila.
+    const rows = [];
+    for (let y = 1; y <= 5; y++) rows.push([y, 4 + y]);
+    rows.push([6, 10]);
+    for (let y = 7; y <= 19; y++) rows.push([y, Math.max(0, Math.round(10 - (y - 7) * 0.85))]);
+    pxRect(g, 13 - 5, 0, 11, 1, OUT);
+    rows.forEach(([y, h]) => pxRect(g, 13 - h - 1, y, 2 * h + 3, 1, OUT));
+    pxRect(g, 12, 20, 3, 1, OUT);
+    rows.forEach(([y, h]) => {
+      if (y <= 5) {
+        pxRect(g, 13 - h, y, 3, 1, '#7dd3fc');               // faceta izquierda
+        pxRect(g, 13 - h + 3, y, Math.max(1, 2 * h - 5), 1, '#e0f2fe'); // mesa
+        pxRect(g, 13 + h - 2, y, 3, 1, '#38bdf8');           // faceta derecha
+      } else if (y === 6) {
+        pxRect(g, 13 - h, y, 2 * h + 1, 1, '#f0f9ff');       // cintura brillante
+      } else {
+        const dark = y > 15;
+        pxRect(g, 13 - h, y, h, 1, dark ? '#38bdf8' : '#7dd3fc');
+        pxRect(g, 13, y, 1, 1, dark ? '#7dd3fc' : '#e0f2fe');
+        if (h > 0) pxRect(g, 14, y, h, 1, dark ? '#0c4a6e' : '#0ea5e9');
+      }
+    });
+    // Brillo diagonal en la corona y destellos
+    [[9, 2], [10, 3], [11, 4], [8, 9], [9, 10]].forEach(([x, y]) => pxRect(g, x, y, 1, 1, '#ffffff'));
+    pxRect(g, 17, 2, 1, 1, '#ffffff');
   });
-  registerCanvasTexture(scene, 'turret_gun_evo', 16, 8, (g) => {
-    pxRect(g, 0, 0, 7, 8, '#0f172a');               // cuerpo
-    pxRect(g, 1, 1, 5, 6, '#1d4ed8');
-    pxRect(g, 6, 0, 10, 3, '#0f172a');              // cañón de arriba
-    pxRect(g, 7, 1, 8, 1, '#7dd3fc');
-    pxRect(g, 6, 5, 10, 3, '#0f172a');              // cañón de abajo
-    pxRect(g, 7, 6, 8, 1, '#7dd3fc');
-    pxRect(g, 14, 0, 2, 3, '#22d3ee');              // bocas
-    pxRect(g, 14, 5, 2, 3, '#22d3ee');
+  registerCanvasTexture(scene, 'turret_gun_evo', 18, 9, (g) => {
+    const OUT = '#0c1a2e';
+    pxRect(g, 0, 1, 7, 7, OUT);                              // núcleo de cristal
+    pxRect(g, 1, 2, 5, 5, '#7dd3fc');
+    pxRect(g, 2, 3, 2, 2, '#e0f2fe');
+    pxRect(g, 4, 5, 1, 1, '#38bdf8');
+    pxRect(g, 6, 0, 12, 3, OUT);                             // cañón de arriba
+    pxRect(g, 7, 1, 9, 1, '#e0f2fe');
+    pxRect(g, 6, 6, 12, 3, OUT);                             // cañón de abajo
+    pxRect(g, 7, 7, 9, 1, '#bae6fd');
+    pxRect(g, 16, 0, 2, 3, '#ffffff');                       // bocas
+    pxRect(g, 16, 6, 2, 3, '#ffffff');
   });
-  registerCanvasTexture(scene, 'turret_bullet_evo', 8, 4, (g) => {
-    pxRect(g, 0, 1, 8, 2, 'rgba(34, 211, 238, 0.5)');
-    pxRect(g, 3, 0, 5, 4, '#22d3ee');
-    pxRect(g, 5, 1, 3, 2, '#ecfeff');
+  registerCanvasTexture(scene, 'turret_bullet_evo', 10, 6, (g) => {
+    pxRect(g, 0, 2, 4, 2, 'rgba(224, 242, 254, 0.5)');      // estela
+    pxRect(g, 5, 0, 2, 1, '#7dd3fc');                        // esquirla (rombo)
+    pxRect(g, 3, 1, 6, 1, '#bae6fd');
+    pxRect(g, 2, 2, 8, 2, '#ffffff');
+    pxRect(g, 3, 4, 6, 1, '#7dd3fc');
+    pxRect(g, 5, 5, 2, 1, '#38bdf8');
   });
 
   // Señal PCI (weapons/pci.js): llamita de dos fotogramas (se alternan para que parpadee).

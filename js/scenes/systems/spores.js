@@ -6,7 +6,7 @@
 // (no se acumula). Se cura con un botiquín, con "Restauración" o con un Serranito (curePoison).
 // 10/12/2026: antes la nube hacía daño y frenaba solo mientras estabas dentro.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=189';
+import { getWorldEntityDepth } from '../../utils.js?v=204';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
 // drift: lo que se desplaza en toda su vida (px) · max: nubes a la vez (las más viejas se quitan)
@@ -17,12 +17,17 @@ export const SPORES = { every: 1.2, life: 5, radius: 30, drift: 15, max: 60 };
 // que más daño hacía de noche, porque con tantas setas casi nunca se te quitaba.)
 export const POISON = { time: 10, slowMult: 0.85, damage: 1, tick: 1, tint: 0x84cc16 };
 
+// Esporas AZULES (las que suelta La Seta Madre al andar; 12/12/2026): no envenenan, solo frenan:
+// vas a slowMult mientras estás dentro y `linger` s después de salir.
+export const BLUE_SPORES = { tint: 0x60a5fa, slowMult: 0.7, linger: 0.5 };
+
 export const SporeMethods = {
   // Al empezar o terminar la partida.
   resetSpores() {
     (this._spores || []).forEach(s => s.img.destroy());
     this._spores = [];
     this._sporeSlowMult = 1;
+    this._blueSporeT = 0;
     this.curePoison(true);
   },
 
@@ -31,23 +36,29 @@ export const SporeMethods = {
     eData.sporeT = (eData.sporeT ?? Math.random() * SPORES.every) - dt;
     if (eData.sporeT > 0) return;
     eData.sporeT = SPORES.every;
-    // Los jefes (La Seta Madre) las sueltan a sus pies, más grandes.
+    // Los jefes (La Seta Madre) las sueltan a sus pies, más grandes y AZULES (solo frenan; con dibujo,
+    // a los pies de la marioneta).
     const big = eData.isBoss ? 1.5 : 1;
-    this.spawnSporeCloud(enemy.x, enemy.y + (eData.isBoss ? 30 : 8), big);
+    const y = eData.puppet ? eData.puppet.y - 8 : enemy.y + (eData.isBoss ? 30 : 8);
+    this.spawnSporeCloud(enemy.x, y, big, eData.isBoss ? 'blue' : null);
   },
 
-  // Una nube de esporas en (x, y). size: tamaño (×) de la nube y de la zona que envenena.
-  spawnSporeCloud(x, y, size = 1) {
+  // Una nube de esporas en (x, y). size: tamaño (×) de la nube y de la zona que afecta.
+  // kind 'blue': esporas azules (solo frenan, BLUE_SPORES); si no, verdes (envenenan).
+  spawnSporeCloud(x, y, size = 1, kind = null) {
     const list = this._spores || (this._spores = []);
     if (list.length >= SPORES.max) list.shift().img.destroy();
     const img = this.add.image(x, y, 'spore_cloud').setDepth(getWorldEntityDepth(y, -6)).setAlpha(0).setScale(0.6 * size);
+    if (kind === 'blue') img.setTint(BLUE_SPORES.tint);
     const a = Math.random() * Math.PI * 2;
-    list.push({ x, y, t: 0, img, size, dx: Math.cos(a) * SPORES.drift, dy: Math.sin(a) * SPORES.drift * 0.6 });
+    list.push({ x, y, t: 0, img, size, blue: kind === 'blue', dx: Math.cos(a) * SPORES.drift, dy: Math.sin(a) * SPORES.drift * 0.6 });
   },
 
   // Cada frame: envejece las nubes, mira si el jugador toca alguna y lleva la cuenta del veneno.
   updateSpores(dt) {
-    this._sporeSlowMult = 1;
+    // Esporas azules: frenan mientras estás dentro y un momento después (BLUE_SPORES.linger).
+    this._blueSporeT = Math.max(0, (this._blueSporeT || 0) - dt);
+    this._sporeSlowMult = this._blueSporeT > 0 ? BLUE_SPORES.slowMult : 1;
     this.updatePoison(dt);
     const list = this._spores;
     if (!list || !list.length) return;
@@ -55,6 +66,7 @@ export const SporeMethods = {
     const px = this.player.x;
     const py = this.player.y + 12; // los pies
     let inside = false;
+    let insideBlue = false;
     for (let i = list.length - 1; i >= 0; i--) {
       const s = list[i];
       s.t += dt;
@@ -71,13 +83,20 @@ export const SporeMethods = {
       const size = s.size || 1;
       const scale = (0.8 + k * 0.6) * size;
       s.img.setVisible(!hidden).setAlpha(alpha).setScale(scale).setPosition(cx, cy - k * 10);
-      if (hidden || inside || alpha < 0.3) continue;
+      if (hidden || alpha < 0.3 || (s.blue ? insideBlue : inside)) continue;
       const r = SPORES.radius * (0.85 + k * 0.4) * size;
       const ddx = px - cx;
       const ddy = py - cy;
-      if (ddx * ddx + ddy * ddy <= r * r) inside = true;
+      if (ddx * ddx + ddy * ddy <= r * r) {
+        if (s.blue) insideBlue = true;
+        else inside = true;
+      }
     }
     if (inside) this.poisonPlayer();
+    if (insideBlue) {
+      this._blueSporeT = BLUE_SPORES.linger;
+      this._sporeSlowMult = BLUE_SPORES.slowMult;
+    }
   },
 
   // Envenena (o renueva el veneno) al jugador.

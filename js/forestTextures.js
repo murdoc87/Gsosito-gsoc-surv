@@ -7,8 +7,8 @@
 //   · buildForestDecalTexture  'forest_decals': detalles sueltos (hierbajos, hojas, huellas...).
 //   · buildForestPropTextures  obstáculos (árboles, troncos, rocas...) y la caseta de la puerta roja.
 //                              Su caja de colisión está en FOREST_PROPS.
-import { FOREST } from './data/forest.js?v=189';
-import { makeRng } from './floorTextures.js?v=189';
+import { FOREST } from './data/forest.js?v=204';
+import { makeRng } from './floorTextures.js?v=204';
 
 function newCanvas(w, h) {
   const c = document.createElement('canvas');
