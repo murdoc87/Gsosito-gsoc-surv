@@ -57,6 +57,36 @@ export const BLACKOUT = {
   alpha: 0.9        // oscuridad fuera del círculo (0 = nada, 1 = negro). Antes 0,72: se veía demasiado.
 };
 
+// 📞 LLAMADA DE ALFONSILLO 11+1 (solo de noche): una tarjeta pequeña tipo ticket arriba a la derecha
+// que suena `ring` s. No pausa nada. CONTESTAR (clic/toque, ESPACIO o ENTER) da UNO de los premios al
+// azar durante `duration` s; COLGAR (RETROCESO) o no contestar: no pasa nada.
+//   buffs: id → { icon, short (texto del HUD), say (lo que dice Alfonsillo), y su efecto:
+//     damageMult (daño), speedMult (velocidad), xpMult (XP), magnetMult (alcance del imán),
+//     regen (vida por segundo) }
+export const CALL = {
+  ring: 10,
+  duration: 90,
+  ringEvery: 1.6, // cada cuántos s suena el timbre mientras llama
+  buffs: {
+    damage: { icon: '💥', short: '+25 % DAÑO', say: 'Sin novedad por aquí. ¡A por el turno de noche!', damageMult: 1.25 },
+    speed: { icon: '👟', short: '+20 % VELOCIDAD', say: '¡Ya queda menos compañero!', speedMult: 1.2 },
+    xp: { icon: '⭐', short: 'XP ×1,5', say: 'Hoy toca hacer más horas, pero es lo que hay...', xpMult: 1.5 },
+    regen: { icon: '☕', short: '+1 VIDA/s', say: 'Es momento de tomarse un cafecito!', regen: 1 },
+    magnet: { icon: '🧲', short: 'IMÁN ×2', say: 'Recoge todo, que luego no hay', magnetMult: 2 }
+  },
+  // Castigo (11/12/2026): con probabilidad badChance, al contestar sale UNO de estos en lugar de un
+  // premio, durante el mismo tiempo (duration). drain: quita vida cada segundo, sin bajar de 1.
+  badChance: 0.15,
+  badSay: '¡Perdón compañero, se me olvidó llamarte!',
+  debuffs: {
+    damage: { icon: '🔻', short: '−20 % DAÑO', damageMult: 0.8 },
+    speed: { icon: '🐢', short: '−15 % VELOCIDAD', speedMult: 0.85 },
+    xp: { icon: '📉', short: 'XP ×0,7', xpMult: 0.7 },
+    drain: { icon: '🩸', short: '−1 VIDA/s', regen: -1 },
+    magnet: { icon: '🧲', short: 'IMÁN ×0,5', magnetMult: 0.5 }
+  }
+};
+
 // POP-UP GILI-VISION: una ventana que tapa casi toda la pantalla. Mientras está abierta todo se
 // congela (reloj del turno, enemigos, proyectiles y armas), pero el jugador pierde vida cada
 // segundo hasta que pulsa el botón rojo. El HUD (barra de vida) se dibuja por encima.

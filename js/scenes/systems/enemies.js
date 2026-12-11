@@ -1,25 +1,28 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=183';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=183';
-import { HORDES } from '../../data/hordes.js?v=183';
-import Phaser from '../../phaser.js?v=183';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=183';
-import { getShiftToughness } from '../../data/shifts/index.js?v=183';
+import { AudioSys } from '../../audio.js?v=189';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=189';
+import { HORDES } from '../../data/hordes.js?v=189';
+import Phaser from '../../phaser.js?v=189';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=189';
+import { getShiftToughness } from '../../data/shifts/index.js?v=189';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y dispara.
 // El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
 const GOLDEN_FIRST_MIN = 240;          // segundos de partida antes del primero
 const GOLDEN_FIRST_MAX = 300;
-const GOLDEN_INTERVAL_MIN = 75;        // separación entre uno y el siguiente
-const GOLDEN_INTERVAL_MAX = 105;
+// Separación entre uno y el siguiente. 11/12/2026: antes 75-105 s; ahora son más raros, más duros y
+// siempre sueltan cofre (combat.js → dropGoldenEnemyLoot), como los élites de Vampire Survivors.
+const GOLDEN_INTERVAL_MIN = 150;
+const GOLDEN_INTERVAL_MAX = 180;
 const GOLDEN_MAX_ALIVE = 2;            // como mucho 2 a la vez
 const GOLDEN_MAX_SPEED = 95;           // el extra del dorado no le hace más rápido que el jugador (100)
 const GOLDEN_TINT = 0xffd54a;
 const GOLDEN_SHINE_TINT = 0xfff7cc;    // destello breve
-// Más duros que su versión normal: x20 de vida, algo más rápidos (+12 %) y más grandes.
-const GOLDEN_MULT = { hp: 20, damage: 1.25, speed: 1.12, xp: 4, scale: 1.8 };
+// Más duros que su versión normal: x30 de vida (antes x20), +40 % de daño (antes +25 %), algo más
+// rápidos (+12 %), más grandes y x6 de XP (antes x4).
+const GOLDEN_MULT = { hp: 30, damage: 1.4, speed: 1.12, xp: 6, scale: 1.8 };
 const GOLDEN_SHOT_RANGE = 430;         // solo dispara si el jugador está a esta distancia o menos
 
 // Presión fuera de las hordas: cuántos enemigos caben a la vez y cuántos salen en cada oleada
@@ -139,15 +142,16 @@ export const EnemyMethods = {
       : pickEnemySpawnConfig(this.shift.waves, this.elapsedTime, Math.random());
     // Tope de un tipo a la vez (typeCap del guion, p. ej. 10 tractores de noche): si ya está lleno,
     // se sortea otra vez la mezcla del tramo sin ese tipo.
-    const cap = !eliteOpts?.forceType && this.shift.typeCap?.[baseCfg.key];
-    if (cap != null && this.countAliveEnemyType(baseCfg.key) >= cap) {
+    // (Los de tipo forzado, como las serpientes de El Anaconda o los que invoca un jefe, no cuentan.)
+    const cap = eliteOpts?.forceType ? null : this.shift.typeCap?.[baseCfg.key];
+    if (typeof cap === 'number' && this.countAliveEnemyType(baseCfg.key) >= cap) {
       const wave = getCurrentWave(this.shift.waves, this.elapsedTime);
       const mix = { ...wave.mix };
       delete mix[baseCfg.key];
       if (Object.keys(mix).length > 0) baseCfg = pickEnemySpawnConfig([{ until: Infinity, mix }], 0, Math.random());
     }
     // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
-    const tough = getShiftToughness(this.shift, this.elapsedTime, this._lateFactor ?? 1);
+    const tough = getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0);
     // Vida fija por tipo (data/enemies.js) × hpScale de la aparición (hordas) × dureza del turno.
     const cfg = { ...baseCfg, hp: baseCfg.hp * hpScale * tough.hp, damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,

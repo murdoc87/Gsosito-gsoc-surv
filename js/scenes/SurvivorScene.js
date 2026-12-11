@@ -1,66 +1,67 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=183';
-import { AudioSys } from '../audio.js?v=183';
-import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=183';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=183';
-import { loadMeta, getActiveLevels } from '../meta.js?v=183';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=183';
-import { buildAllTextures } from '../textures.js?v=183';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=183';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=183';
-import { buildShiftBossTextures } from '../shiftBossTextures.js?v=183';
-import { getParteMult } from '../data/inspector.js?v=183';
-import { FLOOR } from '../data/floor.js?v=183';
-import { ZDRINK } from '../data/powerups.js?v=183';
-import { installFrameLimiter } from '../frameLimiter.js?v=183';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=183';
-import { RunMethods } from './systems/run.js?v=183';
-import { UiMethods } from './systems/ui.js?v=183';
-import { HudMethods } from './systems/hud.js?v=183';
-import { InputMethods } from './systems/input.js?v=183';
-import { LevelUpMethods } from './systems/levelup.js?v=183';
-import { WeaponMethods } from './systems/weapons.js?v=183';
-import { CombatMethods } from './systems/combat.js?v=183';
-import { EnemyMethods } from './systems/enemies.js?v=183';
-import { BossMethods } from './systems/bosses.js?v=183';
-import { DimensionMethods } from './systems/dimension.js?v=183';
-import { CrowdMethods } from './systems/crowd.js?v=183';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=183';
-import { DebugMethods } from './systems/debug.js?v=183';
-import { FloorMethods } from './systems/floor.js?v=183';
-import { FactoryFloorMethods } from './systems/factoryFloor.js?v=183';
-import { FactoryPropMethods } from './systems/factoryProps.js?v=183';
-import { FrenzyMethods } from './systems/frenzy.js?v=183';
-import { StandStillMethods } from './systems/standStill.js?v=183';
-import { RaiseDeadMethods } from './systems/raiseDead.js?v=183';
-import { AssembleMethods } from './systems/assemble.js?v=183';
-import { WaterTrailMethods } from './systems/waterTrail.js?v=183';
-import { ShiftBossMethods } from './systems/shiftBosses.js?v=183';
-import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=183';
-import { buildForestBaseTexture, buildForestPropTextures } from '../forestTextures.js?v=183';
-import { ForestFloorMethods } from './systems/forestFloor.js?v=183';
-import { ForestPropMethods } from './systems/forestProps.js?v=183';
-import { NightAmbienceMethods } from './systems/nightAmbience.js?v=183';
-import { SporeMethods } from './systems/spores.js?v=183';
-import { PressureMethods } from './systems/pressure.js?v=183';
-import { buildNightTextures } from '../nightTextures.js?v=183';
-import { PropMethods } from './systems/props.js?v=183';
-import { PuppetMethods } from './systems/puppet.js?v=183';
-import { InspectorMethods } from './systems/inspector.js?v=183';
-import { MapEventMethods } from './systems/mapEvents.js?v=183';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=183';
-import { BlackoutMethods } from './systems/eventBlackout.js?v=183';
-import { PopupEventMethods } from './systems/eventPopup.js?v=183';
-import { BossSpeechMethods } from './systems/bossSpeech.js?v=183';
-import { POPUP } from '../data/mapEvents.js?v=183';
-import { AchievementMethods } from './systems/achievements.js?v=183';
-import { BibleMethods } from './systems/bible.js?v=183';
-import { RunReportMethods } from './systems/runReport.js?v=183';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=183';
-import { applyStartingWeapon } from '../data/upgrades.js?v=183';
-import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=183';
-import { getSelectedCharacter } from '../achievements.js?v=183';
+import Phaser from '../phaser.js?v=189';
+import { AudioSys } from '../audio.js?v=189';
+import { SHOP_UPGRADES, getShopBonus } from '../data/shop.js?v=189';
+import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=189';
+import { loadMeta, getActiveLevels } from '../meta.js?v=189';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=189';
+import { buildAllTextures } from '../textures.js?v=189';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=189';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=189';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=189';
+import { getParteMult } from '../data/inspector.js?v=189';
+import { FLOOR } from '../data/floor.js?v=189';
+import { ZDRINK } from '../data/powerups.js?v=189';
+import { installFrameLimiter } from '../frameLimiter.js?v=189';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=189';
+import { RunMethods } from './systems/run.js?v=189';
+import { UiMethods } from './systems/ui.js?v=189';
+import { HudMethods } from './systems/hud.js?v=189';
+import { InputMethods } from './systems/input.js?v=189';
+import { LevelUpMethods } from './systems/levelup.js?v=189';
+import { WeaponMethods } from './systems/weapons.js?v=189';
+import { CombatMethods } from './systems/combat.js?v=189';
+import { EnemyMethods } from './systems/enemies.js?v=189';
+import { BossMethods } from './systems/bosses.js?v=189';
+import { DimensionMethods } from './systems/dimension.js?v=189';
+import { CrowdMethods } from './systems/crowd.js?v=189';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=189';
+import { DebugMethods } from './systems/debug.js?v=189';
+import { FloorMethods } from './systems/floor.js?v=189';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=189';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=189';
+import { FrenzyMethods } from './systems/frenzy.js?v=189';
+import { StandStillMethods } from './systems/standStill.js?v=189';
+import { RaiseDeadMethods } from './systems/raiseDead.js?v=189';
+import { AssembleMethods } from './systems/assemble.js?v=189';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=189';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=189';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=189';
+import { buildForestBaseTexture, buildForestPropTextures } from '../forestTextures.js?v=189';
+import { ForestFloorMethods } from './systems/forestFloor.js?v=189';
+import { ForestPropMethods } from './systems/forestProps.js?v=189';
+import { NightAmbienceMethods } from './systems/nightAmbience.js?v=189';
+import { SporeMethods } from './systems/spores.js?v=189';
+import { PressureMethods } from './systems/pressure.js?v=189';
+import { buildNightTextures } from '../nightTextures.js?v=189';
+import { PropMethods } from './systems/props.js?v=189';
+import { PuppetMethods } from './systems/puppet.js?v=189';
+import { InspectorMethods } from './systems/inspector.js?v=189';
+import { MapEventMethods } from './systems/mapEvents.js?v=189';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=189';
+import { BlackoutMethods } from './systems/eventBlackout.js?v=189';
+import { CallMethods } from './systems/eventCall.js?v=189';
+import { PopupEventMethods } from './systems/eventPopup.js?v=189';
+import { BossSpeechMethods } from './systems/bossSpeech.js?v=189';
+import { POPUP } from '../data/mapEvents.js?v=189';
+import { AchievementMethods } from './systems/achievements.js?v=189';
+import { BibleMethods } from './systems/bible.js?v=189';
+import { RunReportMethods } from './systems/runReport.js?v=189';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=189';
+import { applyStartingWeapon } from '../data/upgrades.js?v=189';
+import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=189';
+import { getSelectedCharacter } from '../achievements.js?v=189';
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -823,6 +824,7 @@ export class SurvivorScene extends Phaser.Scene {
     this.updateFrenzy(st, dt);
     // ¡Se están cabreando! (campear) y dificultad según tu equipo: systems/pressure.js.
     this.updatePressure(dt);
+    this.updateCallBuff(dt); // premio de la llamada de Alfonsillo (systems/eventCall.js)
     this.updateAssemble(dt); // ¡ASSEMBLE! del Responsable de Sala (systems/assemble.js)
     this.updateEnemySpawning(dt);
     this.relocateStragglers(dt); // los que se quedan muy atrás vuelven a salir por delante
@@ -882,7 +884,7 @@ export class SurvivorScene extends Phaser.Scene {
     // ZDRINK: más velocidad mientras dura (st.speed no se toca).
     // y los partes del Inspector y sus marcas DENEGADO la reducen.
     this.updatePartes(st, dt);
-    const speed = st.speed * (st.zdrinkTimer > 0 ? ZDRINK.speedMult : 1) *
+    const speed = st.speed * (st.zdrinkTimer > 0 ? ZDRINK.speedMult : 1) * this.getCallBuffMult('speedMult') *
       getParteMult(st, 'speedMult') * (this._inspectorSlowMult || 1) * Math.min(this._waterSlowMult || 1, this._sporeSlowMult || 1, this._peeSlowMult || 1, this._layoffSlowMult || 1, this._poisonSlowMult || 1);
     // Paralizado (Técnico Owlen, "Asistencia técnica Nivel 3"): no se mueve ni dispara, pero recibe daño.
     if (st.paralyzeTimer > 0) {
@@ -1053,6 +1055,7 @@ Object.assign(
   MapEventMethods,
   EvacuationMethods,
   BlackoutMethods,
+  CallMethods,
   PopupEventMethods,
   BossSpeechMethods,
   AchievementMethods,

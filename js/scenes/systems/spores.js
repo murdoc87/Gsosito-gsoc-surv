@@ -6,7 +6,7 @@
 // (no se acumula). Se cura con un botiquín, con "Restauración" o con un Serranito (curePoison).
 // 10/12/2026: antes la nube hacía daño y frenaba solo mientras estabas dentro.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=183';
+import { getWorldEntityDepth } from '../../utils.js?v=189';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
 // drift: lo que se desplaza en toda su vida (px) · max: nubes a la vez (las más viejas se quitan)
@@ -31,12 +31,18 @@ export const SporeMethods = {
     eData.sporeT = (eData.sporeT ?? Math.random() * SPORES.every) - dt;
     if (eData.sporeT > 0) return;
     eData.sporeT = SPORES.every;
+    // Los jefes (La Seta Madre) las sueltan a sus pies, más grandes.
+    const big = eData.isBoss ? 1.5 : 1;
+    this.spawnSporeCloud(enemy.x, enemy.y + (eData.isBoss ? 30 : 8), big);
+  },
+
+  // Una nube de esporas en (x, y). size: tamaño (×) de la nube y de la zona que envenena.
+  spawnSporeCloud(x, y, size = 1) {
     const list = this._spores || (this._spores = []);
     if (list.length >= SPORES.max) list.shift().img.destroy();
-    const y = enemy.y + 8;
-    const img = this.add.image(enemy.x, y, 'spore_cloud').setDepth(getWorldEntityDepth(y, -6)).setAlpha(0).setScale(0.6);
+    const img = this.add.image(x, y, 'spore_cloud').setDepth(getWorldEntityDepth(y, -6)).setAlpha(0).setScale(0.6 * size);
     const a = Math.random() * Math.PI * 2;
-    list.push({ x: enemy.x, y, t: 0, img, dx: Math.cos(a) * SPORES.drift, dy: Math.sin(a) * SPORES.drift * 0.6 });
+    list.push({ x, y, t: 0, img, size, dx: Math.cos(a) * SPORES.drift, dy: Math.sin(a) * SPORES.drift * 0.6 });
   },
 
   // Cada frame: envejece las nubes, mira si el jugador toca alguna y lleva la cuenta del veneno.
@@ -62,10 +68,11 @@ export const SporeMethods = {
       const alpha = Math.min(1, s.t / 0.25) * Math.min(1, (1 - k) / 0.3);
       const cx = s.x + s.dx * k;
       const cy = s.y + s.dy * k;
-      const scale = 0.8 + k * 0.6;
+      const size = s.size || 1;
+      const scale = (0.8 + k * 0.6) * size;
       s.img.setVisible(!hidden).setAlpha(alpha).setScale(scale).setPosition(cx, cy - k * 10);
       if (hidden || inside || alpha < 0.3) continue;
-      const r = SPORES.radius * (0.85 + k * 0.4);
+      const r = SPORES.radius * (0.85 + k * 0.4) * size;
       const ddx = px - cx;
       const ddy = py - cy;
       if (ddx * ddx + ddy * ddy <= r * r) inside = true;

@@ -8,9 +8,9 @@
 // Geometría (la usan también los obstáculos, systems/forestProps.js):
 //   camino horizontal j: y = originY + j·block + onda(x)   ·   vertical k: x = originX + k·block + onda(y)
 // La fase de la onda de cada camino sale de la semilla de la partida: cada partida cambia.
-import { FOREST } from '../../data/forest.js?v=183';
-import { FOREST_PROPS, getForestArt } from '../../forestTextures.js?v=183';
-import { hashFloat } from './floor.js?v=183';
+import { FOREST } from '../../data/forest.js?v=189';
+import { FOREST_PROPS, getForestArt } from '../../forestTextures.js?v=189';
+import { hashFloat } from './floor.js?v=189';
 
 const TAU = Math.PI * 2;
 

@@ -1925,6 +1925,90 @@ body.shop-modal-open #top-right-controls {
   font-weight: 700;
 }
 
+/* 📞 Llamada de Alfonsillo 11+1 (evento de noche, js/scenes/systems/eventCall.js): ticket térmico
+   pequeño arriba a la derecha, debajo de los botones de pausa y pantalla completa. No pausa nada. */
+.call-ticket {
+  position: fixed;
+  top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 90;
+  width: 214px;
+  background: #f8fafc;
+  color: #18181b;
+  font-family: 'Silkscreen', 'Courier New', monospace;
+  padding: 12px 11px 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: call-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Borde superior "arrancado" del rollo de papel, como el ticket de nivel */
+  -webkit-mask: radial-gradient(circle 5px at 50% 0, transparent 97%, #000 100%) top / 12px 100% repeat-x;
+  mask: radial-gradient(circle 5px at 50% 0, transparent 97%, #000 100%) top / 12px 100% repeat-x;
+}
+@keyframes call-in {
+  from { transform: translateX(115%); }
+  to { transform: translateX(0); }
+}
+.call-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed #94a3b8;
+}
+.call-icon {
+  font-size: 24px;
+  display: inline-block;
+  animation: call-shake 0.5s ease-in-out infinite;
+}
+@keyframes call-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-16deg); }
+  40% { transform: rotate(14deg); }
+  60% { transform: rotate(-10deg); }
+  80% { transform: rotate(6deg); }
+}
+.call-head-text { flex: 1 1 auto; min-width: 0; }
+.call-title { font-size: 9px; color: #64748b; }
+.call-name { font-size: 13px; color: #18181b; line-height: 1.1; }
+.call-secs { font-size: 18px; color: #dc2626; min-width: 22px; text-align: right; }
+.call-bar {
+  height: 5px;
+  margin: 7px 0;
+  background: #e2e8f0;
+}
+.call-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: #16a34a;
+}
+.call-actions { display: flex; gap: 6px; }
+.call-btn {
+  flex: 1 1 0;
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 7px 2px;
+  border: 0;
+  border-bottom: 3px solid rgba(0, 0, 0, 0.3);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.call-answer { background: #16a34a; }
+.call-hang { background: #dc2626; }
+.call-btn:active { transform: translateY(2px); border-bottom-width: 1px; }
+.call-keys { margin-top: 5px; font-size: 8px; color: #94a3b8; text-align: center; }
+/* En pantallas táctiles no hay teclas */
+@media (hover: none) {
+  .call-keys { display: none; }
+}
+@media (max-width: 950px) and (max-height: 500px) {
+  .call-ticket { width: 190px; padding: 9px 9px 7px; }
+  .call-icon { font-size: 20px; }
+  .call-btn { padding: 9px 2px; }
+}
+
 #ios-fs-toast {
   position: fixed;
   bottom: max(18px, env(safe-area-inset-bottom));
@@ -2056,6 +2140,61 @@ body.shop-modal-open #top-right-controls {
   pointer-events: auto;
 }
 #fusion-accept-btn:active { transform: scale(0.98); }
+
+/* 🧬 ELIGE TU EVOLUCIÓN (varias listas a la vez: levelup.js → showEvolutionChoice) */
+#fusion-evolution-card.is-choice { width: min(760px, 96vw); max-height: 94vh; overflow-y: auto; }
+.evo-choice-sub { font-size: 12px; color: #cbd5e1; margin-bottom: 10px; }
+.evo-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.evo-choice-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 10px 10px;
+  background: rgba(9,13,20,0.7);
+  border: 2px solid rgba(250,204,21,0.55);
+  border-radius: 11px;
+  color: #f8fafc;
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+.evo-choice-btn:hover,
+.evo-choice-btn:focus-visible {
+  border-color: #fde047;
+  box-shadow: 0 0 18px rgba(250,204,21,0.55);
+  transform: translateY(-2px);
+}
+.evo-choice-btn:active { transform: scale(0.98); }
+.evo-choice-key {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-family: "Silkscreen", monospace;
+  font-size: 10px;
+  color: #94a3b8;
+}
+.evo-choice-icon { font-size: 34px; line-height: 1.1; }
+.evo-choice-name { font-family: "Silkscreen", monospace; font-size: 12.5px; color: #facc15; }
+.evo-choice-from { font-size: 11px; color: #94a3b8; }
+.evo-choice-desc { font-size: 11.5px; line-height: 1.35; color: #e2e8f0; }
+.evo-choice-desc strong { color: #fde047; }
+@media (hover: none) {
+  .evo-choice-key { display: none; }
+}
+@media (max-width: 950px) and (max-height: 500px) {
+  #fusion-evolution-card.is-choice { padding: 10px 12px; }
+  .evo-choice-grid { gap: 7px; }
+  .evo-choice-btn { padding: 8px 7px; gap: 2px; }
+  .evo-choice-icon { font-size: 26px; }
+  .evo-choice-desc { font-size: 10.5px; }
+}
 
 /* Aviso del botín del Operador Corrupto (cofre de la Sala CRA) */
 #corrupt-reward-modal {

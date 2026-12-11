@@ -15,10 +15,10 @@ export const AFTERNOON_SHIFT = {
   // Dureza extra de los enemigos de la tarde: a partir de `from` va subiendo poco a poco hasta
   // llegar entera en `to` (segundos). Los primeros 2:30 quedan igual (el principio ya cuesta).
   //   hpMult: vida · damageMult: daño (a los jefes solo se les aplica el daño).
-  // late: desde el 9:00, +10 %/min de vida y +4 %/min de daño (el final del turno aprieta).
-  //   hpPerMin 0,10 (antes 0,15, 8/12/2026): a los 15:00 los trajeados y capataces tenían ×2,7 de vida
-  //   y se formaba detrás del jugador una tropa enorme que no acababa de morir.
-  toughness: { from: 150, to: 300, hpMult: 1.4, damageMult: 1.25, late: { from: 540, hpPerMin: 0.10, dmgPerMin: 0.04 } },
+  // power: desde el 8:00 (entrando en 4 min), extra según tu equipo: al máximo, vida ×1,8 y daño ×1,25
+  //   (encima de lo de arriba). (Hasta el 11/12/2026, `late`: desde el 9:00, +10 %/min de vida y +4 %/min
+  //   de daño.)
+  toughness: { from: 150, to: 300, hpMult: 1.4, damageMult: 1.25, power: { from: 480, ramp: 240, hp: 0.8, damage: 0.25 } },
 
   waves: [
     // Ratas de siempre (mutantRat): con el dibujo de rat.png o el de rat_1.png al azar (data/enemies.js).

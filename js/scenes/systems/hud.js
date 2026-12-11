@@ -1,12 +1,12 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=183';
-import { AudioSys } from '../../audio.js?v=183';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=183';
-import { PARTES } from '../../data/inspector.js?v=183';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=183';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=183';
+import Phaser from '../../phaser.js?v=189';
+import { AudioSys } from '../../audio.js?v=189';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=189';
+import { PARTES } from '../../data/inspector.js?v=189';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=189';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=189';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -154,6 +154,13 @@ export const HudMethods = {
       ...hudInfoStyle,
       fontSize: '11px',
       color: '#fde047'
+    }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
+
+    // 📞 Premio de la llamada de Alfonsillo (systems/eventCall.js).
+    this.hudCallText = this.add.text(12, 101, '', {
+      ...hudInfoStyle,
+      fontSize: '11px',
+      color: '#4ade80'
     }).setOrigin(0, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
     // Bonus de la Sala CRA (cofre del Operador Corrupto, systems/corruptOperator.js → st.craBonuses):
@@ -693,6 +700,25 @@ export const HudMethods = {
       }
     }
 
+    // 📞 Premio de la llamada de Alfonsillo (systems/eventCall.js), debajo del Especialista.
+    if (this.hudCallText) {
+      const cb = this.isInActiveRun() ? this.getCallBuffHud() : null;
+      const show = Boolean(cb);
+      if (this.hudCallText.visible !== show) this.hudCallText.setVisible(show);
+      if (show) {
+        if (this.hudCallText.text !== cb.label) this.hudCallText.setText(cb.label);
+        const col = cb.bad ? '#f87171' : '#4ade80'; // castigo en rojo
+        if (this.hudCallText.style.color !== col) this.hudCallText.setColor(col);
+        let rowY = 101 + yo;
+        if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
+        if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
+        if (this.hudSpecialistText && this.hudSpecialistText.visible) rowY += 18;
+        if (this.hudCallText.y !== rowY) this.hudCallText.setY(rowY);
+        // Parpadea los últimos 5 segundos
+        this.hudCallText.setAlpha(cb.left < 5 && Math.floor(cb.left * 6) % 2 === 0 ? 0.35 : 1);
+      }
+    }
+
     if (this.hudCraBonusText) {
       const bonuses = st.craBonuses || [];
       const show = bonuses.length > 0 && this.isInActiveRun();
@@ -704,6 +730,7 @@ export const HudMethods = {
         if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
         if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
         if (this.hudSpecialistText && this.hudSpecialistText.visible) rowY += 18;
+        if (this.hudCallText && this.hudCallText.visible) rowY += 18;
         if (this.hudCraBonusText.y !== rowY) this.hudCraBonusText.setY(rowY);
       }
     }
@@ -720,6 +747,7 @@ export const HudMethods = {
         if (this.hudReviveText && this.hudReviveText.visible) rowY += 21;
         if (this.hudZdrinkText && this.hudZdrinkText.visible) rowY += 21;
         if (this.hudSpecialistText && this.hudSpecialistText.visible) rowY += 18;
+        if (this.hudCallText && this.hudCallText.visible) rowY += 18;
         if (this.hudCraBonusText && this.hudCraBonusText.visible) rowY += 18;
         if (this.hudPartesText.y !== rowY) this.hudPartesText.setY(rowY);
       }

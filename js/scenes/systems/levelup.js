@@ -1,15 +1,15 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=183';
-import { AudioSys } from '../../audio.js?v=183';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=183';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=183';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=183';
-import { track } from '../../achievements.js?v=183';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=183';
-import { checkOrientation } from '../../orientation.js?v=183';
-import { formatTime } from '../../utils.js?v=183';
+import Phaser from '../../phaser.js?v=189';
+import { AudioSys } from '../../audio.js?v=189';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=189';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=189';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=189';
+import { track } from '../../achievements.js?v=189';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=189';
+import { checkOrientation } from '../../orientation.js?v=189';
+import { formatTime } from '../../utils.js?v=189';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -346,20 +346,83 @@ export const LevelUpMethods = {
   // EVOLUCIONES (las reglas están en data/evolutions.js; se entregan en cofres, ver combat.js)
   // ---------------------------------------------------------------------------
 
-  // Entrega UNA evolución por cofre, al azar entre las que estén listas (las demás esperan al
-  // siguiente cofre). Devuelve el arma evolucionada o null.
-  // opts.silent: sin modal (p. ej. el cofre del Operador, que la enseña en su propio aviso).
+  // Entrega UNA evolución por cofre (las demás esperan al siguiente cofre). Con varias listas, el
+  // jugador elige cuál (showEvolutionChoice, 11/12/2026; antes, al azar). Devuelve el arma
+  // evolucionada, null si no había ninguna, o 'choice' si se está eligiendo.
+  // opts.silent: sin modal y al azar (p. ej. el cofre del Operador, que la enseña en su propio aviso).
   grantReadyEvolution(opts = {}) {
     const st = this.player.getData('stats');
     const ready = getReadyEvolutions(st);
     if (ready.length === 0) return null;
+    if (ready.length > 1 && !opts.silent) {
+      this.showEvolutionChoice(ready);
+      return 'choice';
+    }
     const w = ready[Math.floor(Math.random() * ready.length)];
+    this.applyChosenEvolution(w, opts);
+    return w;
+  },
+
+  applyChosenEvolution(w, opts = {}) {
+    const st = this.player.getData('stats');
     applyEvolution(w, st);
     track('evolution', { id: w.evolution.id });
     this.checkAndNotifyAchievements();
     syncSlotOrder(st);
     if (!opts.silent) this.showEvolutionModal(w);
-    return w;
+  },
+
+  // 🧬 ELIGE TU EVOLUCIÓN: una tarjeta por cada evolución lista (teclas 1-3). El juego se queda en
+  // pausa hasta elegir; luego sale la tarjeta de siempre de esa evolución (showEvolutionModal).
+  showEvolutionChoice(ready) {
+    this._pausedByPortrait = false;
+    this.gameState = 'FUSION_MODAL';
+    this.physics.pause();
+    this.resetJoystick();
+    this.updatePauseButtonVisibility();
+    this.cameras.main.flash(300, 232, 121, 249, false);
+    AudioSys.fusionUnlock();
+
+    const list = ready.slice(0, 4);
+    removeDomElement('fusion-evolution-modal');
+    const modal = document.createElement('div');
+    modal.id = 'fusion-evolution-modal';
+    modal.innerHTML = `
+      <div id="fusion-evolution-card" class="is-choice">
+        <div class="fusion-badge">🧬 ELIGE TU EVOLUCIÓN 🧬</div>
+        <div class="evo-choice-sub">Tienes ${ready.length} listas. Las demás esperan al siguiente cofre.</div>
+        <div class="evo-choice-grid">
+          ${list.map((w, i) => `
+            <button type="button" class="evo-choice-btn" data-idx="${i}">
+              <span class="evo-choice-key">${i + 1}</span>
+              <span class="evo-choice-icon">${w.evolution.icon}</span>
+              <span class="evo-choice-name">${w.evolution.name.toUpperCase()}</span>
+              <span class="evo-choice-from">${w.icon} ${w.name}</span>
+              <span class="evo-choice-desc">${w.evolution.desc}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    let done = false;
+    const pick = (i) => {
+      if (done || !list[i]) return;
+      done = true;
+      window.removeEventListener('keydown', onKey);
+      removeDomElement('fusion-evolution-modal');
+      this.applyChosenEvolution(list[i]);
+    };
+    const onKey = (e) => {
+      const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || '');
+      if (!m || e.repeat) return;
+      e.preventDefault();
+      pick(Number(m[1]) - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    modal.querySelectorAll('.evo-choice-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pick(Number(btn.dataset.idx)); });
+    });
   },
 
   // --- MODAL ESPECTACULAR DE EVOLUCIÓN DE ARMAMENTO (generado a partir de la ficha del arma) ---

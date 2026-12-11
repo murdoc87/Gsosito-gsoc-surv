@@ -1,15 +1,15 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=183';
-import { AudioSys } from '../../audio.js?v=183';
-import { getXpValueByTier } from '../../data/enemies.js?v=183';
-import { ZDRINK } from '../../data/powerups.js?v=183';
-import { getParteMult } from '../../data/inspector.js?v=183';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=183';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=183';
-import { track } from '../../achievements.js?v=183';
-import { TOLCRAP_PUSH } from './bosses.js?v=183';
+import Phaser from '../../phaser.js?v=189';
+import { AudioSys } from '../../audio.js?v=189';
+import { getXpValueByTier } from '../../data/enemies.js?v=189';
+import { ZDRINK } from '../../data/powerups.js?v=189';
+import { getParteMult } from '../../data/inspector.js?v=189';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged } from '../../utils.js?v=189';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=189';
+import { track } from '../../achievements.js?v=189';
+import { TOLCRAP_PUSH } from './bosses.js?v=189';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos,
 //  · si hay al menos GEM_MERGE_MIN gemas de XP fuera de la pantalla (con margen), se juntan en una
@@ -53,6 +53,8 @@ export const CombatMethods = {
     if (!eData) return;
     // Jefe saliendo por la puerta roja (systems/shiftBosses.js): aún no se le puede dañar.
     if (eData.entranceT > 0) return;
+    // La Seta Madre enterrada (systems/shiftBosses.js, 'burrow'): tampoco.
+    if (eData.burrowT > 0) return;
     // Golpe crítico: un único sitio para todas las armas.
     let isCrit = false;
     if (!opts.noCrit) {
@@ -68,6 +70,8 @@ export const CombatMethods = {
     if (eData.vulnT > 0 && eData.vulnMult) dmg = Math.round(dmg * eData.vulnMult);
     // 🎯 Especialista (solo con el arma inicial al máximo, systems/pressure.js).
     if (this._specialistMult > 1) dmg = Math.round(dmg * this._specialistMult);
+    // 📞 Premio de la llamada de Alfonsillo (systems/eventCall.js).
+    if (this._callBuff) dmg = Math.round(dmg * this.getCallBuffMult('damageMult'));
     // ¡Se están cabreando! (campear, systems/pressure.js): reciben menos daño.
     if (this._campRage > 0) dmg = Math.max(1, Math.round(dmg * this.getCampArmorMult(eData)));
     const source = opts.source || this._dmgSource || 'other';
@@ -235,7 +239,8 @@ export const CombatMethods = {
   },
 
   // Botín del enemigo dorado: una gema roja de XP y 3 chapas (6 de chatarra), con un estallido dorado.
-  // Si hay una evolución lista (y no hay ya un cofre esperando para ella), suelta además un cofre de evolución.
+  // Siempre suelta además un cofre (11/12/2026, como los élites de Vampire Survivors): de evolución si
+  // hay una lista (y no hay ya un cofre esperando para ella); si no, uno normal (chatarra y vida).
   dropGoldenEnemyLoot(enemy, eData) {
     const x = enemy.x;
     const y = enemy.y;
@@ -243,6 +248,9 @@ export const CombatMethods = {
     if (getReadyEvolutions(st).length > this.countChestsOnGround()) {
       this.spawnBossLootChest(x + 20, y - 6, 6);
       this.addFloatingText(x, y - 46, '🧬 ¡COFRE DE EVOLUCIÓN!', '#e879f9');
+    } else {
+      this.spawnBossLootChest(x + 20, y - 6, 10);
+      this.addFloatingText(x, y - 46, '🎁 ¡COFRE!', '#facc15');
     }
     const gem = this.gems.create(x, y, 'bolt')
       .setDepth(getWorldEntityDepth(y, -5))
@@ -397,6 +405,7 @@ export const CombatMethods = {
   onPlayerHit(player, enemy) {
     const eData = enemy.getData('enemy');
     if (!eData) return;
+    if (eData.burrowT > 0) return; // La Seta Madre enterrada no te toca
     // Tolcrap girando de eje (o recién girado): no quita vida, te aparta (ver TOLCRAP_TURN en bosses.js).
     if (eData.isTolcrap && eData.turnGrace > 0) {
       const st = player.getData('stats');
@@ -514,7 +523,7 @@ export const CombatMethods = {
     } else if (gData.type === 'xp_pile') {
       // La XP de la pila ya lleva aplicado el multiplicador de XP (se calculó al juntarla).
       AudioSys.pickup();
-      const gainedXp = Math.max(1, Math.round((gData.value || 0) * getParteMult(st, 'xpMult')));
+      const gainedXp = Math.max(1, Math.round((gData.value || 0) * getParteMult(st, 'xpMult') * this.getCallBuffMult('xpMult')));
       this.score += gainedXp * 10;
       this.addFloatingText(player.x, player.y - 20, `+${gainedXp} XP (PILA x${gData.count || 0})`, '#facc15');
       this.addXp(gainedXp);
@@ -526,7 +535,7 @@ export const CombatMethods = {
       this.addFloatingText(player.x, player.y - 18, '+25 PS', '#4ade80');
     } else {
       AudioSys.pickup();
-      const gainedXp = Math.max(1, Math.round((gData.value || 5) * (st.xpValueMult || 1) * getParteMult(st, 'xpMult')));
+      const gainedXp = Math.max(1, Math.round((gData.value || 5) * (st.xpValueMult || 1) * getParteMult(st, 'xpMult') * this.getCallBuffMult('xpMult')));
       this.score += gainedXp * 10;
       if (gData.tier === 'red') {
         this.addFloatingText(player.x, player.y - 20, `+${gainedXp} XP ROJA!`, '#f87171');
@@ -763,7 +772,9 @@ export const CombatMethods = {
 
     const px = player.x;
     const py = player.y;
-    const rangeSq = st.pickupRange * st.pickupRange;
+    // 🧲 Premio de la llamada de Alfonsillo: el imán llega más lejos.
+    const range = st.pickupRange * this.getCallBuffMult('magnetMult');
+    const rangeSq = range * range;
     const gems = this.gems.getChildren();
     const touched = this._touchedGems || (this._touchedGems = []);
     touched.length = 0;

@@ -4,7 +4,7 @@
 //     fotogramas '<tipo>_0' / '<tipo>_1' (la animación de andar se crea en SurvivorScene, animsList).
 //     Miran a la IZQUIERDA (facingLeftByDefault: true en data/enemies.js).
 //   · Nube de esporas de la seta ('spore_cloud').
-//   · Jefes: EL ANACONDA (respaldo si no carga img/Bosses/anaconda.png), EL CIERVAN GOGH, y sus proyectiles
+//   · Jefes: EL ANACONDA (respaldo si no carga img/Bosses/anaconda.png), EL CIERVAN GOGH, LA SETA MADRE y sus proyectiles
 //     (veneno, manchas de pintura y estrellas de colores).
 //   · Proyectiles del dúo final (Director de UNION y su esbirro): grapa, carpeta, carta de despido y mesa.
 // Para poner gráficos definitivos de un enemigo: añade su imagen en ENEMY_IMAGE_SPRITES
@@ -276,6 +276,53 @@ function ciervan(f) {
   return outlined(c, '#0f172a');
 }
 
+// LA SETA MADRE (3er mini-jefe, 15:15): seta enorme y vieja. Sombrero morado y rojo con motas que
+// brillan en verde lima, una corona de setitas, cara de señora con ojos entornados, mofletes, delantal
+// de hojas, brazos de tallo y patitas. Dos fotogramas (patas). Mira a la izquierda.
+function setaMadre(f) {
+  const { c, g } = canvas(64, 72);
+  // Corona de setitas sobre el sombrero
+  [[18, 6, '#dc2626'], [30, 3, '#f97316'], [42, 6, '#dc2626']].forEach(([x, y, col]) => {
+    rect(g, x - 1, y + 3, 3, 5, '#f5f5dc');
+    ellipse(g, x, y + 3, 5, 3.5, col);
+    rect(g, x - 2, y + 1, 1, 1, '#fef2f2'); rect(g, x + 1, y + 2, 1, 1, '#fef2f2');
+  });
+  // Sombrero grande: borde oscuro, morado y rojo encima, motas brillantes
+  ellipse(g, 32, 24, 31, 16, '#3b0764');
+  ellipse(g, 32, 22, 30, 14, '#7e22ce');
+  ellipse(g, 32, 19, 26, 10, '#b91c1c');
+  ellipse(g, 30, 16, 18, 6, '#dc2626');
+  [[12, 22, 3], [22, 14, 2.5], [36, 12, 3], [48, 17, 2.5], [54, 25, 2], [8, 28, 2], [42, 25, 2]]
+    .forEach(([x, y, r]) => { circle(g, x, y, r + 1, '#365314'); circle(g, x, y, r, '#a3e635'); circle(g, x - 0.6, y - 0.6, r * 0.45, '#ecfccb'); });
+  // Laminillas bajo el sombrero
+  rect(g, 6, 34, 52, 3, '#c084fc');
+  for (let x = 8; x < 57; x += 3) rect(g, x, 35, 1, 3, '#6b21a8');
+  // Cuerpo (pie gordo) con delantal de hojas
+  ellipse(g, 32, 52, 17, 15, '#e7dcc4');
+  ellipse(g, 32, 54, 15, 13, '#f5f5dc');
+  g.fillStyle = '#15803d';
+  g.beginPath(); g.moveTo(21, 48); g.lineTo(43, 48); g.lineTo(40, 64); g.lineTo(24, 64); g.closePath(); g.fill();
+  [[25, 52], [31, 55], [37, 52], [28, 60], [35, 60]].forEach(([x, y]) => { ellipse(g, x, y, 3, 2, '#22c55e'); rect(g, x, y - 1, 1, 3, '#14532d'); });
+  // Cara: ojos entornados, mofletes, boca torcida y verruga
+  rect(g, 22, 40, 6, 2, '#1f2937'); rect(g, 22, 39, 6, 1, '#a8a29e');
+  rect(g, 34, 40, 6, 2, '#1f2937'); rect(g, 34, 39, 6, 1, '#a8a29e');
+  rect(g, 24, 41, 2, 1, '#a3e635'); rect(g, 36, 41, 2, 1, '#a3e635');
+  circle(g, 20, 45, 2.5, '#fda4af'); circle(g, 42, 45, 2.5, '#fda4af');
+  rect(g, 27, 46, 8, 2, '#7c2d12'); rect(g, 26, 45, 2, 1, '#7c2d12');
+  circle(g, 38, 44, 1, '#78350f');
+  // Brazos de tallo
+  rect(g, 9, 46 + f, 7, 3, '#d6cfb8'); rect(g, 6, 47 + f, 4, 4, '#d6cfb8');
+  rect(g, 48, 47 - f, 7, 3, '#d6cfb8'); rect(g, 54, 44 - f, 4, 4, '#d6cfb8');
+  // Patitas
+  rect(g, 24 + (f ? 2 : -2), 64, 5, 6, '#d6cfb8');
+  rect(g, 35 + (f ? -2 : 2), 64, 5, 6, '#d6cfb8');
+  rect(g, 23 + (f ? 2 : -2), 69, 7, 3, '#78350f');
+  rect(g, 34 + (f ? -2 : 2), 69, 7, 3, '#78350f');
+  // Esporas que caen
+  [[4, 38 + f * 3], [60, 41 - f * 3], [2, 50 - f * 2], [61, 54 + f * 2]].forEach(([x, y]) => rect(g, x, y, 2, 2, '#bef264'));
+  return outlined(c);
+}
+
 function venomBall() {
   const { c, g } = canvas(14, 14);
   circle(g, 7, 7, 6, '#365314');
@@ -404,6 +451,8 @@ export function buildNightTextures(scene) {
   add('anaconda_segment', anacondaSegment);
   add('boss_ciervan', () => mirrored(ciervan(0)));
   add('boss_ciervan_1', () => mirrored(ciervan(1)));
+  add('boss_seta_madre', () => mirrored(setaMadre(0)));
+  add('boss_seta_madre_1', () => mirrored(setaMadre(1)));
   add('venom_ball', venomBall);
   add('paint_blue', () => paintBlob('#2563eb', '#93c5fd'));
   add('paint_yellow', () => paintBlob('#eab308', '#fef08a'));

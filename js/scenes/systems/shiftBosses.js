@@ -9,12 +9,12 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=183';
-import { AudioSys } from '../../audio.js?v=183';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=183';
-import { STAR_KEYS } from '../../nightTextures.js?v=183';
-import { getShiftToughness } from '../../data/shifts/index.js?v=183';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=183';
+import Phaser from '../../phaser.js?v=189';
+import { AudioSys } from '../../audio.js?v=189';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=189';
+import { STAR_KEYS } from '../../nightTextures.js?v=189';
+import { getShiftToughness } from '../../data/shifts/index.js?v=189';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=189';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -83,7 +83,7 @@ export const ShiftBossMethods = {
     }
     const maxHp = Math.round(cfg.baseHp * (cfg.hpMult || 1) * Math.max(1, diff));
     // Dureza del turno: a los jefes solo se les sube el daño.
-    const bossDamage = Math.round(cfg.damage * getShiftToughness(this.shift, this.elapsedTime, this._lateFactor ?? 1).damage);
+    const bossDamage = Math.round(cfg.damage * getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0).damage);
     boss.setData('enemy', {
       name: cfg.name,
       hp: maxHp,
@@ -241,7 +241,7 @@ export const ShiftBossMethods = {
 
   ensureShiftBossFx() {
     if (this._sb) return;
-    this._sb = { tele: [], bolts: [], drops: [], swings: [], tools: [], puppets: [], rings: [], chains: [], streams: [], jets: [], stains: [], clones: [], pending: [], skel: null };
+    this._sb = { tele: [], bolts: [], drops: [], swings: [], tools: [], puppets: [], rings: [], chains: [], streams: [], jets: [], stains: [], clones: [], pending: [], roots: [], skel: null };
     this._sbGround = this.add.graphics().setDepth(GROUND_DEPTH);
     this._sbAir = this.add.graphics().setDepth(AIR_DEPTH);
     this._sbOver = this.add.graphics().setDepth(OVER_DEPTH);
@@ -261,6 +261,7 @@ export const ShiftBossMethods = {
     sb.tele.length = 0; sb.bolts.length = 0; sb.drops.length = 0; sb.rings.length = 0;
     sb.streams.length = 0; sb.jets.length = 0;
     sb.stains.length = 0; sb.pending.length = 0;
+    if (sb.roots) sb.roots.length = 0;
     sb.clones.forEach(c => c.img && c.img.destroy());
     sb.clones.length = 0;
     this.clearChargeGhosts();
@@ -299,8 +300,21 @@ export const ShiftBossMethods = {
       const i = this._sb.tele.indexOf(ai.action.tele);
       if (i >= 0) this._sb.tele.splice(i, 1);
     }
+    // La Seta Madre enterrada: sale donde está.
+    if (eData.burrowT > 0) this.unburrowShiftBoss(boss, eData);
     ai.action = null;
     ai.gap = 0.8;
+  },
+
+  // La Seta Madre vuelve a salir (en x, y si se da): visible, con cuerpo y se le puede dañar.
+  unburrowShiftBoss(boss, eData, x = null, y = null) {
+    this.tweens.killTweensOf(boss);
+    boss.setAlpha(1).setVisible(true);
+    if (boss.body) {
+      boss.body.enable = true;
+      if (x != null) boss.body.reset(x, y);
+    }
+    eData.burrowT = 0;
   },
 
   // ---------------------------------------------------------------------------
@@ -394,6 +408,8 @@ export const ShiftBossMethods = {
 
     // El técnico de limpieza también va fregando.
     if (cfg.waterTrail) this.dropWaterTrail(boss, eData, cfg.footY * eData.scale, this.shiftTrailOpts(cfg));
+    // La Seta Madre va soltando esporas al andar (systems/spores.js).
+    if (cfg.sporeTrail && moving && !(eData.burrowT > 0)) this.dropSpores(boss, eData, dt);
   },
 
   // Frase antes de atacar (cfg.quips), con probabilidad y un tiempo mínimo entre frases.
@@ -769,8 +785,10 @@ export const ShiftBossMethods = {
         if (a.t < 0.5) return;
         return end();
       }
-      case 'summon': {
-        const c = cfg.summon;
+      case 'summon':
+      case 'brood': {
+        // brood: ¡Mis niñas! (La Seta Madre), el mismo ataque con su propia config.
+        const c = cfg[a.type] || cfg.summon;
         if (a.step === 0) {
           a.step = 1;
           this.bossSay(boss, c.say || '📣 ¡EMPRESA MANTENEDORA!', '#f87171');
@@ -799,6 +817,69 @@ export const ShiftBossMethods = {
         if (a.t < c.slashes * c.interval + c.warn + 0.2) return;
         return end();
       }
+      // --- LA SETA MADRE ---------------------------------------------------------
+      // ¡Respira hondo!: círculos verdes alrededor de ti que envenenan y dejan nubes de esporas.
+      case 'spores': {
+        const c = cfg.spores;
+        if (a.step === 0) {
+          a.step = 1;
+          const n = between(c.count, ph);
+          const warn = pick(c.warn, ph);
+          for (let i = 0; i < n; i++) {
+            const ang = Math.random() * TAU;
+            const d = i === 0 ? 0 : 50 + Math.random() * c.spread;
+            this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d, radius: c.radius, warn: warn + i * c.stagger, color: 0x84cc16, owner: boss, damage: dmg(c.damageMult), source: src, spore: { clouds: c.clouds, size: c.cloudScale } });
+          }
+          this.bossSay(boss, c.say, '#a3e635');
+        }
+        if (a.t < 0.6) return;
+        return end();
+      }
+      // ¡Raíces!: franjas desde ella hacia ti; al golpear brotan raíces que te enraízan.
+      case 'roots': {
+        const c = cfg.roots;
+        if (a.step === 0) {
+          a.step = 1;
+          const n = between(c.count, ph);
+          const base = toPlayer();
+          const fy = boss.y + (cfg.footY || 0) * sc * 0.5;
+          for (let i = 0; i < n; i++) {
+            const off = (i - (n - 1) / 2) * c.fan;
+            this.addShiftTelegraph({ kind: 'line', x: boss.x, y: fy, aim: base + off, length: c.length, width: c.width, warn: pick(c.warn, ph), color: 0xb45309, owner: boss, damage: dmg(c.damageMult), source: src, roots: c.root });
+          }
+          this.bossSay(boss, c.say, '#d97706');
+        }
+        if (a.t < pick(c.warn, ph) + 0.25) return;
+        return end();
+      }
+      // ¡Se entierra!: se hunde, un círculo te sigue, se queda fijo y sale de golpe ahí.
+      case 'burrow': {
+        const c = cfg.burrow;
+        if (a.step === 0) {
+          a.step = 1;
+          eData.burrowT = 1;
+          this.bossSay(boss, c.say, '#d97706');
+          this._sb.rings.push({ x: boss.x, y: boss.y + 20, r0: 10, r1: 80, t: 0, dur: 0.45, color: 0x92400e });
+          this.tweens.add({ targets: boss, alpha: 0, duration: c.sink * 1000 });
+        }
+        if (a.step === 1 && a.t >= c.sink) {
+          a.step = 2;
+          boss.setVisible(false);
+          if (boss.body) boss.body.enable = false;
+          const t = { kind: 'circle', x: this.player.x, y: this.player.y + 12, radius: c.radius, warn: c.follow + c.warn, color: 0x92400e, owner: boss, damage: dmg(c.damageMult), source: src, push: c.push, burrow: { boss, eData, clouds: c.clouds } };
+          this.addShiftTelegraph(t);
+          a.tele = t;
+        }
+        // El círculo te sigue mientras dura `follow`; luego se queda fijo.
+        if (a.step === 2 && a.tele && a.t < c.sink + c.follow) {
+          a.tele.x = this.player.x;
+          a.tele.y = this.player.y + 12;
+        }
+        if (a.t < c.sink + c.follow + c.warn + 0.3) return;
+        if (eData.burrowT > 0) this.unburrowShiftBoss(boss, eData);
+        return end();
+      }
+
       // --- EL ANACONDA ------------------------------------------------------------
       // ¡Te voy a estrujar!: un círculo alrededor de ti que se va cerrando; si sigues dentro al
       // cerrarse, te estruja (daño y te deja inmóvil un momento).
@@ -1255,6 +1336,39 @@ export const ShiftBossMethods = {
   },
 
   resolveShiftTelegraph(t) {
+    // La Seta Madre, ¡Respira hondo!: anillo verde, nubes de esporas y veneno (el daño, abajo).
+    if (t.spore) {
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 10, r1: t.radius * 1.2, t: 0, dur: 0.35, color: 0x84cc16 });
+      for (let i = 0; i < t.spore.clouds; i++) {
+        const ang = (i / t.spore.clouds) * TAU + Math.random() * 0.6;
+        const d = i === 0 ? 0 : t.radius * (0.35 + Math.random() * 0.35);
+        this.spawnSporeCloud(t.x + Math.cos(ang) * d, t.y + Math.sin(ang) * d * 0.8, t.spore.size);
+      }
+      AudioSys.voceoPulse();
+      if (this.isPlayerInTelegraph(t)) this.poisonPlayer();
+    }
+    // La Seta Madre, ¡Raíces!: brotan a lo largo de la franja; si te pillan, daño y te enraízan.
+    if (t.roots != null) {
+      (this._sb.roots || (this._sb.roots = [])).push({ x: t.x, y: t.y, aim: t.aim, length: t.length, width: t.width, t: 0, dur: 0.8, seed: Math.random() * 10 });
+      AudioSys.batonHit();
+      this.cameras.main.shake(90, 0.004);
+      if (this.isPlayerInTelegraph(t)) {
+        const hit = this.damagePlayer(t.damage, { source: t.source, color: '#d97706' });
+        if (hit) this.paralyzePlayer(t.roots, '🌱 ¡ENRAIZADO!', '#d97706');
+      }
+      return;
+    }
+    // La Seta Madre sale de debajo: reaparece en el centro, anillo de esporas (empujón y daño, abajo).
+    if (t.burrow) {
+      const { boss, eData, clouds } = t.burrow;
+      if (boss.active) this.unburrowShiftBoss(boss, eData, t.x, t.y - 20);
+      this.cameras.main.shake(160, 0.008);
+      for (let i = 0; i < clouds; i++) {
+        const ang = (i / clouds) * TAU;
+        this.spawnSporeCloud(t.x + Math.cos(ang) * t.radius * 0.9, t.y + Math.sin(ang) * t.radius * 0.7, 1.3);
+      }
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 10, r1: t.radius * 1.4, t: 0, dur: 0.4, color: 0x92400e });
+    }
     // Técnico Owlen
     if (t.zap) {
       this._sb.bolts.push({ x0: t.x, y0: t.y, x1: t.x + Math.cos(t.aim) * t.length, y1: t.y + Math.sin(t.aim) * t.length, t: 0, dur: 0.3 });
@@ -1538,6 +1652,31 @@ export const ShiftBossMethods = {
       gA.strokeCircle(r.x, r.y, (r.r0 + (r.r1 - r.r0) * k) * 0.8);
     }
 
+    // Raíces de La Seta Madre: púas marrones que brotan a lo largo de la franja y se secan.
+    const roots = sb.roots || [];
+    for (let i = roots.length - 1; i >= 0; i--) {
+      const r = roots[i];
+      r.t += dt;
+      if (r.t >= r.dur) { roots.splice(i, 1); continue; }
+      const grow = Math.min(1, r.t / 0.12);
+      const fade = r.t < r.dur - 0.3 ? 1 : (r.dur - r.t) / 0.3;
+      const ca = Math.cos(r.aim);
+      const sa = Math.sin(r.aim);
+      let k = 0;
+      for (let d = 16; d < r.length; d += 20, k++) {
+        const side = Math.sin(r.seed + k * 2.1) * r.width * 0.3;
+        const bx = r.x + ca * d - sa * side;
+        const by = r.y + sa * d + ca * side;
+        const h = (14 + 10 * Math.abs(Math.sin(r.seed * 3 + k))) * grow;
+        gA.fillStyle(0x78350f, 0.95 * fade);
+        gA.fillTriangle(bx - 5, by, bx + 5, by, bx + Math.sin(k) * 3, by - h);
+        gA.fillStyle(0xb45309, 0.9 * fade);
+        gA.fillTriangle(bx - 2, by, bx + 3, by, bx + Math.sin(k) * 3, by - h * 0.85);
+        gG.fillStyle(0x451a03, 0.35 * fade);
+        gG.fillEllipse(bx, by + 1, 14, 5);
+      }
+    }
+
     // Pintura del Bote de pintura: se queda en el suelo y se desvanece.
     for (let i = sb.stains.length - 1; i >= 0; i--) {
       const st = sb.stains[i];
@@ -1688,11 +1827,12 @@ export const ShiftBossMethods = {
   },
 
   // El jugador se queda paralizado `secs` segundos (ver updatePlayer y updatePlayerWeapons).
-  paralyzePlayer(secs) {
+  // label / color: otro texto (p. ej. '🌱 ¡ENRAIZADO!' de La Seta Madre).
+  paralyzePlayer(secs, label = '⚡ ¡PARALIZADO!', color = '#facc15') {
     const st = this.player.getData('stats');
     if (!st || this._debugGod) return;
     if (!(st.paralyzeTimer > 0)) {
-      this.addFloatingText(this.player.x, this.player.y - 36, '⚡ ¡PARALIZADO!', '#facc15');
+      this.addFloatingText(this.player.x, this.player.y - 36, label, color);
       this.cameras.main.shake(160, 0.008);
       AudioSys.tamperZap();
     }

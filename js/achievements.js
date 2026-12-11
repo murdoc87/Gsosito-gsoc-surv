@@ -11,12 +11,12 @@
 // codex: armas, pasivas y evoluciones descubiertas, para La Biblia por Excelencia (scenes/systems/bible.js):
 //   { weapons: { idArma: true }, passives: { idPasiva: true }, evolutions: { idEvolución: true } }. No se borra al cambiar de
 //   temporada de logros (solo con "Borrar logros y estadísticas").
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=183';
-import { LEVELS } from './data/levels.js?v=183';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=183';
-import { SHOP_UPGRADES } from './data/shop.js?v=183';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=183';
-import { notifyLocalSaved } from './cloud/cloud.js?v=183';
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=189';
+import { LEVELS } from './data/levels.js?v=189';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=189';
+import { SHOP_UPGRADES } from './data/shop.js?v=189';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=189';
+import { notifyLocalSaved } from './cloud/cloud.js?v=189';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;

@@ -6,9 +6,10 @@ export const DAY_SHIFT = {
   // Mapa del turno: la ciudad (data/floor.js).
   map: 'city',
 
-  // Sin dureza extra al principio; desde el 8:00, +12 %/min de vida y +3 %/min de daño (el final del
-  // turno aprieta cuando el equipo ya está completo).
-  toughness: { late: { from: 480, hpPerMin: 0.12, dmgPerMin: 0.03 } },
+  // Sin dureza extra al principio; desde el 7:00 (entrando en 3 min), extra según tu equipo: al
+  // máximo, vida ×1,6 y daño ×1,15. (Hasta el 11/12/2026: desde el 8:00, +12 %/min de vida y +3 %/min
+  // de daño.)
+  toughness: { power: { from: 420, ramp: 180, hp: 0.6, damage: 0.15 } },
 
   // Oleadas (como en Vampire Survivors): en cada tramo de tiempo sale una mezcla de enemigos. Los
   // nuevos van entrando y los antiguos se retiran poco a poco.

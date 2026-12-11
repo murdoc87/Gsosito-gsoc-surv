@@ -1,20 +1,20 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=183';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=183';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=183';
-import { checkOrientation } from '../../orientation.js?v=183';
-import { formatTime, getWorldEntityDepth } from '../../utils.js?v=183';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=183';
-import { getShift } from '../../data/shifts/index.js?v=183';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=183';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=183';
-import { clearPunchFists } from '../../weapons/punch.js?v=183';
-import { clearPciFlames } from '../../weapons/pci.js?v=183';
-import { clearTurrets } from '../../weapons/turret.js?v=183';
-import { clearStaticCharge } from '../../weapons/tamper.js?v=183';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=183';
+import { AudioSys } from '../../audio.js?v=189';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=189';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=189';
+import { checkOrientation } from '../../orientation.js?v=189';
+import { formatTime, getWorldEntityDepth } from '../../utils.js?v=189';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=189';
+import { getShift } from '../../data/shifts/index.js?v=189';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=189';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=189';
+import { clearPunchFists } from '../../weapons/punch.js?v=189';
+import { clearPciFlames } from '../../weapons/pci.js?v=189';
+import { clearTurrets } from '../../weapons/turret.js?v=189';
+import { clearStaticCharge } from '../../weapons/tamper.js?v=189';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=189';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -174,6 +174,7 @@ export const RunMethods = {
     this.victoryFireworksActive = false;
     this.victoryFireworksTimer = 0;
     this.resetMapEvents();
+    this._callBuff = null; // premio de la llamada de Alfonsillo (systems/eventCall.js)
     this.resetFrenzy(); // barra de Frenesí del personaje elegido (systems/frenzy.js)
     this.resetStandStill(); // Puesto fijo del personaje elegido (systems/standStill.js)
     this.resetRaiseDead(); // Alzar caídos del personaje elegido (systems/raiseDead.js)
@@ -304,13 +305,14 @@ export const RunMethods = {
     });
     // Si el servidor la rechaza, se avisa (antes solo quedaba en la consola).
     Promise.resolve(pending).then(res => {
-      if (res && res.error) this.showToastMessage(`⚠️ Esta partida no ha entrado en el Nominatron: ${res.error}`, 7000);
+      if (res && res.error) this.showToastMessage(`⚠️ Esta partida no ha entrado en el Nominatron: ${res.error}`, 10000);
     }).catch(() => {});
   },
 
   endGame() {
     if (this.gameState === 'GAMEOVER') return;
     this.freezeRun('GAMEOVER');
+    this.clearMapEventVisuals(); // p. ej. la tarjeta de la llamada de Alfonsillo (DOM)
     this.clearFireworks();
     this.victoryFireworksActive = false;
     this.victoryFireworksTimer = 0;

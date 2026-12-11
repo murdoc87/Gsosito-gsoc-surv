@@ -5,11 +5,11 @@
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
 // Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper MAX, que se consume): cada porrazo
 // electrifica a los enemigos golpeados y de ellos saltan rayos en cadena a los de alrededor.
-import Phaser from '../phaser.js?v=183';
-import { AudioSys } from '../audio.js?v=183';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=183';
-import { getWeaponDamageMult } from './damage.js?v=183';
-import { drawBolt } from './tamper.js?v=183';
+import Phaser from '../phaser.js?v=189';
+import { AudioSys } from '../audio.js?v=189';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=189';
+import { getWeaponDamageMult } from './damage.js?v=189';
+import { drawBolt } from './tamper.js?v=189';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.

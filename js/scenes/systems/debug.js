@@ -8,13 +8,14 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=183';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=183';
-import { isEvolved } from '../../data/evolutions.js?v=183';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=183';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=183';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=183';
-import { HORDES } from '../../data/hordes.js?v=183';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=189';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=189';
+import { isEvolved } from '../../data/evolutions.js?v=189';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=189';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=189';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=189';
+import { HORDES } from '../../data/hordes.js?v=189';
+import { getShiftToughness } from '../../data/shifts/index.js?v=189';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
@@ -35,6 +36,7 @@ const DEBUG_ACTIONS = [
   // --- Jefes del turno (los de su guion) ---
   { group: 'Jefes del turno', key: 'U', label: '1er mini-jefe del turno', run: (s) => s.debugSpawnTimelineBoss('miniBoss', 0) },
   { group: 'Jefes del turno', key: 'Y', label: '2º mini-jefe del turno', run: (s) => s.debugSpawnTimelineBoss('miniBoss', 1) },
+  { group: 'Jefes del turno', label: '3er mini-jefe del turno', run: (s) => s.debugSpawnTimelineBoss('miniBoss', 2) },
   {
     group: 'Jefes del turno', key: 'I', label: 'Jefe final del turno (ya no saldrá a su hora)',
     when: (s) => inRun(s) && !s.finalBossSpawned,
@@ -76,6 +78,7 @@ const DEBUG_ACTIONS = [
   { group: 'Hordas y eventos', key: 'E', label: '¡EVACUACIÓN!', run: (s) => s.triggerMapEvent('evacuation') },
   { group: 'Hordas y eventos', key: 'K', label: 'Pop-up GILI-VISION', run: (s) => s.triggerMapEvent('popup') },
   { group: 'Hordas y eventos', key: 'L', label: '¡CORTE DE LUZ!', run: (s) => s.triggerMapEvent('blackout') },
+  { group: 'Hordas y eventos', label: '📞 Llamada de Alfonsillo', run: (s) => s.triggerMapEvent('call') },
   // --- Enemigos normales ---
   {
     group: 'Enemigos', key: 'G', label: 'Enemigo dorado (suelta cofre)',
@@ -182,7 +185,7 @@ export const DebugMethods = {
         `física ${(stats.physSteps / f).toFixed(2)} pasos/frame`,
         `enemigos ${this.enemies.countActive(true)} · gemas ${this.gems.countActive(true)} · balas ${this.projectiles.countActive(true)} · balas-enem ${this.enemyProjectiles.countActive(true)}`,
         `textos ${this.floatingLabelActive ? this.floatingLabelActive.length : 0} · objetos ${this.children.list.length} · t ${Math.floor(this.elapsedTime)}s`,
-        `equipo ${Math.round((this._playerPower || 0) * 100)} % · final ×${(this._lateFactor ?? 1).toFixed(2)} · cabreo ${Math.round((this._campRage || 0) * 100)} %`,
+        `equipo ${Math.round((this._playerPower || 0) * 100)} % · dureza ×${getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0).hp.toFixed(2)} · cabreo ${Math.round((this._campRage || 0) * 100)} %`,
         `canvas ${this.sys.game.canvas.width}x${this.sys.game.canvas.height} · dpr ${window.devicePixelRatio} · ${gl ? 'WebGL' : 'Canvas'}`
       ];
       el.textContent = lines.join('\n');

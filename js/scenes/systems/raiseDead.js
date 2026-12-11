@@ -9,10 +9,10 @@
 // Esta misma lista (_raisedSkeletons) lleva también los esqueletos de ASSEMBLE (systems/assemble.js):
 // van marcados con `assembled` (no cuentan en el máximo de aquí) y su daño va a nombre de `source`.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { CHARACTERS } from '../../data/characters.js?v=183';
-import { getSelectedCharacter } from '../../achievements.js?v=183';
-import { getWeaponDamageMult } from '../../weapons/damage.js?v=183';
-import { createSkeleton, updateSkeleton, breakSkeleton, boneBlast, drawSkeletonBars } from '../../weapons/skeletons.js?v=183';
+import { CHARACTERS } from '../../data/characters.js?v=189';
+import { getSelectedCharacter } from '../../achievements.js?v=189';
+import { getWeaponDamageMult } from '../../weapons/damage.js?v=189';
+import { createSkeleton, updateSkeleton, breakSkeleton, boneBlast, drawSkeletonBars } from '../../weapons/skeletons.js?v=189';
 
 const RAISED_TINT = 0x86efac;   // verde de ultratumba
 const RAISED_SMOKE = 0x22c55e;

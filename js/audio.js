@@ -385,6 +385,10 @@ export const AudioSys = {
   },
   protocolBeep() { [880, 880, 1320].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.08, 0.035), i * 140)); },
   fine() { [400, 300, 200].forEach((f, i) => setTimeout(() => this.playTone(f, 'sawtooth', 0.16, 0.06, f * 0.8), i * 110)); },
+  // Llamada de Alfonsillo: timbre de teléfono (dos ráfagas) y descolgar.
+  phoneRing() { [0, 120, 260, 380].forEach((d, i) => setTimeout(() => this.playTone(i % 2 ? 1180 : 940, 'square', 0.09, 0.03), d)); },
+  phonePickup() { [660, 990].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.12, 0.05, f * 1.05), i * 90)); },
+  phoneHangup() { this.playTone(420, 'square', 0.18, 0.04, 260); },
   parte() { this.playTone(520, 'square', 0.12, 0.045, 300); },
   approved() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.2, 0.07, f * 1.02), i * 90)); }
 };

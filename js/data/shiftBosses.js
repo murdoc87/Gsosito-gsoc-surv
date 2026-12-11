@@ -282,6 +282,35 @@ export const SHIFT_BOSSES = {
     paste: { count: [2, 3], dist: 300, warn: 0.95, stagger: 0.25, speed: 560, duration: 1.0, radius: 26, damageMult: 0.85, say: '📋 Ctrl+C… ¡Ctrl+V!' }
   },
 
+  // LA SETA MADRE (3er mini-jefe, 15:15; 11/12/2026): seta enorme y vieja, lenta, que va soltando
+  // esporas al andar (sporeTrail, como las setas: envenenan). Gráfico provisional en nightTextures.js.
+  setaMadre: {
+    name: 'MINI BOSS · LA SETA MADRE', announce: '⚠️ ¡LA SETA MADRE HA BROTADO!',
+    report: 'La Seta Madre', texture: 'boss_seta_madre', walkFrames: ['boss_seta_madre', 'boss_seta_madre_1'], scale: 2,
+    quips: { lines: ['Mis niñas tienen hambre', 'Respira hondo…', 'Aquí todo crece'], chance: 0.4, cooldown: 7, walking: true },
+    baseHp: 2000, hpMult: 1.8, damage: 34, xp: 240, // ~16.000 de vida a nivel 50
+    speed: [40, 50], keepDistance: 0, attackGap: [1.6, 1.15],
+    bodyRadius: 20, footY: 34,
+    sporeTrail: true,
+    rotation: [
+      ['spores', 'roots', 'brood', 'spores', 'roots'],
+      ['burrow', 'spores', 'roots', 'brood', 'burrow', 'roots']
+    ],
+    // ¡Respira hondo!: `count` círculos verdes alrededor de ti (uno debajo) que se cierran en `warn` s
+    // (escalonados `stagger`): daño y VENENO (systems/spores.js) si estás dentro, y dejan `clouds`
+    // nubes de esporas grandes (×cloudScale) en cada sitio.
+    spores: { count: [3, 5], radius: 56, spread: 160, warn: [1.2, 1.0], stagger: 0.15, damageMult: 0.6, clouds: 3, cloudScale: 1.6, say: '🍄 ¡RESPIRA HONDO!' },
+    // ¡Raíces!: franjas desde ella hacia ti (1 en la fase 1; 3 en abanico, separadas `fan` rad, en la
+    // fase 2). Al golpear brotan raíces: daño y te enraízan `root` s (no te puedes mover).
+    roots: { count: [1, 3], fan: 0.42, length: 440, width: 38, warn: [1.05, 0.9], damageMult: 0.9, root: 0.6, say: '🌱 ¡RAÍCES!' },
+    // ¡Mis niñas!: pare setas con patas a su alrededor (como el `summon` de otros jefes).
+    brood: { charge: 0.7, count: [4, 6], radius: [70, 110], type: 'shroom', say: '👶 ¡MIS NIÑAS!' },
+    // ¡Se entierra! (fase 2): se hunde en `sink` s (no se le puede dañar), un círculo marrón te sigue
+    // `follow` s, se queda fijo `warn` s más y sale de golpe ahí: daño, te empuja hacia fuera y deja
+    // un anillo de `clouds` nubes de esporas.
+    burrow: { sink: 0.5, follow: 0.8, warn: 0.7, radius: 80, damageMult: 1.2, push: { speed: 560, time: 0.25 }, clouds: 6, say: '⬇️ ¡SE ENTIERRA!' }
+  },
+
   // DIRECTOR DE UNION (jefe final de la noche, img/Bosses/director_union.png): sale de la caseta de
   // la puerta roja junto a su ESBIRRO, al que tiene controlado (aura morada). Si cae uno, el otro se
   // empodera (duo). Se queda lejos y da órdenes: billetes que caen del cielo, firmas, cartas de

@@ -9,10 +9,10 @@
 //    Se aplica en enemies.js (velocidad), combat.js (daño de contacto y daño recibido).
 //    Se ve: viñeta roja en los bordes de la pantalla y 💢 sobre los enemigos cercanos.
 //
-// 2) Dificultad según tu equipo: el aumento de vida y daño del final del turno (toughness.late,
-//    data/shifts/*.js) se multiplica por lateFactor = LATE.min + LATE.span × power, donde power (0-1)
-//    mide tu equipo (getPlayerPower). Flojo: ×0,4; al máximo: ×1,3. Así quien va flojo no se
-//    choca con un muro de vida y quien va al máximo sigue notando presión.
+// 2) Dificultad según tu equipo: _playerPower (0-1, getPlayerPower) es lo que usa toughness.power de
+//    los guiones (data/shifts/*.js → getShiftToughness): cuanto más fuerte vas, más vida y daño tienen
+//    los enemigos al final del turno. Así quien va flojo no se choca con un muro de vida y quien va al
+//    máximo sigue notando presión. (Hasta el 11/12/2026 multiplicaba el aumento por tiempo, `late`.)
 //
 // 3) «🎯 ESPECIALISTA» (para el reto «Navaja Suiza Táctica»): si el jugador sube su arma inicial al
 //    máximo sin coger ningún arma más, todo su daño × (1 + SPECIALIST.perSlot × huecos de arma libres):
@@ -20,9 +20,9 @@
 //    (damageEnemy) y se ve en el HUD (hud.js).
 //
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=183';
-import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=183';
-import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=183';
+import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=189';
+import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=189';
+import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=189';
 
 // radius: círculo en el que se cuenta como "en el mismo sitio" (px) · grace: s sin castigo
 // ramp: s hasta el cabreo máximo · calm: s en volver a 0 al moverse
@@ -30,8 +30,8 @@ import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=183';
 // recibido ×(1−armor) · marks: enemigos cercanos con 💢 · markRange: hasta qué distancia (px)
 export const CAMP = { radius: 160, grace: 18, ramp: 20, calm: 3, speed: 0.5, damage: 0.5, armor: 0.5, marks: 8, markRange: 380 };
 
-// lateFactor = min + span × power. every: cada cuántos s se recalcula.
-export const LATE = { min: 0.4, span: 0.9, every: 2 };
+// every: cada cuántos s se recalcula el equipo (_playerPower).
+export const POWER = { every: 2 };
 
 // Especialista: daño extra por cada hueco de arma libre (solo con el arma inicial).
 export const SPECIALIST = { perSlot: 0.12 };
@@ -65,8 +65,7 @@ export const PressureMethods = {
     this._campAnchor = null;
     this._campWarned = false;
     this._playerPower = 0;
-    this._lateFactor = LATE.min;
-    this._lateT = 0;
+    this._powerT = 0;
     this._specialistMult = 1;
     this._specialistLost = false;
     this._specialistShown = false;
@@ -77,12 +76,11 @@ export const PressureMethods = {
   // Cada frame (desde update, después de mover al jugador).
   updatePressure(dt) {
     // Dificultad según tu equipo.
-    this._lateT = (this._lateT || 0) - dt;
-    if (this._lateT <= 0) {
-      this._lateT = LATE.every;
+    this._powerT = (this._powerT || 0) - dt;
+    if (this._powerT <= 0) {
+      this._powerT = POWER.every;
       const st = this.player.getData('stats');
       this._playerPower = getPlayerPower(st);
-      this._lateFactor = LATE.min + LATE.span * this._playerPower;
       this.updateSpecialist(st);
     }
 
