@@ -9,11 +9,11 @@
 // (los árboles solo chocan por el tronco, así que el bosque puede verse tupido y aun así se pasa).
 // Nada en los caminos (más FOREST.pathClear de margen), ni en la explanada de la caseta, ni cerca
 // del inicio.
-import { FOREST } from '../../data/forest.js?v=204';
-import { FOREST_PROPS } from '../../forestTextures.js?v=204';
-import { makeRng } from '../../floorTextures.js?v=204';
-import { getWorldEntityDepth } from '../../utils.js?v=204';
-import { hash2 } from './floor.js?v=204';
+import { FOREST } from '../../data/forest.js?v=206';
+import { FOREST_PROPS } from '../../forestTextures.js?v=206';
+import { makeRng } from '../../floorTextures.js?v=206';
+import { getWorldEntityDepth } from '../../utils.js?v=206';
+import { hash2 } from './floor.js?v=206';
 
 const between = (rng, [a, b]) => a + Math.floor(rng() * (b - a + 1));
 

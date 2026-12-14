@@ -7,21 +7,22 @@
 //   Impacto: combat.js → onEnemyProjectileHit (pData.mud) → applyMudBlind.
 //   Mancha: updateMudBlind (cada frame, desde SurvivorScene.update) · clearMudBlind (reset de run.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=204';
-import { AudioSys } from '../../audio.js?v=204';
-import { HUD_BASE_DEPTH } from '../../utils.js?v=204';
+import Phaser from '../../phaser.js?v=206';
+import { AudioSys } from '../../audio.js?v=206';
+import { HUD_BASE_DEPTH } from '../../utils.js?v=206';
 
 // every: [mín, máx] s entre disparos de cada caquita · range: distancia máxima (px) · speed: px/s de
 // la bola · damageMult: daño de la bola = daño de la caquita × esto · blind: s que tapa la vista
 // (fade: de ellos, los últimos que se va desvaneciendo) · cover: tamaño de la mancha (× alto de pantalla)
-export const MUD_SHOT = { every: [5, 8], range: 300, speed: 150, damageMult: 0.5, blind: 1, fade: 0.3, cover: 0.72 };
+// every: 10-16 s (12/12/2026; antes 5-8: disparaban demasiado). first: espera hasta el primer disparo.
+export const MUD_SHOT = { every: [10, 16], first: [4, 16], range: 300, speed: 150, damageMult: 0.5, blind: 1, fade: 0.3, cover: 0.72 };
 
 const MUD = { dark: 0x3b2410, mid: 0x5b3413, light: 0x7c4a1e, shine: 0xa0642c };
 
 export const MudMethods = {
   // Cada frame para cada caquita viva y no aturdida.
   updateMudShot(enemy, eData, dt, onScreen, depth) {
-    eData.mudT = (eData.mudT ?? Phaser.Math.FloatBetween(1.5, MUD_SHOT.every[1])) - dt;
+    eData.mudT = (eData.mudT ?? Phaser.Math.FloatBetween(MUD_SHOT.first[0], MUD_SHOT.first[1])) - dt;
     if (eData.mudT > 0) return;
     eData.mudT = Phaser.Math.FloatBetween(MUD_SHOT.every[0], MUD_SHOT.every[1]);
     const dx = this.player.x - enemy.x;

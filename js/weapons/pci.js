@@ -8,9 +8,9 @@
 // camina el jugador queda un rastro de fuego que quema a los enemigos y se va apagando, y si se queda
 // quieto, brota cada poco un anillo de llamas a su alrededor.
 // Gráfico: texturas 'pci_flame_0' / 'pci_flame_1' generadas en js/textures.js.
-import { AudioSys } from '../audio.js?v=204';
-import { getWorldEntityDepth } from '../utils.js?v=204';
-import { getWeaponDamageMult } from './damage.js?v=204';
+import { AudioSys } from '../audio.js?v=206';
+import { getWorldEntityDepth } from '../utils.js?v=206';
+import { getWeaponDamageMult } from './damage.js?v=206';
 
 const ICON = '🚨';
 

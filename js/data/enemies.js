@@ -159,6 +159,19 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 15,
     bodyOffset: [17, 23]
   },
+  // Caquita (turno de tarde). img/Enemies/poop.png mide 90x45 (dibujo del usuario, 14/12/2026): dibujos
+  // en x 8-40 y x 53-82, casi de frente (mira un poco a la derecha). Sin la imagen, el de textures.js.
+  poop: {
+    sheetKey: 'poop_sheet',
+    path: 'img/Enemies/poop.png',
+    frameRects: [[0, 0, 45, 45], [45, 0, 45, 45]],
+    frames: 2,
+    frameRate: 7,
+    scale: 1,
+    facingLeftByDefault: false,
+    radius: 11,
+    bodyOffset: [12, 17]
+  },
   // img/Enemies/seta.png mide 100x50: dibujos en x 8-41 y x 58-92 (mira a la derecha).
   shroom: {
     sheetKey: 'shroom_sheet',

@@ -26,11 +26,11 @@
 //    (damageEnemy) y se ve en el HUD (hud.js).
 //
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=204';
-import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=204';
-import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=204';
-import { getShopPower, getShopToughness } from '../../data/shop.js?v=204';
-import { loadMeta, getActiveLevels } from '../../meta.js?v=204';
+import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=206';
+import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=206';
+import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=206';
+import { getShopPower, getShopToughness } from '../../data/shop.js?v=206';
+import { loadMeta, getActiveLevels } from '../../meta.js?v=206';
 
 // radius: círculo en el que se cuenta como "en el mismo sitio" (px) · grace: s sin castigo
 // ramp: s hasta el cabreo máximo · calm: s en volver a 0 al moverse

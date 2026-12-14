@@ -3,13 +3,15 @@
 // jugador. Arma inicial del Vigilante (data/characters.js → startingWeapon: 'baton').
 // Con "Molinete" golpea en varias direcciones a la vez (2 arcos: delante y detrás; 4: todo alrededor).
 // El alcance crece con la pasiva Sentidos (stats.areaMult).
-// Evolución: Porra de Alta Tensión (Defensa MAX + Ataque Tamper MAX, que se consume): cada porrazo
-// electrifica a los enemigos golpeados y de ellos saltan rayos en cadena a los de alrededor.
-import Phaser from '../phaser.js?v=204';
-import { AudioSys } from '../audio.js?v=204';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=204';
-import { getWeaponDamageMult } from './damage.js?v=204';
-import { drawBolt } from './tamper.js?v=204';
+// Evolución: SEXTO SENTIDO (Defensa MAX + la pasiva Sentidos; 12/12/2026, antes «Porra de Alta
+// Tensión» con el Tamper): cada SIXTH.cooldown s el siguiente golpe que te iba a dar lo PARAS
+// («PARRY!», sin daño) y respondes con una estocada de largo alcance que hace el doble de daño. Vale
+// también contra proyectiles (la estocada sale hacia de donde vino) y ataques de área. Además, la porra
+// llega más lejos. El parry lo pide combat.js → damagePlayer (tryBatonParry).
+import Phaser from '../phaser.js?v=206';
+import { AudioSys } from '../audio.js?v=206';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=206';
+import { getWeaponDamageMult } from './damage.js?v=206';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.
@@ -27,19 +29,15 @@ const ICON = pixelIconHtml(ICON_IMAGE);
 //   swingTime   segundos que tarda en dibujarse el barrido · fadeTime: segundos que tarda en desaparecer
 const BATON = { knockback: { speed: 190, time: 0.12, perLevel: 35 }, maxArcDeg: 150, maxArcs: 4, swingTime: 0.12, fadeTime: 0.14 };
 
-// Porra de Alta Tensión (usa los valores que tenía el Tamper al fusionarse: daño y nº de objetivos):
-//   sources     enemigos golpeados de los que salta la cadena: max(este mínimo, objetivos del Tamper)
-//   jumps       saltos de cada cadena (jumpsStorm si el Tamper ya era Ataque estático)
-//   range       alcance de cada salto (px; crece con Sentidos)
-//   hitMult     daño eléctrico extra a cada enemigo golpeado (× daño del Tamper)
-//   chainMult   daño de cada salto (× daño del Tamper)
-//   swingMult   el propio porrazo electrificado pega más (× daño de la Defensa)
-//   fxTime      segundos que se ven los rayos
-// Medido en el navegador (70 enemigos duros alrededor, 40 s): Defensa + Tamper ~79.000 de daño;
-// Porra de Alta Tensión ~1,7× eso. (El 4/12/2026 se subieron hitMult/chainMult a 1,3/1,15 y el
-// 5/12/2026 se devolvieron a 1,0/0,9: ahora pide el Tamper a NV.8, que ya trae más daño.)
-const SHOCK = { sources: 4, jumps: 3, jumpsStorm: 5, range: 130, hitMult: 1.0, chainMult: 0.9, swingMult: 1.4, fxTime: 0.16 };
-
+// Sexto Sentido (la EVO):
+//   cooldown      segundos entre un parry y el siguiente
+//   reachMult     el porrazo llega más lejos (× su alcance)
+//   thrustLength  largo de la estocada del contragolpe (px; crece con Sentidos) · thrustWidth: ancho
+//   thrustMult    daño de la estocada (× el daño de un porrazo)
+//   invuln        s sin recibir daño tras el parry (para que la multitud no te pille justo después)
+//   stun / push   aturde (s) y empuja (px/s, durante 0,15 s) a los que toca (no a los jefes)
+//   fxTime        s que se ve la estocada
+const SIXTH = { cooldown: 6, reachMult: 1.2, thrustLength: 340, thrustWidth: 30, thrustMult: 2, invuln: 0.5, stun: 0.6, push: 260, fxTime: 0.28 };
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 
@@ -58,8 +56,137 @@ function getOrigin(scene) {
 
 // Alcance real del golpe (con la pasiva Sentidos).
 export function getBatonRadius(st) {
-  return (st.baton?.radius || 52) * (st.areaMult || 1);
+  return (st.baton?.radius || 52) * (st.areaMult || 1) * (st.evolved?.baton ? SIXTH.reachMult : 1);
 }
+
+// Daño de un porrazo (con el daño cuerpo a cuerpo del personaje).
+function swingDamage(st) {
+  return Math.max(1, Math.round((st.baton?.damage || 20) * getWeaponDamageMult(st, 'melee')));
+}
+
+// SEXTO SENTIDO: la llama combat.js → damagePlayer antes de quitar vida. Si el parry está listo, lo
+// gasta: no hay daño (devuelve true), «PARRY!» y estocada hacia `from` ({ x, y }: de dónde venía el
+// golpe; sin él, al enemigo más cercano o hacia donde miras).
+export function tryBatonParry(scene, st, opts = {}) {
+  if (!st?.evolved?.baton || !st.baton?.enabled || opts.dot) return false;
+  if ((st.baton.parryT ?? 0) > 0) return false;
+  st.baton.parryT = SIXTH.cooldown;
+  st.invulnTimer = Math.max(st.invulnTimer || 0, SIXTH.invuln);
+  const p = scene.player;
+  let target = opts.from;
+  if (!target) {
+    const { targets } = scene.findNearestEnemies(scene.enemies.getChildren(), 1, 600, p.x, p.y);
+    target = targets[0] || { x: p.x + Math.cos(scene.facingAngle ?? 0) * 100, y: p.y + Math.sin(scene.facingAngle ?? 0) * 100 };
+  }
+  const aim = Math.atan2(target.y - (p.y + 4), target.x - p.x);
+  thrust(scene, st, aim);
+  scene.addFloatingText(p.x, p.y - 44, 'PARRY!', '#facc15');
+  scene.cameras.main.shake(90, 0.006);
+  AudioSys.batonHit();
+  return true;
+}
+
+// Estocada del contragolpe: línea recta desde el jugador; daña (×thrustMult), aturde y empuja a todos
+// los que toca.
+function thrust(scene, st, aim) {
+  const { x: ox, y: oy } = getOrigin(scene);
+  const len = SIXTH.thrustLength * (st.areaMult || 1);
+  const half = SIXTH.thrustWidth / 2;
+  const ca = Math.cos(aim);
+  const sa = Math.sin(aim);
+  const dmg = Math.round(swingDamage(st) * SIXTH.thrustMult);
+  const enemies = scene.enemies.getChildren();
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    if (!e.active) continue;
+    const d = e.getData('enemy');
+    if (!d || d.hp <= 0) continue;
+    const dx = e.x - ox;
+    const dy = e.y - oy;
+    const along = dx * ca + dy * sa;
+    const across = Math.abs(-dx * sa + dy * ca);
+    const er = e.body ? Math.max(e.body.halfWidth, e.body.halfHeight) : 10;
+    if (along < -er || along > len + er || across > half + er) continue;
+    scene.damageEnemy(e, dmg);
+    if (e.active && !d.isBoss) {
+      if (!d.unstoppable) d.stunTimer = Math.max(d.stunTimer || 0, SIXTH.stun);
+      d.knockT = 0.15;
+      d.knockVx = ca * SIXTH.push;
+      d.knockVy = sa * SIXTH.push;
+    }
+  }
+  st.baton.thrustFx = { t: 0, ox, oy, aim, len };
+  AudioSys.batonSwing();
+}
+
+// Recarga del parry y su aviso: al estar listo, destello blanco alrededor del personaje y «ding»; y
+// mientras está listo, una estrellita blanca gira sobre su cabeza.
+function updateParry(scene, st, dt) {
+  const bt = st.baton;
+  const wasReady = (bt.parryT ?? 0) <= 0;
+  bt.parryT = Math.max(0, (bt.parryT ?? 0) - dt);
+  const ready = bt.parryT <= 0;
+  if (ready && !wasReady) {
+    AudioSys.popupDing();
+    bt.readyFx = 0.3;
+  }
+  if (!scene.parryGfx || !scene.parryGfx.scene) scene.parryGfx = scene.add.graphics();
+  const g = scene.parryGfx;
+  g.clear();
+  const p = scene.player;
+  g.setDepth(getWorldEntityDepth(p.y, 3));
+  // Destello al cargarse
+  if (bt.readyFx > 0) {
+    bt.readyFx -= dt;
+    const k = 1 - Math.max(0, bt.readyFx) / 0.3;
+    g.fillStyle(0xffffff, 0.55 * (1 - k)).fillCircle(p.x, p.y, 14 + k * 26);
+    g.lineStyle(3, 0xffffff, 0.9 * (1 - k)).strokeCircle(p.x, p.y, 18 + k * 34);
+  }
+  if (!ready) return;
+  // Estrellita de 4 puntas sobre la cabeza
+  const t = scene.time.now / 1000;
+  const sx = p.x;
+  const sy = p.y - p.displayHeight / 2 - 10 + Math.sin(t * 4) * 1.5;
+  const r = 6 + Math.sin(t * 6) * 1.2;
+  const rot = t * 2;
+  g.fillStyle(0xffffff, 0.35).fillCircle(sx, sy, r * 1.2);
+  g.fillStyle(0xffffff, 1);
+  for (let q = 0; q < 4; q++) {
+    const a = rot + (q * Math.PI) / 2;
+    g.fillTriangle(
+      sx + Math.cos(a) * r * 1.6, sy + Math.sin(a) * r * 1.6,
+      sx + Math.cos(a + 0.6) * r * 0.35, sy + Math.sin(a + 0.6) * r * 0.35,
+      sx + Math.cos(a - 0.6) * r * 0.35, sy + Math.sin(a - 0.6) * r * 0.35
+    );
+  }
+}
+
+// Dibujo de la estocada: la porra estirada con estela blanca y amarilla y chispas al final.
+function drawThrust(scene, st, dt) {
+  const fx = st.baton.thrustFx;
+  if (!scene.batonShockGraphics) scene.batonShockGraphics = scene.add.graphics().setDepth(getWorldEntityDepth(0, 12000));
+  const g = scene.batonShockGraphics;
+  g.clear();
+  if (!fx) return;
+  fx.t += dt;
+  if (fx.t >= SIXTH.fxTime) { st.baton.thrustFx = null; return; }
+  const k = fx.t / SIXTH.fxTime;
+  const grow = Math.min(1, fx.t / 0.07);
+  const a = 1 - k;
+  const ex = fx.ox + Math.cos(fx.aim) * fx.len * grow;
+  const ey = fx.oy + Math.sin(fx.aim) * fx.len * grow;
+  g.lineStyle(SIXTH.thrustWidth, 0xfacc15, 0.25 * a).lineBetween(fx.ox, fx.oy, ex, ey);
+  g.lineStyle(SIXTH.thrustWidth * 0.45, 0xfef9c3, 0.6 * a).lineBetween(fx.ox, fx.oy, ex, ey);
+  g.lineStyle(5, 0x1f2937, a).lineBetween(fx.ox, fx.oy, ex, ey);
+  g.lineStyle(2, 0xffffff, a).lineBetween(fx.ox, fx.oy, ex, ey);
+  for (let i = 0; i < 6; i++) {
+    const sa = fx.aim + (i - 2.5) * 0.45;
+    const d = 6 + k * 22;
+    g.fillStyle(i % 2 ? 0xffffff : 0xfacc15, a).fillCircle(ex + Math.cos(sa) * d, ey + Math.sin(sa) * d, 2.2);
+  }
+}
+
+
 
 // Golpea a todos los enemigos dentro de alguno de los arcos (cada uno, como mucho una vez).
 function swingBaton(scene, st, enemies) {
@@ -72,9 +199,8 @@ function swingBaton(scene, st, enemies) {
   const dirs = [];
   for (let i = 0; i < arcs; i++) dirs.push(facing + (i * TAU) / arcs);
 
-  const charged = Boolean(st.evolved?.baton);
-  const dmg = Math.max(1, Math.round((bt.damage || 20) * getWeaponDamageMult(st, 'melee') * (charged ? SHOCK.swingMult : 1)));
-  const hitList = charged ? [] : null;
+  const charged = Boolean(st.evolved?.baton); // con Sexto Sentido el barrido sale dorado
+  const dmg = swingDamage(st);
   const KB = BATON.knockback;
   const knockSpeed = KB.speed + KB.perLevel * (Number(st.upgradeCounts?.baton_dmg) || 0);
   let hits = 0;
@@ -100,7 +226,6 @@ function swingBaton(scene, st, enemies) {
     if (!inArc) continue;
 
     hits++;
-    if (hitList) hitList.push(enemy);
     scene.damageEnemy(enemy, dmg);
     if (enemy.active && !eData.isBoss && dist > 0) {
       eData.knockT = KB.time;
@@ -109,56 +234,11 @@ function swingBaton(scene, st, enemies) {
     }
   }
 
-  if (charged && hitList.length) electrify(scene, st, hitList, enemies);
-
   // Datos para el dibujo del barrido (alterna el sentido en cada golpe).
   bt.swingReverse = !bt.swingReverse;
   bt.fx = { t: 0, dirs, half, radius, reverse: bt.swingReverse, charged };
   AudioSys.batonSwing();
   if (hits > 0) AudioSys.batonHit();
-}
-
-// Porra de Alta Tensión: descarga en los golpeados y cadena de rayos a los de alrededor.
-function electrify(scene, st, hitList, enemies) {
-  const tp = st.tamper || {};
-  const shockDmg = Math.max(1, Math.round((tp.damage || 32) * getWeaponDamageMult(st, 'melee')));
-  const sourceCount = Math.min(hitList.length, Math.max(SHOCK.sources, tp.targets || 1));
-  const jumps = st.evolved?.tamper ? SHOCK.jumpsStorm : SHOCK.jumps;
-  const range = SHOCK.range * (st.areaMult || 1);
-  const sources = Phaser.Utils.Array.Shuffle(hitList.filter(e => e.active)).slice(0, sourceCount);
-  // Saltos calculados ANTES de hacer daño (al morir, un enemigo se desactiva).
-  const chains = [];
-  sources.forEach(src => {
-    const { targets } = scene.findNearestEnemies(enemies, jumps + 1, range, src.x, src.y);
-    targets.forEach(t => { if (t !== src) chains.push([src, t]); });
-  });
-  const bolts = chains.map(([a, b]) => [a.x, a.y, b.x, b.y]);
-  const sparks = sources.map(e => [e.x, e.y]);
-  const hitDmg = Math.max(1, Math.round(shockDmg * SHOCK.hitMult));
-  const chainDmg = Math.max(1, Math.round(shockDmg * SHOCK.chainMult));
-  sources.forEach(e => { if (e.active) scene.damageEnemy(e, hitDmg, { noCrit: true }); });
-  chains.forEach(([, to]) => { if (to.active) scene.damageEnemy(to, chainDmg); });
-  st.baton.shockFx = { t: 0, bolts, sparks };
-  if (sources.length) AudioSys.tamperZap();
-}
-
-function drawShock(scene, st, dt) {
-  const fx = st.baton.shockFx;
-  if (!scene.batonShockGraphics) scene.batonShockGraphics = scene.add.graphics().setDepth(getWorldEntityDepth(0, 12000));
-  const g = scene.batonShockGraphics;
-  g.clear();
-  if (!fx) return;
-  fx.t += dt;
-  if (fx.t >= SHOCK.fxTime) { st.baton.shockFx = null; return; }
-  const a = 1 - fx.t / SHOCK.fxTime;
-  g.setAlpha(a);
-  fx.bolts.forEach(([x1, y1, x2, y2]) => drawBolt(g, x1, y1 - 6, x2, y2 - 6, 0x7c3aed, 0xe0f2fe, 7));
-  fx.sparks.forEach(([x, y]) => {
-    g.fillStyle(0xe0f2fe, 0.95);
-    g.fillCircle(x, y - 6, 6);
-    g.lineStyle(2, 0x67e8f9, 0.9);
-    g.strokeCircle(x, y - 6, 11);
-  });
 }
 
 // Barrido: la porra recorre el arco dejando una estela que se desvanece.
@@ -189,8 +269,8 @@ function drawSwing(scene, st, dt) {
     const to = fx.reverse ? dir - fx.half : dir + fx.half;
     const lead = from + (to - from) * progress;
 
-    // Estela (cuña rellena hasta donde ha llegado la porra). Con Alta Tensión, eléctrica.
-    g.fillStyle(fx.charged ? 0xc4b5fd : 0xfef3c7, 0.22 * fade);
+    // Estela (cuña rellena hasta donde ha llegado la porra). Con Sexto Sentido, dorada.
+    g.fillStyle(fx.charged ? 0xfde68a : 0xfef3c7, 0.22 * fade);
     g.beginPath();
     g.moveTo(ox, oy);
     for (let s = 0; s <= steps; s++) {
@@ -201,7 +281,7 @@ function drawSwing(scene, st, dt) {
     g.fillPath();
 
     // Borde exterior del barrido.
-    g.lineStyle(3, fx.charged ? 0x67e8f9 : 0xfde68a, 0.75 * fade);
+    g.lineStyle(3, fx.charged ? 0xfacc15 : 0xfde68a, 0.75 * fade);
     g.beginPath();
     for (let s = 0; s <= steps; s++) {
       const a = from + (lead - from) * (s / steps);
@@ -299,18 +379,24 @@ export const BATON_WEAPON = {
       swingBaton(scene, st, enemies);
     }
     drawSwing(scene, st, dt);
-    if (st.evolved?.baton || st.baton.shockFx) drawShock(scene, st, dt);
+    if (st.evolved?.baton) updateParry(scene, st, dt);
+    if (st.evolved?.baton || st.baton.thrustFx) drawThrust(scene, st, dt);
   },
 
+  // Recarga del parry (Sexto Sentido) en el hueco del HUD: 1 recién gastado, 0 listo.
+  hudCooldown(scene) {
+    const st = scene.player?.getData('stats');
+    if (!st?.evolved?.baton) return 0;
+    return Math.max(0, Math.min(1, (st.baton.parryT || 0) / SIXTH.cooldown));
+  },
+
+  // id 'alta_tension': el de la EVO anterior (Porra de Alta Tensión); se queda por los logros y partidas.
   evolution: {
     id: 'alta_tension',
-    name: 'Porra de Alta Tensión',
-    icon: '⚡',
-    desc: `El Tamper se enchufa a tu Defensa: cada porrazo <strong>electrifica a los golpeados</strong> y de ellos <strong>saltan rayos en cadena</strong> a los enemigos cercanos (más saltos si tenías el Ataque estático). La Defensa sigue mejorando. Libera el hueco del Tamper.`,
-    // Receta de arma + arma (como las uniones de Vampire Survivors): pide el Ataque Tamper al máximo
-    // (NV.8) y lo consume.
-    requiresWeapons: { tamper: 8 },
-    consumes: ['tamper'],
-    apply: () => {}
+    name: 'Sexto Sentido',
+    icon: '🛡️',
+    desc: `El Vigilante intuye los golpes: cada ${SIXTH.cooldown} s, el siguiente que te iba a dar lo <strong>paras (PARRY!)</strong> y respondes con una <strong>estocada de largo alcance que hace el doble de daño</strong>. También para proyectiles. Además, la porra llega más lejos.`,
+    passive: 'senses', // Sentidos
+    apply: (p) => { p.baton.parryT = 0; }
   }
 };

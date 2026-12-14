@@ -3,11 +3,11 @@
 // Evolución: Ataque estático (Tamper MAX + Cafeína; antes "Tormenta Eléctrica", mismo id 'tormenta'):
 // al andar te cargas de estática y, al llenarte, ¡DESCARGA!: arcos a los enemigos de alrededor que
 // saltan en cadena. Quieto no se carga (premia moverse). Los rayos del Tamper siguen cayendo.
-import Phaser from '../phaser.js?v=204';
-import { AudioSys } from '../audio.js?v=204';
-import { getWeaponDamageMult } from './damage.js?v=204';
-import { AUTO_AIM } from '../scenes/systems/enemies.js?v=204';
-import { getWorldEntityDepth } from '../utils.js?v=204';
+import Phaser from '../phaser.js?v=206';
+import { AudioSys } from '../audio.js?v=206';
+import { getWeaponDamageMult } from './damage.js?v=206';
+import { AUTO_AIM } from '../scenes/systems/enemies.js?v=206';
+import { getWorldEntityDepth } from '../utils.js?v=206';
 
 const ICON = '🌩️';
 
@@ -25,7 +25,6 @@ const STATIC_CORE = 0xf5f3ff;
 const TAMPER_RANGE = 420;
 
 // Rayo quebrado de (x1, y1) a (x2, y2): trazo ancho de halo y trazo fino brillante encima.
-// (También lo usa la Porra de Alta Tensión, evolución de la Defensa: weapons/baton.js.)
 export function drawBolt(g, x1, y1, x2, y2, haloColor, coreColor, jitter = 14) {
   const segs = 5;
   [[5, haloColor, 0.45], [2.5, coreColor, 0.98]].forEach(([width, color, alpha]) => {
@@ -144,7 +143,7 @@ function drawStaticCharge(scene, k) {
   let g = scene._staticGfx;
   if (!g) {
     g = scene._staticGfx = scene.add.graphics();
-    // Si el Tamper deja de actualizarse (fin de partida, pausa, o la Alta Tensión se lo queda),
+    // Si el Tamper deja de actualizarse (fin de partida o pausa),
     // el anillo se oculta solo.
     scene.events.on('postupdate', () => {
       if (g.visible && scene.time.now - (scene._staticDrawnAt || 0) > 120) g.clear().setVisible(false);

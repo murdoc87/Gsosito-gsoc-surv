@@ -25,10 +25,10 @@
 // Por eso el Técnico lleva +50 % de radio de recogida (data/characters.js): sus torretas matan
 // lejos de él y así le llega la experiencia.
 // Gráficos: texturas 'turret_base', 'turret_gun' y 'turret_bullet' generadas en js/textures.js.
-import Phaser from '../phaser.js?v=204';
-import { AudioSys } from '../audio.js?v=204';
-import { getWorldEntityDepth, pixelIconHtml, WORLD_BASE_DEPTH } from '../utils.js?v=204';
-import { getWeaponDamageMult } from './damage.js?v=204';
+import Phaser from '../phaser.js?v=206';
+import { AudioSys } from '../audio.js?v=206';
+import { getWorldEntityDepth, pixelIconHtml, WORLD_BASE_DEPTH } from '../utils.js?v=206';
+import { getWeaponDamageMult } from './damage.js?v=206';
 
 // No hay emoji de torreta: icono propio en pixel art (16x16), como la Defensa. En el HUD se usa la
 // imagen (iconImage) y en los textos HTML, la misma imagen como <img>.

@@ -1,15 +1,16 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=204';
-import { AudioSys } from '../../audio.js?v=204';
-import { getXpValueByTier } from '../../data/enemies.js?v=204';
-import { ZDRINK } from '../../data/powerups.js?v=204';
-import { getParteMult } from '../../data/inspector.js?v=204';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=204';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=204';
-import { track } from '../../achievements.js?v=204';
-import { TOLCRAP_PUSH } from './bosses.js?v=204';
+import Phaser from '../../phaser.js?v=206';
+import { AudioSys } from '../../audio.js?v=206';
+import { getXpValueByTier } from '../../data/enemies.js?v=206';
+import { ZDRINK } from '../../data/powerups.js?v=206';
+import { getParteMult } from '../../data/inspector.js?v=206';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=206';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=206';
+import { track } from '../../achievements.js?v=206';
+import { TOLCRAP_PUSH } from './bosses.js?v=206';
+import { tryBatonParry } from '../../weapons/baton.js?v=206';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos,
 //  · si hay al menos GEM_MERGE_MIN gemas de XP fuera de la pantalla (con margen), se juntan en una
@@ -294,6 +295,9 @@ export const CombatMethods = {
     if (this._debugGod) return false; // menú de pruebas (?debug=1, tecla M): invulnerable
     const st = this.player.getData('stats');
     if (!st || st.invulnTimer > 0) return false;
+    // Sexto Sentido (EVO de la Defensa, weapons/baton.js): si el parry está listo, para el golpe y
+    // contraataca hacia opts.from (de dónde venía). No vale contra el daño continuo (veneno).
+    if (tryBatonParry(this, st, opts)) return false;
     // opts.dot: daño continuo (veneno de las setas, systems/spores.js): no da invulnerabilidad, ni
     // tiembla la cámara, ni suena el golpe, ni llena el Frenesí.
     const dot = Boolean(opts.dot);
@@ -403,7 +407,7 @@ export const CombatMethods = {
       }
       return;
     }
-    const hit = this.damagePlayer(eData.damage * this.getCampDamageMult(eData), { source: this.getDamageSourceLabel(eData) });
+    const hit = this.damagePlayer(eData.damage * this.getCampDamageMult(eData), { source: this.getDamageSourceLabel(eData), from: { x: enemy.x, y: enemy.y } });
     // Logro "Simulacro superado": la estampida de ¡EVACUACIÓN! te ha tocado.
     if (hit && eData.isStampede && !eData.anacondaSnake) track('stampede_hit');
   },
@@ -414,8 +418,10 @@ export const CombatMethods = {
     const pData = saw.getData('enemyProj');
     if (!st || !pData) return;
 
+    // De dónde venía (para el contragolpe del Sexto Sentido): hacia atrás en su trayectoria.
+    const from = saw.body ? { x: saw.x - saw.body.velocity.x, y: saw.y - saw.body.velocity.y } : null;
     this.releaseProjectile(saw);
-    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes de Chicote' : 'Proyectiles' });
+    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes de Chicote' : 'Proyectiles', from });
     // Hojas del Inspector: además del daño, te ponen un parte.
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
     // Cartas del Despido masivo: además, te dejan muy lento un rato.

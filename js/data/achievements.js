@@ -269,8 +269,8 @@ export const ACHIEVEMENTS = [
     reward: { chapas: 20 }
   },
   {
-    id: 'evo_alta_tension', category: 'armamento', icon: '⚡',
-    name: 'No me tasees, bro', desc: 'Consigue la Porra de Alta Tensión (Defensa + Ataque Tamper).',
+    id: 'evo_alta_tension', category: 'armamento', icon: '🛡️',
+    name: 'Lo vi venir', desc: 'Consigue Sexto Sentido (Defensa + Sentidos).',
     target: 1, progress: (s) => (s.life.evolutions.alta_tension ? 1 : 0),
     reward: { chapas: 20 }
   },
@@ -288,7 +288,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'evo_cafe_cigarro', category: 'armamento', icon: '💎',
-    name: 'Diamantes en bruto', desc: 'Consigue Ejército Esquirlado (Torreta + Cafeína).',
+    name: 'Café y cigarro...', desc: 'Consigue Ejército Esquirlado (Torreta + Cafeína).',
     target: 1, progress: (s) => (s.life.evolutions.cafe_cigarro ? 1 : 0),
     reward: { chapas: 20 }
   },

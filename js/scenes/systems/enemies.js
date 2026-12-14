@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=204';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=204';
-import { HORDES } from '../../data/hordes.js?v=204';
-import Phaser from '../../phaser.js?v=204';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=204';
-import { GOLDEN_HP, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=204';
-import { getShiftToughness } from '../../data/shifts/index.js?v=204';
+import { AudioSys } from '../../audio.js?v=206';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=206';
+import { HORDES } from '../../data/hordes.js?v=206';
+import Phaser from '../../phaser.js?v=206';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=206';
+import { GOLDEN_HP, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=206';
+import { getShiftToughness } from '../../data/shifts/index.js?v=206';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y con un ataque según
 // su familia (embestida, lluvia de chapas, pisotón o esporas: systems/goldenEnemies.js).
