@@ -37,7 +37,11 @@
 //              (Formato antiguo, aún válido: [{ id, windows: [[desde, hasta]...], chance }].)
 //   portal     portal a la Sala CRA: { chance, from, until } = probabilidad por partida y entre qué
 //              segundos sale (en un momento al azar; sin until, en `from`).
-//   toughness  opcional: { from, to, hpMult, damageMult } enemigos más duros desde `from` (segundos),
+//              (Desde el 15/12/2026 los tres turnos crean sus oleadas con la plantilla de Vampire Survivors:
+//              buildVsWaves en data/shifts/vsTemplate.js.)
+//   toughness  opcional (desde el 15/12/2026 NINGÚN turno lo usa: como en VS, la vida y el daño de cada
+//              enemigo son los de su ficha, data/enemies.js; se deja por si hiciera falta).
+//              { from, to, hpMult, damageMult } enemigos más duros desde `from` (segundos),
 //              subiendo hasta su valor entero en `to`. Ver getShiftToughness().
 //              power: opcional, { from, ramp, hp, damage }: extra SEGÚN TU EQUIPO. Desde `from`
 //              (segundos), vida × (1 + hp × equipo) y daño × (1 + damage × equipo), entrando poco a
@@ -62,10 +66,10 @@
 //  1. Copia day.js a miTurno.js y cámbialo.
 //  2. Impórtalo aquí y añádelo a SHIFTS con el mismo id que tiene en data/levels.js.
 //  3. Ejecuta `npm run bump`.
-import { DAY_SHIFT } from './day.js?v=206';
-import { AFTERNOON_SHIFT } from './afternoon.js?v=206';
-import { NIGHT_SHIFT } from './night.js?v=206';
-import { DEFAULT_LEVEL_ID } from '../levels.js?v=206';
+import { DAY_SHIFT } from './day.js?v=219';
+import { AFTERNOON_SHIFT } from './afternoon.js?v=219';
+import { NIGHT_SHIFT } from './night.js?v=219';
+import { DEFAULT_LEVEL_ID } from '../levels.js?v=219';
 
 export const SHIFTS = {
   day: DAY_SHIFT,
@@ -96,9 +100,24 @@ export function getShiftToughness(shift, t, power = 0) {
   return { hp, damage };
 }
 
+// HORAS EXTRA (14/12/2026): modo opcional de cada turno, más corto, más intenso y mejor pagado (como el
+// modo Hyper de Vampire Survivors). Se desbloquea al completar el turno (achievements.js →
+// isLevelCleared) y se activa con el interruptor de la selección de turno (systems/ui.js).
+//   timeScale    el guion entero va más deprisa: oleadas, hordas, jefes, eventos y dureza llegan antes
+//                (0,75 = el turno dura 3/4: el día, 9 minutos)
+//   minMult / everyMult   más enemigos a la vez y más seguidos
+//   hpMult / damageMult   vida de enemigos y jefes y daño que recibes (systems/pressure.js → getShopMult)
+//   speedMult    velocidad de los enemigos normales (systems/enemies.js)
+//   chapasMult   chatarra de la partida, premio de victoria incluido (systems/run.js → commitRunChapas)
+// Un guion puede cambiar alguno con su propio campo `overtime: { ... }`.
+// Pensado para quien tiene la tienda casi entera: con todo, ganar 1 de cada 2 de día y 1 de cada 3 de noche.
+export const OVERTIME = { timeScale: 0.75, minMult: 1.3, everyMult: 0.8, hpMult: 1.2, damageMult: 1.15, speedMult: 1.12, chapasMult: 2 };
+
 // Guion del turno, con la línea de tiempo ordenada. Un turno sin guion usa el de día.
-export function getShift(levelId) {
-  const shift = SHIFTS[levelId] || SHIFTS[DEFAULT_LEVEL_ID];
+// overtime: true = modo Horas extra (ver OVERTIME); el resultado lleva sus valores en `overtime`.
+export function getShift(levelId, overtime = false) {
+  const base = SHIFTS[levelId] || SHIFTS[DEFAULT_LEVEL_ID];
+  const shift = overtime ? applyOvertime(base, { ...OVERTIME, ...(base.overtime || {}) }) : { ...base, overtime: null };
   const boss = shift.timeline.find(ev => ev.type === 'finalBoss');
   return {
     ...shift,
@@ -109,4 +128,28 @@ export function getShift(levelId) {
     mapEvents: shift.mapEvents || [],
     portal: shift.portal || { chance: 0, from: 0 }
   };
+}
+
+// Copia del guion con el reloj comprimido (O.timeScale) y más enemigos (O.minMult / O.everyMult).
+function applyOvertime(shift, O) {
+  const s = O.timeScale;
+  const t = (v) => (v == null || v === Infinity ? v : Math.round(v * s));
+  const out = { ...shift, overtime: O };
+  out.waves = shift.waves.map(w => ({ ...w, until: t(w.until), min: Math.round(w.min * O.minMult), every: w.every * O.everyMult }));
+  out.timeline = shift.timeline.map(ev => ({
+    ...ev,
+    at: t(ev.at),
+    ...(ev.waitForPlayer ? { waitForPlayer: { ...ev.waitForPlayer, timeout: t(ev.waitForPlayer.timeout) } } : {})
+  }));
+  if (shift.toughness) {
+    const T = shift.toughness;
+    out.toughness = { ...T, from: t(T.from), to: t(T.to) };
+    if (T.power) out.toughness.power = { ...T.power, from: t(T.power.from), ramp: t(T.power.ramp) };
+  }
+  // Eventos aleatorios (formato nuevo: objeto con from/until) y portal: en la misma proporción.
+  if (shift.mapEvents && !Array.isArray(shift.mapEvents)) {
+    out.mapEvents = { ...shift.mapEvents, from: t(shift.mapEvents.from), until: t(shift.mapEvents.until) };
+  }
+  if (shift.portal) out.portal = { ...shift.portal, from: t(shift.portal.from), until: t(shift.portal.until) };
+  return out;
 }

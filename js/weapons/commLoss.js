@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Pérdida de comunicación parcial: aturde en el sitio a unos pocos enemigos al azar.
 // Evolución: Apagón General (Pérdida de com. MAX + Suerte): aturde a TODOS los enemigos en pantalla.
-import Phaser from '../phaser.js?v=206';
-import { AudioSys } from '../audio.js?v=206';
-import { HUD_BASE_DEPTH } from '../utils.js?v=206';
+import Phaser from '../phaser.js?v=219';
+import { AudioSys } from '../audio.js?v=219';
+import { HUD_BASE_DEPTH } from '../utils.js?v=219';
 
 const ICON = '📡';
 
@@ -59,7 +59,8 @@ function fireCommLossAttack(scene, st, enemies) {
   const minT = Math.max(1, cl.minTargets || 1);
   const maxT = Math.max(minT, cl.maxTargets || 2);
   const count = Math.min(candidates.length, Phaser.Math.Between(minT, maxT));
-  const baseStun = cl.stunDuration || 2.4;
+  // × Duración (pasiva Convenio colectivo: st.durationMult).
+  const baseStun = (cl.stunDuration || 2.4) * (st.durationMult || 1);
   Phaser.Utils.Array.Shuffle(candidates).slice(0, count).forEach(t => stunEnemy(scene, t, baseStun, true));
   AudioSys.commLossStun();
 }
@@ -69,7 +70,7 @@ function fireBlackout(scene, st, enemies) {
   const cl = st.commLoss;
   const view = scene.cameras.main.worldView;
   const pad = BLACKOUT.screenPad;
-  const baseStun = Math.min(cl.stunDuration || 2.4, BLACKOUT.maxStun);
+  const baseStun = Math.min((cl.stunDuration || 2.4) * (st.durationMult || 1), BLACKOUT.maxStun);
   let stunned = 0;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];

@@ -1,15 +1,17 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES } from '../../data/upgrades.js?v=206';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=206';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=206';
-import { track } from '../../achievements.js?v=206';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=206';
-import { checkOrientation } from '../../orientation.js?v=206';
-import { formatTime } from '../../utils.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES, TICKET_BOMB, TICKET_BOMB_CHANCE } from '../../data/upgrades.js?v=219';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=219';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=219';
+import { describeGrowth } from '../../data/characters.js?v=219';
+import { MAX_DAMAGE_REDUCTION } from '../../data/upgrades.js?v=219';
+import { track } from '../../achievements.js?v=219';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=219';
+import { checkOrientation } from '../../orientation.js?v=219';
+import { formatTime } from '../../utils.js?v=219';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero
@@ -31,10 +33,55 @@ export function getXpToNext(level) {
   return Math.round(XP_CURVE.base + XP_CURVE.linear * n + XP_CURVE.quadratic * n * n + XP_CURVE.late * k * k + XP_CURVE.end * e * e);
 }
 
+// Baraja con peso: las mejoras con `rarity` (data/upgrades.js; por defecto 1) salen delante con esa probabilidad
+// relativa (sorteo sin repetición de Efraimidis-Spirakis). P. ej. el Desodorante (0,35) sale poco.
+function weightedShuffle(list) {
+  return list
+    .map(u => ({ u, k: Math.pow(Math.random(), 1 / Math.max(0.01, u.rarity ?? 1)) }))
+    .sort((a, b) => b.k - a.k)
+    .map(o => o.u);
+}
+
+// Como mucho MAX_CARDS_PER_WEAPON cartas de la misma arma en un ticket (16/12/2026): cada arma tiene muchas
+// mejoras entre las que elegir y, sin tope, el ticket se llenaba de la misma. Las que sobran pasan al final
+// de la lista (solo salen si no hay nada más).
+const MAX_CARDS_PER_WEAPON = 2;
+function limitPerWeapon(list) {
+  const count = {};
+  const keep = [];
+  const rest = [];
+  list.forEach(u => {
+    if (!u.weapon) { keep.push(u); return; }
+    count[u.weapon] = (count[u.weapon] || 0) + 1;
+    (count[u.weapon] <= MAX_CARDS_PER_WEAPON ? keep : rest).push(u);
+  });
+  return keep.concat(rest);
+}
+
 // Sube un nivel y encola su ticket.
+// Bono del personaje que crece con el nivel (data/characters.js → growth): cada `every` niveles, +amount
+// de su estadística, hasta `max` en total. Daño y cadencia se multiplican como las demás mejoras.
+function applyCharacterGrowth(scene, st) {
+  const g = st.characterGrowth;
+  if (!g || st.level % g.every !== 0) return;
+  const given = st.growthGiven || 0;
+  const step = Math.min(g.amount, g.max - given);
+  if (step <= 1e-9) return;
+  st.growthGiven = given + step;
+  const ratio = (1 + given + step) / (1 + given);
+  if (g.stat === 'damage') st.globalDamageMult = Number((st.globalDamageMult * ratio).toFixed(4));
+  else if (g.stat === 'firerate') st.globalFirerateMult = Number((st.globalFirerateMult * ratio).toFixed(4));
+  else if (g.stat === 'xp') st.xpValueMult = Number((st.xpValueMult * ratio).toFixed(4));
+  else if (g.stat === 'armor') st.damageReduction = Math.min(MAX_DAMAGE_REDUCTION, Number(((st.damageReduction || 0) + step).toFixed(4)));
+  else if (g.stat === 'skeletonLife' && st.skeletons) st.skeletons.life = (st.skeletons.life || 10) + step;
+  const p = scene.player;
+  if (p && scene.addFloatingText) scene.addFloatingText(p.x, p.y - 44, `⭐ ${describeGrowth(g.stat, step).toUpperCase()}`, '#facc15');
+}
+
 function levelUpOnce(scene, st) {
   st.level++;
   st.xpToNext = getXpToNext(st.level);
+  applyCharacterGrowth(scene, st);
   scene.pendingLevelUps = (scene.pendingLevelUps || 0) + 1;
 }
 
@@ -87,12 +134,13 @@ export const LevelUpMethods = {
     // Solo las mejoras que cumplen requisitos y no han llegado a su nivel máximo.
     const availableUpgrades = UPGRADES.filter(u => isUpgradeAvailable(u, st)); // (el veto quita de aquí)
 
-    const rareFourChoice = availableUpgrades.length >= 4 && Math.random() < 0.035;
+    // Ticket dorado de 4 opciones: 3,5 % × la Suerte (como en Vampire Survivors; ~6 % con toda la Suerte).
+    const rareFourChoice = availableUpgrades.length >= 4 && Math.random() < 0.035 * (st.luck || 1);
     if (rareFourChoice) track('golden_ticket');
     const optionCount = rareFourChoice ? 4 : 3;
     // Si no hay suficientes mejoras (todo al máximo), se completa con opciones de relleno (cura / chatarra).
     const fillWithFallbacks = (list) => {
-      const out = list.slice(0, optionCount);
+      const out = limitPerWeapon(list).slice(0, optionCount);
       for (let i = 0; i < FALLBACK_UPGRADES.length && out.length < optionCount; i++) out.push(FALLBACK_UPGRADES[i]);
       return out;
     };
@@ -104,7 +152,9 @@ export const LevelUpMethods = {
       this.fireworkSpawnTimer = 0.25;
     }
 
-    let pool = fillWithFallbacks(Phaser.Utils.Array.Shuffle([...availableUpgrades]));
+    let pool = fillWithFallbacks(weightedShuffle(availableUpgrades));
+    // Muy de vez en cuando, una de las opciones es la bomba (data/upgrades.js → TICKET_BOMB).
+    if (pool.length && Math.random() < TICKET_BOMB_CHANCE) pool[Math.floor(Math.random() * pool.length)] = TICKET_BOMB;
     // Con varias subidas encoladas, st.level ya es el final: se muestra el nivel de ESTE ticket.
     const ticketLevel = st.level - (this.pendingLevelUps || 0);
     const ticketNum = String(ticketLevel).padStart(3, '0');
@@ -155,7 +205,7 @@ export const LevelUpMethods = {
         this.reportTicket('reroll', null, ticketLevel);
         // Opciones nuevas: primero las que no estaban en pantalla; si no llegan, se completan con las anteriores.
         const shownIds = new Set(pool.map(u => u.id));
-        const fresh = Phaser.Utils.Array.Shuffle(availableUpgrades.filter(u => !shownIds.has(u.id)));
+        const fresh = weightedShuffle(availableUpgrades.filter(u => !shownIds.has(u.id)));
         const repeats = Phaser.Utils.Array.Shuffle(pool.filter(u => !u.isFallback));
         pool = fillWithFallbacks(fresh.concat(repeats));
         AudioSys.ticketPrint();
@@ -246,6 +296,11 @@ export const LevelUpMethods = {
       this.physics.resume();
       this.updatePauseButtonVisibility();
       checkOrientation();
+      // Se eligió la bomba del ticket: explota ya en juego.
+      if (this._pendingTicketBomb) {
+        this._pendingTicketBomb = false;
+        this.detonateBombDrop();
+      }
     };
 
     // "Pasar": no coger nada (para quien quiera jugar con desventaja). Pide un segundo toque para
@@ -407,9 +462,9 @@ export const LevelUpMethods = {
 
     let done = false;
     const pick = (i) => {
-      if (done || !list[i]) return;
+      if (done || !list[i] || this.gameState !== 'FUSION_MODAL') return;
       done = true;
-      window.removeEventListener('keydown', onKey);
+      this.removeEvoChoiceKeys();
       removeDomElement('fusion-evolution-modal');
       this.applyChosenEvolution(list[i]);
     };
@@ -419,10 +474,21 @@ export const LevelUpMethods = {
       e.preventDefault();
       pick(Number(m[1]) - 1);
     };
+    // Guardado en la escena para poder quitarlo también si la partida acaba con el modal abierto
+    // (run.js → clearRunEntities / freezeRun): si no, el 1-4 de otra partida aplicaría esta evolución.
+    this.removeEvoChoiceKeys();
+    this._evoChoiceKeyHandler = onKey;
     window.addEventListener('keydown', onKey);
     modal.querySelectorAll('.evo-choice-btn').forEach(btn => {
       btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pick(Number(btn.dataset.idx)); });
     });
+  },
+
+  // Quita las teclas 1-4 de "Elige tu evolución" (si estaban puestas).
+  removeEvoChoiceKeys() {
+    if (!this._evoChoiceKeyHandler) return;
+    window.removeEventListener('keydown', this._evoChoiceKeyHandler);
+    this._evoChoiceKeyHandler = null;
   },
 
   // --- MODAL ESPECTACULAR DE EVOLUCIÓN DE ARMAMENTO (generado a partir de la ficha del arma) ---

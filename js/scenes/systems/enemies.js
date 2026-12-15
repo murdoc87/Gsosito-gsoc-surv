@@ -1,30 +1,25 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=206';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES } from '../../data/enemies.js?v=206';
-import { HORDES } from '../../data/hordes.js?v=206';
-import Phaser from '../../phaser.js?v=206';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH, getBossHpScale } from '../../utils.js?v=206';
-import { GOLDEN_HP, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=206';
-import { getShiftToughness } from '../../data/shifts/index.js?v=206';
+import { AudioSys } from '../../audio.js?v=219';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES, ELITE } from '../../data/enemies.js?v=219';
+import { HORDES } from '../../data/hordes.js?v=219';
+import Phaser from '../../phaser.js?v=219';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=219';
+import { GOLDEN_HP, GOLDEN_ATTACKS, GOLDEN_TIMING } from '../../data/goldenEnemies.js?v=219';
+import { getShiftToughness } from '../../data/shifts/index.js?v=219';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y con un ataque según
 // su familia (embestida, lluvia de chapas, pisotón o esporas: systems/goldenEnemies.js).
-// El primero sale tras la 1ª horda: antes de las 4:00 mataba a los jugadores nuevos (simulaciones 4/12/2026).
-const GOLDEN_FIRST_MIN = 240;          // segundos de partida antes del primero
-const GOLDEN_FIRST_MAX = 300;
-// Separación entre uno y el siguiente. 11/12/2026: antes 75-105 s; ahora son más raros, más duros y
-// siempre sueltan cofre (combat.js → dropGoldenEnemyLoot), como los élites de Vampire Survivors.
-const GOLDEN_INTERVAL_MIN = 150;
-const GOLDEN_INTERVAL_MAX = 180;
-const GOLDEN_MAX_ALIVE = 2;            // como mucho 2 a la vez
+// Son los jefecillos de Vampire Survivors (15/12/2026): uno cada ~7 % del turno, con vida × tu nivel y
+// siempre con cofre. Cuándo salen y su vida: data/goldenEnemies.js (GOLDEN_TIMING y GOLDEN_HP).
+// (Hasta el 15/12/2026: el primero hacia el 4:00-5:00 y luego uno cada 150-180 s.)
 const GOLDEN_MAX_SPEED = 95;           // el extra del dorado no le hace más rápido que el jugador (100)
 const GOLDEN_TINT = 0xffd54a;
 const GOLDEN_SHINE_TINT = 0xfff7cc;    // destello breve
 // Más duros que su versión normal: +40 % de daño (antes +25 %), algo más rápidos (+12 %), más
 // grandes y x6 de XP (antes x4). Sus ataques, por familias: systems/goldenEnemies.js.
-// (La vida va aparte: data/goldenEnemies.js → GOLDEN_HP, ×30 con tope.)
+// (La vida va aparte: data/goldenEnemies.js → GOLDEN_HP, × tu nivel.)
 const GOLDEN_MULT = { damage: 1.4, speed: 1.12, xp: 6, scale: 1.8 };
 
 // Presión fuera de las hordas: cuántos enemigos caben a la vez y cuántos salen en cada oleada
@@ -98,8 +93,8 @@ export const EnemyMethods = {
     }
   },
 
-  // ¿El siguiente enemigo normal sale dorado? Uno cada 75-105 s (el primero hacia el minuto 4:00-5:00),
-  // nunca más de GOLDEN_MAX_ALIVE vivos ni dentro de la sala CRA.
+  // ¿El siguiente enemigo normal sale dorado? Uno cada ~7 % del turno (data/goldenEnemies.js →
+  // GOLDEN_TIMING), nunca más de GOLDEN_TIMING.maxAlive vivos ni dentro de la sala CRA.
   shouldSpawnGolden() {
     if (this.forceNextGolden) {
       this.forceNextGolden = false;
@@ -107,12 +102,20 @@ export const EnemyMethods = {
     }
     if (this.inCraDimension || this.levelCleared) return false;
     if (this.nextGoldenTime == null) {
-      this.nextGoldenTime = Phaser.Math.FloatBetween(GOLDEN_FIRST_MIN, GOLDEN_FIRST_MAX);
+      this.nextGoldenTime = (this.shift?.bossAt || 720) * GOLDEN_TIMING.first;
     }
     if (this.elapsedTime < this.nextGoldenTime) return false;
-    if ((this.goldenAliveCount || 0) >= GOLDEN_MAX_ALIVE) return false;
-    this.nextGoldenTime = this.elapsedTime + Phaser.Math.FloatBetween(GOLDEN_INTERVAL_MIN, GOLDEN_INTERVAL_MAX);
+    if ((this.goldenAliveCount || 0) >= GOLDEN_TIMING.maxAlive) return false;
+    this.nextGoldenTime = this.elapsedTime + (this.shift?.bossAt || 720) * Phaser.Math.FloatBetween(...GOLDEN_TIMING.every);
     return true;
+  },
+
+  // ¿El siguiente enemigo normal sale élite morado? (data/enemies.js → ELITE)
+  shouldSpawnElite() {
+    if (this.inCraDimension || this.levelCleared) return false;
+    if (this.elapsedTime < (this.shift?.bossAt || 720) * ELITE.from) return false;
+    if ((this.eliteAliveCount || 0) >= ELITE.maxAlive) return false;
+    return Math.random() < ELITE.chance;
   },
 
   // Devuelve el sprite del enemigo normal creado (los jefes no devuelven nada).
@@ -145,35 +148,39 @@ export const EnemyMethods = {
     // Tope de un tipo a la vez (typeCap del guion, p. ej. 10 tractores de noche): si ya está lleno,
     // se sortea otra vez la mezcla del tramo sin ese tipo.
     // (Los de tipo forzado, como las serpientes de El Anaconda o los que invoca un jefe, no cuentan.)
-    const cap = eliteOpts?.forceType ? null : this.shift.typeCap?.[baseCfg.key];
-    if (typeof cap === 'number' && this.countAliveEnemyType(baseCfg.key) >= cap) {
+    const cap = eliteOpts?.forceType ? null : this.shift.typeCap?.[baseCfg.typeId];
+    if (typeof cap === 'number' && this.countAliveEnemyType(baseCfg.typeId) >= cap) {
       const wave = getCurrentWave(this.shift.waves, this.elapsedTime);
       const mix = { ...wave.mix };
-      delete mix[baseCfg.key];
+      delete mix[baseCfg.typeId];
       if (Object.keys(mix).length > 0) baseCfg = pickEnemySpawnConfig([{ until: Infinity, mix }], 0, Math.random());
     }
     // Dureza extra del turno (p. ej. la tarde desde el 2:30: data/shifts/afternoon.js).
     const tough = getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0);
     // Vida fija por tipo (data/enemies.js) × hpScale de la aparición (hordas) × dureza del turno.
     // (× extra de la tienda: systems/pressure.js → getShopMult.)
-    const cfg = { ...baseCfg, hp: baseCfg.hp * hpScale * tough.hp * this.getShopMult('hp'), damage: baseCfg.damage * tough.damage };
+    // hpPerLevel (p. ej. la barrera de obra): vida = hpPerLevel × tu nivel al aparecer, como en VS.
+    const level = this.player?.getData('stats')?.level || 1;
+    const baseHp = baseCfg.hpPerLevel ? baseCfg.hpPerLevel * level : baseCfg.hp;
+    const cfg = { ...baseCfg, hp: baseHp * hpScale * tough.hp * this.getShopMult('hp'), damage: baseCfg.damage * tough.damage };
     // Si el enemigo tiene imagen propia (y ha cargado), se usan su hoja de sprites, escala,
     // orientación y círculo de colisión en lugar de los del gráfico generado por código.
     const img = ENEMY_IMAGE_SPRITES[cfg.key];
     const useImage = Boolean(img && this.hasValidTexture(img.sheetKey));
     if (useImage) {
-      cfg.scale = img.scale;
+      cfg.scale = img.scale * (cfg.scaleMult || 1); // variantes más grandes o más pequeñas (data/enemies.js)
       cfg.facingLeftByDefault = img.facingLeftByDefault;
       cfg.radius = img.radius;
     }
 
-    const isGolden = !eliteOpts?.noGolden && this.shouldSpawnGolden();
+    const isGolden = !eliteOpts?.noGolden && !cfg.noGolden && this.shouldSpawnGolden();
     const speedBeforeGolden = cfg.speed * (eliteOpts?.speedMult || 1);
     if (isGolden) {
       // El dorado sustituye al tinte rojo de la 3ª horda, pero conserva su velocidad y daño extra.
-      // Más vida que su versión normal, pero nunca la de un mini-jefe (data/goldenEnemies.js → GOLDEN_HP).
-      const bossHp = GOLDEN_HP.bossRef * getBossHpScale(this.player?.getData('stats')?.level);
-      cfg.hp = Math.min(cfg.hp * GOLDEN_HP.mult, bossHp * GOLDEN_HP.maxBossFrac * this.getShopMult('hp'));
+      // Vida × tu nivel, como los jefecillos de VS (data/goldenEnemies.js → GOLDEN_HP), y como poco
+      // minTypeMult × la de su tipo.
+      const perLevel = GOLDEN_HP.perLevel[cfg.typeId] ?? GOLDEN_HP.default;
+      cfg.hp = Math.max(cfg.hp * GOLDEN_HP.minTypeMult, perLevel * level * this.getShopMult('hp'));
       cfg.xp = Math.round(cfg.xp * GOLDEN_MULT.xp);
       eliteOpts = {
         speedMult: (eliteOpts?.speedMult || 1) * GOLDEN_MULT.speed,
@@ -182,26 +189,36 @@ export const EnemyMethods = {
       };
     }
 
-    const speedMult = eliteOpts?.speedMult || 1;
-    const dmgMult = eliteOpts?.dmgMult || 1;
+    // Élite morado (data/enemies.js → ELITE): solo en las oleadas y hordas normales (sin eliteOpts), nunca
+    // dorado a la vez. Mucha más vida, algo más de daño, más lento y grande, con contorno morado neón.
+    const isElite = !isGolden && !eliteOpts && !cfg.noGolden && this.shouldSpawnElite();
+    if (isElite) cfg.hp = Math.max(cfg.hp * ELITE.hp, ELITE.hpPerLevel * level * this.getShopMult('hp'));
+
+    // Horas extra (data/shifts/index.js → OVERTIME.speedMult): enemigos normales más rápidos.
+    const speedMult = (eliteOpts?.speedMult || 1) * (this.shift?.overtime?.speedMult || 1) * (isElite ? ELITE.speed : 1);
+    const dmgMult = (eliteOpts?.dmgMult || 1) * (isElite ? ELITE.damage : 1);
     let finalSpeed = Math.round(cfg.speed * speedMult);
     // Un cuervo dorado (92 × 1,12) iba más rápido que el jugador. Solo se limita el extra del dorado:
     // los de la horda mortal siguen siendo más rápidos.
     if (isGolden) finalSpeed = Math.round(Math.max(Math.min(finalSpeed, GOLDEN_MAX_SPEED), speedBeforeGolden));
     const finalDamage = Math.round(cfg.damage * dmgMult);
 
-    const spriteScale = (cfg.scale || 1) * (isGolden ? GOLDEN_MULT.scale : 1);
+    const spriteScale = (cfg.scale || 1) * (isGolden ? GOLDEN_MULT.scale : 1) * (isElite ? ELITE.scale : 1);
     const enemy = useImage
       ? this.enemies.create(ex, ey, img.sheetKey, 0)
       : this.enemies.create(ex, ey, `${cfg.key}_0`);
     enemy.setDepth(getEnemyDepth({ y: ey }, false));
-    enemy.play(`${cfg.key}_walk`);
+    // Élite: el mismo dibujo con contorno morado (SurvivorScene.ensureEliteAnim, 2 px más por lado).
+    const eliteAnim = isElite ? this.ensureEliteAnim(cfg.key) : null;
+    enemy.play(eliteAnim || `${cfg.key}_walk`);
     enemy.setScale(spriteScale);
-    if (eliteOpts?.tint) {
-      enemy.setTint(eliteOpts.tint);
+    // Tinte: el del dorado o la horda mortal (eliteOpts) o el de la variante (data/enemies.js → tint).
+    const tint = eliteOpts?.tint ?? cfg.tint ?? null;
+    if (tint != null) {
+      enemy.setTint(tint);
     }
     if (useImage && img.bodyOffset) {
-      const pad = img.outline ? 1 : 0; // el reborde desplaza el dibujo 1 px
+      const pad = (img.outline ? 1 : 0) + (eliteAnim ? 2 : 0); // los rebordes desplazan el dibujo
       enemy.body.setCircle(cfg.radius, img.bodyOffset[0] + pad, img.bodyOffset[1] + pad);
     } else {
       enemy.body.setCircle(cfg.radius);
@@ -214,16 +231,19 @@ export const EnemyMethods = {
       damage: finalDamage,
       xp: cfg.xp,
       isBoss: false,
-      type: cfg.key, // tipo de enemigo (catOrange, mutantRat...): estadísticas de logros
+      type: cfg.key, // dibujo del enemigo (catOrange, mutantRat...): estadísticas de logros
+      variant: cfg.typeId, // tipo de la tabla (data/enemies.js; p. ej. catStreet): topes typeCap
       facingLeftByDefault: Boolean(cfg.facingLeftByDefault),
-      baseTint: eliteOpts?.tint ?? null,
+      baseTint: tint,
       isGolden,
+      isElite,
       goldenShotTimer: isGolden ? Phaser.Math.FloatBetween(...GOLDEN_ATTACKS.first) : 0, // primer ataque
       goldenAct: null,                                                                  // ataque en curso (goldenEnemies.js)
       goldenShineTimer: isGolden ? Phaser.Math.FloatBetween(0.4, 1.2) : 0,
       orbCd: 0,
       waterTrail: Boolean(cfg.waterTrail), // personal de limpieza: va dejando charcos (waterTrail.js)
       sporeTrail: Boolean(cfg.sporeTrail), // seta con patas: va dejando nubes de esporas (spores.js)
+      kamikaze: cfg.kamikaze || null,      // setilla azul: revienta al llegar a ti (abajo, en updateEnemies)
       mudShot: Boolean(cfg.mudShot)        // caquita: lanza barro de vez en cuando (mud.js)
     });
 
@@ -232,7 +252,22 @@ export const EnemyMethods = {
       AudioSys.fireworkPop();
       this.addFloatingText(this.player.x, this.player.y - 38, '✨ ¡HA APARECIDO UN ENEMIGO DORADO!', '#facc15');
     }
+    if (isElite) this.eliteAliveCount = (this.eliteAliveCount || 0) + 1;
     return enemy;
+  },
+
+  // Halo morado que late a los pies de los élites (data/enemies.js → ELITE.glow).
+  drawEliteEnemyFx(enemy, time) {
+    if (!this.goldenGlowGraphics) this.goldenGlowGraphics = this.add.graphics().setDepth(WORLD_BASE_DEPTH - 5);
+    const g = this.goldenGlowGraphics;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.008 + enemy.x * 0.02);
+    const w = Math.max(26, enemy.displayWidth * 0.95);
+    const h = Math.max(12, enemy.displayHeight * 0.38);
+    const footY = enemy.y + enemy.displayHeight * 0.32;
+    g.fillStyle(ELITE.glow, 0.14 + 0.14 * pulse);
+    g.fillEllipse(enemy.x, footY, w * (1.1 + 0.15 * pulse), h * 1.25);
+    g.fillStyle(0xf0abfc, 0.18 + 0.14 * pulse);
+    g.fillEllipse(enemy.x, footY, w * 0.7, h * 0.75);
   },
 
   // Brillo de los dorados: halo pulsante en el suelo (capa por debajo de todo) y destellos encima.
@@ -390,7 +425,7 @@ export const EnemyMethods = {
       const e = list[i];
       if (!e.active) continue;
       const d = e.getData('enemy');
-      if (d && d.type === key && d.hp > 0) n++;
+      if (d && (d.variant || d.type) === key && d.hp > 0) n++; // por tipo de la tabla (variante incluida)
     }
     return n;
   },
@@ -468,6 +503,16 @@ export const EnemyMethods = {
         dists.pop();
       }
     }
+    // Objeto rompible a tiro y en pantalla (papelera, extintor, farolillo: systems/breakables.js): va PRIMERO,
+    // como en Vampire Survivors. Se rompe de un golpe, así que solo cuesta un disparo.
+    if (count > 0) {
+      const b = this.findNearestBreakable?.(maxRange, px, py);
+      if (b) {
+        targets.unshift(b);
+        if (targets.length > count) targets.pop();
+        inRange++;
+      }
+    }
     return { targets, inRange };
   },
 
@@ -517,10 +562,12 @@ export const EnemyMethods = {
 
   // Movimiento, ataques de jefes, aturdimiento, parpadeo de golpe y barras de vida de los enemigos.
   updateEnemies(time, dt, enemies) {
+    this._embersThisFrame = 0;
     if (this.stunFxGraphics) this.stunFxGraphics.clear();
     if (this.enemyHpBarsGraphics) this.enemyHpBarsGraphics.clear();
     if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
     let goldenAlive = 0;
+    let eliteAlive = 0;
 
     const camView = this.cameras?.main?.worldView;
     const cullPad = 60;
@@ -544,15 +591,38 @@ export const EnemyMethods = {
           this.damageEnemy(enemy, eData.burnDmg || 1, { noCrit: true, source: 'pci' });
           if (!enemy.active) continue;
         }
-        if (eData.burnT <= 0) { eData.burnT = 0; eData.burnDmg = 0; }
-        if (this.stunFxGraphics && enemy.x > viewMinX && enemy.x < viewMaxX && enemy.y > viewMinY && enemy.y < viewMaxY) {
+        // Normales: tinte naranja que parpadea mientras arde (16/12/2026: antes solo una llamita encima, que
+        // en las oleadas no se veía). Jefes, élites y dorados conservan su color.
+        const plain = !eData.isBoss && !eData.isElite && !eData.isGolden;
+        if (eData.burnT <= 0) {
+          eData.burnT = 0; eData.burnDmg = 0;
+          if (plain && !(eData.hitFlashTimer > 0)) this.restoreEnemyTint(enemy);
+        } else if (plain && !(eData.hitFlashTimer > 0)) {
+          enemy.setTint(Math.floor(time / 100 + i) % 2 ? 0xff7a2e : 0xffb347);
+        }
+        if (eData.burnT > 0 && this.stunFxGraphics && enemy.x > viewMinX && enemy.x < viewMaxX && enemy.y > viewMinY && enemy.y < viewMaxY) {
+          // Tres lenguas de fuego alrededor del cuerpo, del tamaño del enemigo.
           const g = this.stunFxGraphics;
-          const top = enemy.y - enemy.displayHeight / 2 - 4;
-          const flick = Math.sin(time / 60 + i) * 1.5;
-          g.fillStyle(0xea580c, 0.9);
-          g.fillTriangle(enemy.x - 4, top, enemy.x + 4, top, enemy.x + flick, top - 9);
-          g.fillStyle(0xfde047, 0.95);
-          g.fillTriangle(enemy.x - 2, top, enemy.x + 2, top, enemy.x + flick * 0.6, top - 5);
+          const w = Math.max(10, enemy.displayWidth * 0.5);
+          const top = enemy.y - enemy.displayHeight / 2;
+          const mid = enemy.y - enemy.displayHeight * 0.1;
+          const fl = (k) => Math.sin(time / 55 + i * 1.7 + k) * 2;
+          const tongue = (x, y, h, k) => {
+            g.fillStyle(0xea580c, 0.85);
+            g.fillTriangle(x - 4, y, x + 4, y, x + fl(k), y - h);
+            g.fillStyle(0xfde047, 0.9);
+            g.fillTriangle(x - 2, y, x + 2, y, x + fl(k) * 0.6, y - h * 0.55);
+          };
+          tongue(enemy.x, top + 2, 11, 0);
+          tongue(enemy.x - w * 0.55, mid, 8, 2);
+          tongue(enemy.x + w * 0.55, mid, 8, 4);
+          // Pavesas: un píxel naranja que sube (pocas por fotograma, para que la multitud no pese).
+          eData.emberT = (eData.emberT ?? Math.random() * 0.25) - dt;
+          if (eData.emberT <= 0 && (this._embersThisFrame || 0) < 20) {
+            eData.emberT = 0.25;
+            this._embersThisFrame = (this._embersThisFrame || 0) + 1;
+            this.burstPixels?.(enemy.x, top + 4, [0xf97316, 0xfde047], { speed: [10, 30], up: 50, life: [0.4, 0.7], size: [1, 2] }, 1);
+          }
         }
       }
 
@@ -566,8 +636,7 @@ export const EnemyMethods = {
       }
 
       // Ralentización de Voceo.
-      // ¡Se están cabreando! (campear, systems/pressure.js): más rápidos.
-      let moveSpeed = eData.speed * this.getCampSpeedMult(eData);
+      let moveSpeed = eData.speed;
       if (eData.slowTimer > 0) {
         eData.slowTimer -= dt;
         moveSpeed *= eData.slowMult || 0.6;
@@ -640,12 +709,27 @@ export const EnemyMethods = {
         }
       }
 
+      // Setilla azul (kamikaze): al llegar a ti revienta, te hace su daño y deja su nube violeta.
+      if (eData.kamikaze && enemy.active && !(eData.stunTimer > 0)) {
+        const kdx = this.player.x - enemy.x;
+        const kdy = this.player.y - enemy.y;
+        if (kdx * kdx + kdy * kdy <= eData.kamikaze.r * eData.kamikaze.r) {
+          this.damagePlayer(eData.damage, { source: 'Setillas azules', color: '#a855f7', from: { x: enemy.x, y: enemy.y } });
+          this.popKamikaze(enemy, eData);
+          continue;
+        }
+      }
+
       if (!enemy.active) continue;
       const enemyDepth = getEnemyDepth(enemy, Boolean(eData.isBoss));
       setDepthIfChanged(enemy, enemyDepth);
 
       const onScreen = enemy.x >= viewMinX && enemy.x <= viewMaxX && enemy.y >= viewMinY && enemy.y <= viewMaxY;
 
+      if (eData.isElite && eData.hp > 0) {
+        eliteAlive++;
+        if (onScreen) this.drawEliteEnemyFx(enemy, time || 0);
+      }
       if (eData.isGolden && eData.hp > 0) {
         goldenAlive++;
         if (onScreen) this.drawGoldenEnemyFx(enemy, eData, time || 0, dt);
@@ -662,6 +746,10 @@ export const EnemyMethods = {
         const bx = Math.round(enemy.x - bw / 2);
         const by = Math.round(enemy.y - yOffset);
         const pct = Math.max(0, Math.min(1, eData.hp / eData.maxHp));
+        if (eData.isElite) {
+          this.enemyHpBarsGraphics.fillStyle(0xd946ef, 0.9); // marco morado de los élites
+          this.enemyHpBarsGraphics.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        }
         if (eData.isGolden) {
           this.enemyHpBarsGraphics.fillStyle(0xfef08a, 0.9);
           this.enemyHpBarsGraphics.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
@@ -689,6 +777,7 @@ export const EnemyMethods = {
       }
     }
     this.goldenAliveCount = goldenAlive;
+    this.eliteAliveCount = eliteAlive;
   },
 
   // Red de seguridad para los atascos: los enemigos van en línea recta hacia el jugador, así que

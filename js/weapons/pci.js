@@ -8,9 +8,9 @@
 // camina el jugador queda un rastro de fuego que quema a los enemigos y se va apagando, y si se queda
 // quieto, brota cada poco un anillo de llamas a su alrededor.
 // Gráfico: texturas 'pci_flame_0' / 'pci_flame_1' generadas en js/textures.js.
-import { AudioSys } from '../audio.js?v=206';
-import { getWorldEntityDepth } from '../utils.js?v=206';
-import { getWeaponDamageMult } from './damage.js?v=206';
+import { AudioSys } from '../audio.js?v=219';
+import { getWorldEntityDepth } from '../utils.js?v=219';
+import { getWeaponDamageMult } from './damage.js?v=219';
 
 const ICON = '🚨';
 
@@ -29,6 +29,37 @@ export const PCI = { minDist: 40, burnTime: 2.5, burnEvery: 0.5, minCooldown: 2.
 // ring: quieto al menos `still` s, cada `every` s brota un anillo de `count` llamas (las normales de
 // la PCI, con su daño y quemadura) a `radius` px (× Sentidos).
 // (7/12/2026: dmgMult 1 y life 3, antes 0,6 y 2,2, y el anillo nuevo: si no te movías, no hacía nada.)
+// CONTAGIO (16/12/2026): un enemigo que muere ardiendo pasa el fuego a los `spread` más cercanos a menos de
+// `radius` px (con la quemadura de la PCI). Como mucho `maxPerFrame` saltos por fotograma (cadenas en multitud).
+export const SPREAD = { radius: 70, maxPerFrame: 6, fxMs: 180 };
+
+// La llama combat.js → damageEnemy cuando muere un enemigo que ardía.
+export function spreadPciFire(scene, enemy) {
+  const st = scene.player?.getData('stats');
+  const pc = st?.pci;
+  const n = pc?.enabled ? (pc.spread || 0) : 0;
+  if (n <= 0 || !enemy) return;
+  const now = scene.time.now;
+  if (scene._pciSpreadAt !== now) { scene._pciSpreadAt = now; scene._pciSpreadCount = 0; }
+  if (scene._pciSpreadCount >= SPREAD.maxPerFrame) return;
+  const x = enemy.x;
+  const y = enemy.y;
+  // Los más cercanos (sin objetos rompibles), primero los que aún no arden.
+  const near = scene.findNearestEnemies(scene.enemies.getChildren(), n + 4, SPREAD.radius, x, y).targets
+    .filter(e => e !== enemy && e.active && !e.getData('enemy')?.isBreakable && (e.getData('enemy')?.hp || 0) > 0);
+  near.sort((a, b) => ((a.getData('enemy').burnT > 0) ? 1 : 0) - ((b.getData('enemy').burnT > 0) ? 1 : 0));
+  const dmg = Math.max(1, Math.round((pc.burn || 2) * getWeaponDamageMult(st, 'aura')));
+  const secs = (pc.burnTime || PCI.burnTime) * (st.durationMult || 1);
+  near.slice(0, n).forEach(t => {
+    if (scene._pciSpreadCount >= SPREAD.maxPerFrame) return;
+    scene._pciSpreadCount++;
+    scene.igniteEnemy(t, dmg, secs);
+    // Una llamita salta de uno a otro.
+    const fx = scene.add.image(x, y - 6, 'pci_flame_0').setOrigin(0.5, 0.85).setScale(0.9).setDepth(getWorldEntityDepth(y, 6));
+    scene.tweens.add({ targets: fx, x: t.x, y: t.y - 6, scale: 0.5, duration: SPREAD.fxMs, ease: 'Quad.easeIn', onComplete: () => fx.destroy() });
+  });
+}
+
 export const PCI_TRAIL = { step: 14, radius: 16, life: 3, max: 70, dmgMult: 1.0, hitCd: 0.5, ring: { still: 0.4, every: 1.5, radius: 70, count: 10 } };
 
 // Lanza las llamitas de una vez. Devuelve false si no hay ningún enemigo cerca (no gasta la alarma).
@@ -58,7 +89,9 @@ function throwFlames(scene, st, enemies) {
     }
     const ground = scene.add.ellipse(x, y + 4, radius * 2, radius * 1.2, 0xf97316, 0.28).setDepth(getWorldEntityDepth(y, -8));
     const spr = scene.add.image(x, y, 'pci_flame_0').setOrigin(0.5, 0.85).setScale(radius / 16).setDepth(getWorldEntityDepth(y, 4));
-    list.push({ x, y, radius, t: 0, life: pc.life || 3, dmg, burnDmg, hit: new Set(), spr, ground });
+    // Duración (pasiva Convenio colectivo: st.durationMult): llamas y quemadura duran más.
+    const dur = st.durationMult || 1;
+    list.push({ x, y, radius, t: 0, life: (pc.life || 3) * dur, burnTime: (pc.burnTime || PCI.burnTime) * dur, dmg, burnDmg, hit: new Set(), spr, ground });
   }
   AudioSys.pciFlame();
   return true;
@@ -82,6 +115,7 @@ function updateFlames(scene, dt, enemies) {
     const fade = Math.min(1, (f.life - f.t) / 0.5);
     f.spr.setAlpha(fade);
     f.ground.setAlpha(fade);
+    scene.breakBreakablesInRadius?.(f.x, f.y, f.radius); // objetos rompibles (systems/breakables.js)
     for (let j = 0; j < enemies.length; j++) {
       const e = enemies[j];
       if (!e.active || f.hit.has(e)) continue;
@@ -94,7 +128,7 @@ function updateFlames(scene, dt, enemies) {
       if (dx * dx + dy * dy > reach * reach) continue;
       f.hit.add(e);
       scene.damageEnemy(e, f.dmg);
-      if (e.active) scene.igniteEnemy(e, f.burnDmg, PCI.burnTime);
+      if (e.active) scene.igniteEnemy(e, f.burnDmg, f.burnTime || PCI.burnTime);
     }
   }
 }
@@ -106,7 +140,7 @@ export const PCI_WEAPON = {
   icon: ICON,
 
   initStats: () => ({
-    pci: { enabled: false, damage: 6, burn: 2, cooldown: 3.0, range: 150, flames: 1, radius: 24, life: 3, timer: 0 }
+    pci: { enabled: false, damage: 6, burn: 2, cooldown: 3.0, range: 150, flames: 1, radius: 24, life: 3, burnTime: PCI.burnTime, spread: 0, timer: 0 }
   }),
   isActive: (p) => Boolean(p.pci?.enabled),
   // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
@@ -127,19 +161,20 @@ export const PCI_WEAPON = {
       }
     },
     {
-      // Una línea más de mejoras (7/12/2026): con 7 en total se acababan cogiendo todas; ahora hay 10
+      // (Ver también «Brasas», 16/12/2026.) Una línea más de mejoras (7/12/2026): con 7 en total se acababan cogiendo todas; ahora hay 10
       // para 7 niveles y hay que elegir.
-      id: 'pci_area',
+      // 16/12/2026: «Contagio» en lugar de «Incendio extenso» (+4 px de radio no se notaba).
+      id: 'pci_spread',
       maxLevel: 3,
       icon: ICON,
-      title: 'Incendio extenso',
-      desc: 'Llamas más grandes: +4 px de radio',
+      title: 'Contagio',
+      desc: 'Un enemigo que muere ardiendo pasa el fuego a +1 enemigo cercano',
       requires: (p) => Boolean(p.pci?.enabled),
-      apply: (p) => { p.pci.radius = (p.pci.radius || 24) + 4; }
+      apply: (p) => { p.pci.spread = (p.pci.spread || 0) + 1; }
     },
     {
       id: 'pci_dmg',
-      maxLevel: 3,
+      maxLevel: 4, // 16/12/2026: antes 3
       icon: ICON,
       title: 'Combustible',
       desc: '+3 de daño de las llamas y +1 a cada tic de quemadura',
@@ -151,12 +186,12 @@ export const PCI_WEAPON = {
     },
     {
       id: 'pci_cd',
-      maxLevel: 2,
+      maxLevel: 3, // 16/12/2026: antes 2 de −0,5 s (el total, −1 s, es el mismo)
       icon: ICON,
       title: 'Simulacro',
-      desc: '−0,5 s entre alarmas',
+      desc: '−0,35 s entre alarmas',
       requires: (p) => Boolean(p.pci?.enabled) && (p.pci.cooldown || 3) > PCI.minCooldown,
-      apply: (p) => { p.pci.cooldown = Math.max(PCI.minCooldown, Number(((p.pci.cooldown || 3) - 0.5).toFixed(2))); }
+      apply: (p) => { p.pci.cooldown = Math.max(PCI.minCooldown, Number(((p.pci.cooldown || 3) - 0.35).toFixed(2))); }
     },
     {
       id: 'pci_count',
@@ -166,6 +201,18 @@ export const PCI_WEAPON = {
       desc: '+1 llamita en cada alarma',
       requires: (p) => Boolean(p.pci?.enabled),
       apply: (p) => { p.pci.flames = (p.pci.flames || 1) + 1; }
+    },
+    {
+      id: 'pci_life',
+      maxLevel: 2,
+      icon: ICON,
+      title: 'Brasas',
+      desc: 'Las llamas duran +1 s y los enemigos arden +0,5 s',
+      requires: (p) => Boolean(p.pci?.enabled),
+      apply: (p) => {
+        p.pci.life = (p.pci.life || 3) + 1;
+        p.pci.burnTime = Number(((p.pci.burnTime || PCI.burnTime) + 0.5).toFixed(2));
+      }
     }
   ],
 
@@ -227,7 +274,7 @@ function updateStillRing(scene, st, dt) {
     const y = p.y + 10 + Math.sin(a) * ringR * 0.7;
     const ground = scene.add.ellipse(x, y + 4, radius * 2, radius * 1.2, 0xf97316, 0.28).setDepth(getWorldEntityDepth(y, -8));
     const spr = scene.add.image(x, y, 'pci_flame_0').setOrigin(0.5, 0.85).setScale(radius / 16).setDepth(getWorldEntityDepth(y, 4));
-    list.push({ x, y, radius, t: 0, life: 1.4, dmg, burnDmg, hit: new Set(), spr, ground });
+    list.push({ x, y, radius, t: 0, life: 1.4 * (st.durationMult || 1), burnTime: (pc.burnTime || PCI.burnTime) * (st.durationMult || 1), dmg, burnDmg, hit: new Set(), spr, ground });
   }
   AudioSys.pciFlame();
 }
@@ -251,7 +298,8 @@ function dropTrail(scene, st) {
   const ground = scene.add.ellipse(p.x, feetY + 2, radius * 2, radius * 1.2, 0xf97316, 0.3).setDepth(getWorldEntityDepth(feetY, -8));
   const spr = scene.add.image(p.x, feetY, 'pci_flame_0').setOrigin(0.5, 0.85).setScale(radius / 16).setDepth(getWorldEntityDepth(feetY, 4));
   list.push({
-    x: p.x, y: feetY, radius, t: 0, life: PCI_TRAIL.life, spr, ground, baseScale: radius / 16,
+    x: p.x, y: feetY, radius, t: 0, life: PCI_TRAIL.life * (st.durationMult || 1), spr, ground, baseScale: radius / 16,
+    burnTime: (pc.burnTime || PCI.burnTime) * (st.durationMult || 1),
     dmg: Math.max(1, Math.round((pc.damage || 6) * PCI_TRAIL.dmgMult * mult)),
     burnDmg: Math.max(1, Math.round((pc.burn || 2) * mult))
   });
@@ -291,7 +339,7 @@ function updateTrail(scene, dt, enemies) {
       if (dx * dx + dy * dy > reach * reach) continue;
       d.pciTrailCd = now + PCI_TRAIL.hitCd;
       scene.damageEnemy(e, f.dmg);
-      if (e.active) scene.igniteEnemy(e, f.burnDmg, PCI.burnTime);
+      if (e.active) scene.igniteEnemy(e, f.burnDmg, f.burnTime || PCI.burnTime);
       break;
     }
   }

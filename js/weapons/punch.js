@@ -4,10 +4,10 @@
 // toca a la ida (el mismo retroceso que la Defensa: eData.knockT en systems/enemies.js; los jefes
 // no se mueven). Es un arma de "quitarte gente de encima", no la que mata. Sin evolución, de momento.
 // Gráfico: textura 'fist' generada en js/textures.js.
-import Phaser from '../phaser.js?v=206';
-import { AudioSys } from '../audio.js?v=206';
-import { getWorldEntityDepth } from '../utils.js?v=206';
-import { getWeaponDamageMult } from './damage.js?v=206';
+import Phaser from '../phaser.js?v=219';
+import { AudioSys } from '../audio.js?v=219';
+import { getWorldEntityDepth } from '../utils.js?v=219';
+import { getWeaponDamageMult } from './damage.js?v=219';
 
 const ICON = '👊';
 
@@ -32,7 +32,7 @@ function throwPunches(scene, st, enemies) {
     const angle = Phaser.Math.Angle.Between(p.x, p.y + 2, t.x, t.y);
     const spr = scene.add.image(p.x, p.y, 'fist').setScale(PUNCH.scale).setVisible(false);
     spr.setRotation(angle).setFlipY(Math.cos(angle) < 0);
-    list.push({ spr, angle, t: -i * PUNCH.stagger, hit: new Set(), dmg, range: pn.range, knock: pn.knock });
+    list.push({ spr, angle, t: -i * PUNCH.stagger, hit: new Set(), dmg, range: pn.range, knock: pn.knock, stun: pn.stun || 0 });
   });
   AudioSys.batonSwing();
   return true;
@@ -61,6 +61,7 @@ function updateFists(scene, dt, enemies) {
     const fy = oy + sin * (12 + k * f.range);
     f.spr.setPosition(fx, fy).setVisible(true).setDepth(getWorldEntityDepth(p.y, 6000));
     if (!going) continue;
+    scene.breakBreakablesInRadius?.(fx, fy, PUNCH.hitRadius); // objetos rompibles (systems/breakables.js)
     let hits = 0;
     for (let j = 0; j < enemies.length; j++) {
       const e = enemies[j];
@@ -75,6 +76,8 @@ function updateFists(scene, dt, enemies) {
       hits++;
       scene.damageEnemy(e, f.dmg);
       if (e.active && !d.isBoss) {
+        // Directo: además lo deja aturdido un momento.
+        if (f.stun > 0 && !d.unstoppable) d.stunTimer = Math.max(d.stunTimer || 0, f.stun);
         d.knockT = PUNCH.knockTime;
         d.knockVx = cos * f.knock;
         d.knockVy = sin * f.knock;
@@ -91,7 +94,7 @@ export const PUNCH_WEAPON = {
   icon: ICON,
 
   initStats: () => ({
-    punch: { enabled: false, damage: 9, cooldown: 1.3, range: 64, fists: 1, knock: 160, timer: 0 }
+    punch: { enabled: false, damage: 9, cooldown: 1.3, range: 64, fists: 1, knock: 160, stun: 0, timer: 0 }
   }),
   isActive: (p) => Boolean(p.punch?.enabled),
   // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
@@ -113,7 +116,7 @@ export const PUNCH_WEAPON = {
     },
     {
       id: 'punch_dmg',
-      maxLevel: 3,
+      maxLevel: 4, // 16/12/2026: antes 3 (más mejoras entre las que elegir)
       icon: ICON,
       title: 'Nudillos de acero',
       desc: '+4 de daño al Puñito',
@@ -122,7 +125,7 @@ export const PUNCH_WEAPON = {
     },
     {
       id: 'punch_cd',
-      maxLevel: 2,
+      maxLevel: 3, // antes 2
       icon: ICON,
       title: 'Uno-dos',
       desc: '−0,15 s entre puñetazos',
@@ -140,7 +143,7 @@ export const PUNCH_WEAPON = {
     },
     {
       id: 'punch_reach',
-      maxLevel: 2,
+      maxLevel: 3, // antes 2
       icon: ICON,
       title: 'Gancho',
       desc: 'El Puñito llega más lejos (+14) y empuja más',
@@ -149,6 +152,15 @@ export const PUNCH_WEAPON = {
         p.punch.range = (p.punch.range || 64) + 14;
         p.punch.knock = (p.punch.knock || 160) + 40;
       }
+    },
+    {
+      id: 'punch_stun',
+      maxLevel: 2,
+      icon: ICON,
+      title: 'Directo',
+      desc: 'El Puñito deja aturdidos a los que golpea (+0,25 s)',
+      requires: (p) => Boolean(p.punch?.enabled),
+      apply: (p) => { p.punch.stun = Number(((p.punch.stun || 0) + 0.25).toFixed(2)); }
     }
   ],
 

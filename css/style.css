@@ -4174,3 +4174,411 @@ body.shop-modal-open #top-right-controls {
   text-align: center;
   font: inherit;
 }
+
+/* ----------------------------------------------------------------------------
+   HORAS EXTRA (15/12/2026): botón debajo de cada tarjeta de turno (systems/ui.js →
+   renderLevelSelect): bloqueado si no has completado el turno, NO / SÍ si lo has completado.
+   Y el aviso de la pantalla de victoria.
+   ---------------------------------------------------------------------------- */
+.level-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.overtime-btn {
+  display: block;
+  width: 100%;
+  padding: 5px 4px;
+  background: rgba(9, 13, 22, 0.9);
+  border: 2px dashed rgba(249, 115, 22, 0.55);
+  border-radius: 8px;
+  color: #fdba74;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overtime-btn strong { color: #fb923c; }
+.overtime-btn:not(.is-locked):hover { border-color: #f97316; color: #fff7ed; }
+.overtime-btn.is-locked {
+  border-style: solid;
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #64748b;
+  cursor: not-allowed;
+}
+.overtime-btn.is-on {
+  border-style: solid;
+  border-color: #f97316;
+  background: linear-gradient(180deg, rgba(124, 45, 18, 0.95), rgba(67, 20, 7, 0.95));
+  color: #fff7ed;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.45);
+}
+.overtime-btn.is-on strong { color: #fdba74; }
+.overtime-btn.shake { animation: levelCardShake 0.35s ease; }
+.level-card.is-overtime {
+  border-color: #f97316;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.5);
+}
+@media (max-height: 500px) {
+  .level-slot { gap: 4px; }
+  .overtime-btn { padding: 3px 4px; font-size: 9px; }
+  .level-card-art { max-height: 30dvh; }
+}.victory-overtime {
+  display: inline-block;
+  margin: 0 0 8px 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c2410c, #f97316);
+  border: 1px solid #fdba74;
+  color: #fff7ed;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+/* ----------------------------------------------------------------------------
+   PAUSA CON INFORMACIÓN DE LA PARTIDA (15/12/2026): a la izquierda el equipo (armas y pasivas con su
+   nivel) y a la derecha las estadísticas (systems/ui.js → renderPauseInfo).
+   ---------------------------------------------------------------------------- */
+.pause-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 100%;
+}
+.pause-main { flex: 0 0 auto; }
+.pause-info {
+  flex: 0 1 240px;
+  width: 240px;
+  min-width: 0;
+  padding: 12px 12px 10px;
+  text-align: left;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 12px;
+  color: #e2e8f0;
+  align-self: stretch;
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+.pause-info h3 {
+  margin: 0 0 6px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: #facc15;
+}
+.pause-info h3:not(:first-child) { margin-top: 10px; }
+.pause-info .pi-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+  line-height: 1.25;
+}
+.pause-info .pi-ico { width: 18px; text-align: center; flex: 0 0 18px; }
+.pause-info .pi-ico img { width: 16px; height: 16px; image-rendering: pixelated; vertical-align: middle; }
+.pause-info .pi-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pause-info .pi-val { flex: 0 0 auto; font-weight: 700; color: #f8fafc; }
+.pause-info .pi-max { color: #facc15; }
+.pause-info .pi-evo { color: #e879f9; }
+.pause-info .pi-empty { color: #64748b; font-style: italic; }
+/* Pantalla estrecha: sin columnas (no caben). */
+@media (max-width: 720px) {
+  .pause-info { display: none; }
+}
+/* Móvil en horizontal: todo más compacto. */
+@media (max-height: 500px) {
+  .pause-layout { gap: 8px; }
+  .pause-info { flex-basis: 200px; width: 200px; padding: 8px 9px; font-size: 10px; max-height: 90dvh; }
+  .pause-info h3 { font-size: 9px; margin-bottom: 4px; }
+  .pause-info .pi-row { padding: 1px 0; }
+  .pause-info .pi-ico { width: 14px; flex-basis: 14px; }
+  .pause-info .pi-ico img { width: 12px; height: 12px; }
+  .pause-main { padding: 14px !important; width: min(300px, 40vw) !important; }
+}
+/* Fichador mientras el juego se prepara (js/clockIn.js, 15/12/2026): botón apagado y sin latido. */
+.clock-in-screen.is-loading .clock-in-btn {
+  animation: none;
+  opacity: 0.65;
+  filter: grayscale(0.5);
+  cursor: progress;
+}
+.clock-in-screen.is-loading .clock-in-hint { animation: clock-in-blink 1s steps(2) infinite; }
+/* =====================================================================================
+   SELECCIÓN DE PERSONAJE (15/12/2026): rejilla de retratos + ficha con el personaje andando
+   (js/scenes/systems/achievements.js → renderCharactersModal / renderCharacterDetail)
+   ===================================================================================== */
+.characters-panel {
+  width: min(820px, 94vw);
+  padding: 14px 16px 12px;
+  text-align: left;
+}
+.chars-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  gap: 14px;
+  margin-top: 10px;
+}
+.chars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+.char-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border-radius: 10px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.16), rgba(9, 13, 22, 0.95) 70%);
+  color: #e2e8f0;
+  font-family: "Chakra Petch", sans-serif;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.char-tile img {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  background: #090d16;
+}
+.char-tile:hover { transform: translateY(-2px); border-color: rgba(250, 204, 21, 0.7); }
+.char-tile-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.char-tile.is-preview {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35), 0 0 14px rgba(56, 189, 248, 0.35);
+}
+.char-tile.is-selected {
+  border-color: #facc15;
+  animation: char-tile-pulse 1.4s ease-in-out infinite;
+}
+.char-tile.is-selected .char-tile-name { color: #facc15; }
+@keyframes char-tile-pulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(250, 204, 21, 0.35); }
+  50% { box-shadow: 0 0 16px rgba(250, 204, 21, 0.85); }
+}
+.char-tile.is-locked img { filter: brightness(0); opacity: 0.85; }
+.char-tile.is-locked .char-tile-name { color: #64748b; }
+.char-tile.is-unhired img { filter: grayscale(1) brightness(0.8); }
+.char-tile.is-soon { opacity: 0.6; }
+.char-tile-lock {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 20px;
+  text-shadow: 0 2px 4px #000;
+}
+.char-tile-active {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+/* Ficha */
+.char-detail {
+  display: flex;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(250, 204, 21, 0.35);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85), rgba(9, 13, 22, 0.95));
+  min-width: 0;
+}
+.cd-stage {
+  position: relative;
+  flex: 0 0 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+  border-radius: 10px;
+  /* foco de luz desde arriba y suelo con sombra */
+  background:
+    radial-gradient(ellipse 46% 9% at 50% calc(100% - 16px), rgba(0, 0, 0, 0.6), transparent 100%),
+    linear-gradient(180deg, rgba(250, 204, 21, 0.18), rgba(250, 204, 21, 0) 70%),
+    linear-gradient(180deg, transparent 78%, rgba(148, 163, 184, 0.12) 78%);
+  min-height: 190px;
+}
+.cd-stage canvas {
+  position: relative;
+  width: 96px;
+  height: 144px;
+  image-rendering: pixelated;
+}
+.cd-stage canvas.is-silhouette { filter: brightness(0) drop-shadow(0 0 6px rgba(148, 163, 184, 0.5)); }
+.cd-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cd-name {
+  font: 700 20px "Chakra Petch", sans-serif;
+  color: #facc15;
+  letter-spacing: 1px;
+  line-height: 1;
+}
+.cd-title { font-size: 12px; color: #94a3b8; margin-top: -2px; }
+.cd-weapon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-size: 11.5px;
+  color: #e2e8f0;
+}
+.cd-weapon-ico img { image-rendering: pixelated; vertical-align: middle; }
+.cd-stats { display: grid; gap: 2px; }
+.cd-stat {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.cd-bar { display: flex; gap: 3px; }
+.cd-bar i {
+  width: 16px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.2);
+}
+.cd-bar i.on { background: #facc15; }
+.cd-bar i.on.up { background: #4ade80; }
+.cd-bar i.on.down { background: #f87171; }
+.cd-traits {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #cbd5e1;
+}
+.cd-traits li { display: flex; gap: 6px; }
+.cd-traits strong { color: #f8fafc; }
+.cd-trait-ico { flex: 0 0 auto; }
+.cd-locked-txt { font-size: 12px; color: #94a3b8; }
+.cd-action {
+  margin-top: auto;
+  align-self: stretch;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 2px solid #facc15;
+  background: #facc15;
+  color: #0f172a;
+  font: 700 13px "Chakra Petch", sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.cd-action:hover { filter: brightness(1.1); }
+.cd-action.is-active { background: transparent; color: #4ade80; border-color: #4ade80; cursor: default; }
+.cd-action.is-locked { background: transparent; color: #f87171; border-color: rgba(248, 113, 113, 0.6); cursor: default; font-size: 11.5px; letter-spacing: 0; }
+.cd-action.is-hire { background: rgba(250, 204, 21, 0.12); color: #fde047; }
+.cd-action.is-hire.is-poor { background: transparent; color: #94a3b8; border-color: #64748b; }
+.cd-action.is-confirm { animation: char-blink 0.7s steps(2) infinite; }
+.cd-action.shake { animation: char-shake 0.35s ease-in-out; }
+
+/* Barra «OPERADOR» en «Elige tu turno» (systems/ui.js → renderLevelSelectOperator) */
+.level-operator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14), rgba(9, 13, 22, 0.9) 60%);
+  color: #e2e8f0;
+  font-family: "Chakra Petch", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.level-operator:hover { border-color: #facc15; box-shadow: 0 0 10px rgba(250, 204, 21, 0.35); }
+.level-operator-portrait {
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  border: 1px solid #facc15;
+  background: #090d16;
+}
+.level-operator-text { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; flex-wrap: wrap; }
+.level-operator-text small { font-size: 10px; color: #94a3b8; letter-spacing: 1px; }
+.level-operator-text strong { font-size: 14px; color: #facc15; }
+.level-operator-text em { font-style: normal; font-size: 11px; color: #94a3b8; }
+.level-operator-change {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+/* Móvil en horizontal */
+@media (max-height: 500px) {
+  .characters-panel { padding: 8px 12px; max-height: 94dvh; }
+  .chars-layout { gap: 10px; margin-top: 6px; }
+  .chars-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .char-tile { padding: 5px 3px 4px; }
+  .char-tile img { width: 48px; height: 48px; }
+  .char-tile-lock { top: 18px; }
+  .char-detail { padding: 8px; gap: 10px; }
+  .cd-stage { flex-basis: 80px; min-height: 120px; padding-bottom: 8px; }
+  .cd-stage canvas { width: 64px; height: 96px; }
+  .cd-name { font-size: 16px; }
+  .cd-stat { grid-template-columns: 96px 1fr; font-size: 10px; }
+  .cd-bar i { width: 12px; height: 6px; }
+  .cd-traits { font-size: 10.5px; gap: 2px; }
+  .cd-action { padding: 6px 10px; font-size: 12px; }
+  .level-operator { margin-bottom: 6px; padding: 3px 10px 3px 3px; }
+  .level-operator-portrait { width: 28px; height: 28px; }
+}
+@media (max-width: 600px) and (min-height: 501px) {
+  .chars-layout { grid-template-columns: 1fr; }
+}
+.characters-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+@media (max-height: 500px) {
+  /* En el móvil apaisado: cabecera en una línea y sin el texto del pie, para que quepa el botón. */
+  .characters-head .title-badge { display: none; }
+  .characters-head h2 { display: inline-block; font-size: 15px !important; margin-right: 10px; }
+  .characters-head .characters-balance { display: inline-flex; margin-top: 0; }
+  .characters-panel #characters-footer { display: none; }
+  .chars-layout { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.6fr); }
+}

@@ -2,11 +2,14 @@
 // Armas del jugador: pool de proyectiles, bucle de disparo y utilidades compartidas (bomba, drones).
 // El comportamiento de cada arma está en su ficha: js/weapons/*.js (registro en js/weapons/index.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=206';
-import { ZDRINK } from '../../data/powerups.js?v=206';
-import { getParteMult } from '../../data/inspector.js?v=206';
-import { getWorldEntityDepth } from '../../utils.js?v=206';
-import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=206';
+import { AudioSys } from '../../audio.js?v=219';
+import { ZDRINK } from '../../data/powerups.js?v=219';
+import { getParteMult } from '../../data/inspector.js?v=219';
+import { getWorldEntityDepth } from '../../utils.js?v=219';
+import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=219';
+
+// Velocidad del empujón (px/s, 0,2 s) por nivel de Placaje (huesos de los esqueletos).
+const PROJ_KNOCK_SPEED = [0, 200, 350];
 
 export const WeaponMethods = {
   // ---------------------------------------------------------------------------
@@ -19,9 +22,20 @@ export const WeaponMethods = {
   // ---------------------------------------------------------------------------
   acquireProjectile(group, x, y, texKey) {
     const children = group.getChildren();
+    const n = children.length;
     let proj = null;
-    for (let i = 0; i < children.length; i++) {
-      if (!children[i].active) { proj = children[i]; break; }
+    // Búsqueda circular desde donde se quedó la anterior (antes, siempre desde el principio: con el
+    // pool lleno de proyectiles en vuelo, cada disparo recorría casi toda la lista). Los más antiguos,
+    // que son los que antes se liberan, quedan justo delante del cursor.
+    let start = group._poolCursor || 0;
+    if (start >= n) start = 0;
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n;
+      if (!children[i].active) {
+        proj = children[i];
+        group._poolCursor = i + 1;
+        break;
+      }
     }
     if (!proj) return group.create(x, y, texKey);
     proj.setTexture(texKey);
@@ -58,6 +72,7 @@ export const WeaponMethods = {
     d.isFusion = Boolean(opts.isFusion);
     d.source = opts.source || this._dmgSource || 'other'; // arma que lo dispara (informe del turno)
     d.life = lifeMs / 1000;
+    d.knock = 0; // empujón al impactar (huesos de los esqueletos con Placaje: weapons/skeletons.js)
     d.hitList.length = 0;
     return proj;
   },
@@ -93,6 +108,7 @@ export const WeaponMethods = {
     this.cameras.main.flash(180, 255, 210, 120, false);
     this.addFloatingText(this.player.x, this.player.y - 26, '💥 ¡BOMBA DETONADA!', '#fb923c');
 
+    this.breakBreakablesOnScreen?.(); // y rompe los objetos rompibles de la pantalla (systems/breakables.js)
     const bombDamage = Math.round(165 * (1 + this.elapsedTime / 240));
     const snapshot = [...this.enemies.getChildren()];
     snapshot.forEach(enemy => {
@@ -111,6 +127,19 @@ export const WeaponMethods = {
     pData.hitList.push(enemy);
 
     this.damageEnemy(enemy, pData.damage, { source: pData.source });
+    // Empujón (Placaje de los esqueletos): en la dirección del proyectil, menos a los jefes.
+    if (pData.knock > 0 && enemy.active) {
+      const d = enemy.getData('enemy');
+      if (d && d.hp > 0 && !d.isBoss) {
+        const vx = proj.body?.velocity.x || 0;
+        const vy = proj.body?.velocity.y || 0;
+        const len = Math.hypot(vx, vy) || 1;
+        const sp = PROJ_KNOCK_SPEED[Math.min(PROJ_KNOCK_SPEED.length - 1, pData.knock)];
+        d.knockT = 0.2;
+        d.knockVx = (vx / len) * sp;
+        d.knockVy = (vy / len) * sp;
+      }
+    }
     pData.pierce--;
     if (pData.pierce <= 0) this.releaseProjectile(proj);
   },

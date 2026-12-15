@@ -1,10 +1,12 @@
 // @ts-nocheck
-// Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan.
-// Evolución: Enjambre Autónomo (Drones MAX + Imán): además, cada dron dispara láseres.
-import Phaser from '../phaser.js?v=206';
-import { AudioSys } from '../audio.js?v=206';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=206';
-import { getWeaponDamageMult } from './damage.js?v=206';
+// Drones de Vigilancia: giran alrededor del jugador y dañan a los enemigos que tocan. Como la Biblia de
+// Vampire Survivors (16/12/2026), salen un rato (CYCLE.on s, más con «Batería de dron» y la pasiva
+// Convenio colectivo) y se recogen a recargar (CYCLE.off s).
+// Evolución: Enjambre Autónomo (Drones MAX + Imán): ya no se recogen nunca y cada dron dispara láseres.
+import Phaser from '../phaser.js?v=219';
+import { AudioSys } from '../audio.js?v=219';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=219';
+import { getWeaponDamageMult } from './damage.js?v=219';
 
 const ICON = '🤖';
 
@@ -17,14 +19,30 @@ const MAX_ORBIT_WITH_SENSES = 190;
 // Enjambre Autónomo: cada dron dispara cada SHOT_INTERVAL s (se turnan, así los disparos van seguidos).
 // Con el Enjambre, los drones son negros (textura 'drone_swarm') y disparan láseres verdes ('swarm_laser').
 const SWARM = { shotInterval: 1.2, range: 260, speed: 380, damageMult: 1.1 };
+// Ciclo: on = segundos fuera (+1 por «Batería de dron», × Duración), off = segundos recargando,
+// fade = segundos que tardan en salir (la órbita crece desde el jugador) y en volver.
+// damage: golpe de cada dron (antes 14, siempre fuera; con el ciclo, 18).
+const CYCLE = { on: 3, off: 3, fade: 0.25 };
+const DRONE_DAMAGE = 18;
+
+// 0 (recogidos) a 1 (fuera del todo) según el momento del ciclo. Con la evolución, siempre 1.
+function droneCycleK(st, dt) {
+  if (st.evolved?.drones) return 1;
+  const on = (st.droneOn || CYCLE.on) * (st.durationMult || 1);
+  st.droneCycleT = ((st.droneCycleT || 0) + dt) % (on + CYCLE.off);
+  const t = st.droneCycleT;
+  if (t >= on) return 0;
+  return Math.max(0, Math.min(1, t / CYCLE.fade, (on - t) / CYCLE.fade));
+}
 
 function updateDrones(scene, st, dt, rate, enemies) {
   scene.syncDrones(st.orbitals);
   const player = scene.player;
   st.orbitalAngle += (st.droneOrbitSpeed || 2.1) * dt;
   // Sentidos amplía la órbita, con tope: muy lejos dejarían sin cubrir la zona del jugador.
-  const orbitR = Math.min(MAX_ORBIT_WITH_SENSES, (st.droneOrbitRadius || 68) * (st.areaMult || 1));
-  const droneDmg = Math.max(1, Math.round(14 * getWeaponDamageMult(st, 'aura')));
+  const cycleK = droneCycleK(st, dt);
+  const orbitR = Math.min(MAX_ORBIT_WITH_SENSES, (st.droneOrbitRadius || 68) * (st.areaMult || 1)) * cycleK;
+  const droneDmg = Math.max(1, Math.round(DRONE_DAMAGE * getWeaponDamageMult(st, 'aura')));
   const hitRSq = HIT_RADIUS * HIT_RADIUS;
   scene._droneClock = (scene._droneClock || 0) + dt;
   const clock = scene._droneClock;
@@ -34,15 +52,16 @@ function updateDrones(scene, st, dt, rate, enemies) {
   for (let idx = 0; idx < drones.length; idx++) {
     const drone = drones[idx];
     if (drone.texture.key !== droneKey) drone.setTexture(droneKey);
-    if (idx >= st.orbitals) {
-      drone.setVisible(false);
+    if (idx >= st.orbitals || cycleK <= 0) {
+      drone.setVisible(false); // recargando (o sobrante)
       continue;
     }
-    drone.setVisible(true);
+    drone.setVisible(true).setAlpha(cycleK).setScale(0.5 + 0.5 * cycleK);
     const a = st.orbitalAngle + (idx * Math.PI * 2) / st.orbitals;
     drone.x = player.x + Math.cos(a) * orbitR;
     drone.y = player.y - 6 + Math.sin(a) * orbitR;
     setDepthIfChanged(drone, getWorldEntityDepth(drone.y, 7000));
+    scene.breakBreakablesInRadius?.(drone.x, drone.y, HIT_RADIUS); // objetos rompibles (systems/breakables.js)
 
     for (let i = 0; i < enemies.length; i++) {
       const enemy = enemies[i];
@@ -95,11 +114,13 @@ export const DRONES = {
     droneOrbitRadius: 68,
     droneOrbitSpeed: 2.1,
     droneShotTimer: 0,
-    droneShotIdx: 0
+    droneShotIdx: 0,
+    droneOn: CYCLE.on, // segundos fuera en cada ciclo (Batería de dron)
+    droneCycleT: 0
   }),
   isActive: (p) => Boolean(p.dronesEnabled) && p.orbitals > 0,
   // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
-  amount: (p, n) => { p.orbitals = Math.min(8, (p.orbitals || 1) + n); },
+  amount: (p, n) => { p.orbitals = Math.min(8, (p.orbitals || 2) + n); },
 
   upgrades: [
     {
@@ -108,11 +129,12 @@ export const DRONES = {
       maxLevel: 1,
       icon: ICON,
       title: 'Dron de Vigilancia',
-      desc: 'Activa un dron orbital que daña a los enemigos cercanos',
+      desc: 'Dos drones salen a girar a tu alrededor un rato, golpean a los enemigos que tocan y vuelven a recargar',
       requires: (p) => !p.dronesEnabled,
       apply: (p) => {
         p.dronesEnabled = true;
-        p.orbitals = Math.max(1, p.orbitals || 0);
+        // Empiezan 2 (16/12/2026: con el ciclo de salir y recargar, uno solo apenas cubría nada).
+        p.orbitals = Math.max(2, p.orbitals || 0);
       }
     },
     {
@@ -141,6 +163,15 @@ export const DRONES = {
       desc: 'Aumenta el radio de órbita y mayor área de patrulla de los drones',
       requires: (p) => Boolean(p.dronesEnabled) && (p.droneOrbitRadius || 68) < 145,
       apply: (p) => { p.droneOrbitRadius = Math.min(145, p.droneOrbitRadius + 12); }
+    },
+    {
+      id: 'drone_battery',
+      maxLevel: 3,
+      icon: ICON,
+      title: 'Batería de dron',
+      desc: 'Los drones se quedan fuera +1 s antes de recogerse a recargar',
+      requires: (p) => Boolean(p.dronesEnabled),
+      apply: (p) => { p.droneOn = (p.droneOn || CYCLE.on) + 1; }
     }
   ],
 
@@ -150,7 +181,7 @@ export const DRONES = {
     id: 'enjambre',
     name: 'Enjambre Autónomo',
     icon: '🛰️',
-    desc: 'Los drones ganan autonomía: además de golpear al pasar, <strong>disparan láseres por turnos</strong> al enemigo más cercano.',
+    desc: 'Los drones ganan autonomía: <strong>ya no vuelven a recargar</strong> y, además de golpear al pasar, <strong>disparan láseres por turnos</strong> al enemigo más cercano.',
     passive: 'magnet', // Imán de Suministros
     apply: (p) => { p.droneShotTimer = 0.3; }
   }

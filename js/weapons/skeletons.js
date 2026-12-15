@@ -1,7 +1,8 @@
 // @ts-nocheck
 // ESQUELETOS (arma inicial del Responsable de Sala, el Nigromante; los demás personajes la compran en
-// Armas Chang Choo Yo: data/weaponShop.js). El jugador invoca operadores esqueleto que van andando al
-// enemigo más cercano y le pegan. Tienen vida (los enemigos que los tocan se la quitan) y duración:
+// Armas Chang Choo Yo: data/weaponShop.js). El jugador invoca operadores esqueleto que se quedan a su
+// alrededor y LANZAN HUESOS al enemigo más cercano (15/12/2026; antes iban andando a pegarle y las demás
+// armas lo mataban antes de que llegaran). Tienen vida (los enemigos que los tocan se la quitan) y duración:
 // al acabarse cualquiera de las dos se rompen en un montón de huesos y, unos segundos después, se
 // levanta otro. No se alejan del jugador: si se quedan muy lejos, se deshacen y vuelven a su lado.
 //
@@ -21,10 +22,10 @@
 //   Huesos de metralla    no                al romperse: golpe ×1,5 / ×2,5 en 50 px (no por la correa)
 // Gráficos: hoja 'esqueleto_sheet' (img/Player/responsable/esqueleto.png, mismo formato que un
 // personaje) con las animaciones esqueleto_down / _up / _side (SurvivorScene.registerCharacterSheets).
-import Phaser from '../phaser.js?v=206';
-import { AudioSys } from '../audio.js?v=206';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=206';
-import { getWeaponDamageMult } from './damage.js?v=206';
+import Phaser from '../phaser.js?v=219';
+import { AudioSys } from '../audio.js?v=219';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=219';
+import { getWeaponDamageMult } from './damage.js?v=219';
 
 const ICON = '💀';
 const SHEET = 'esqueleto';
@@ -40,9 +41,14 @@ const SHEET = 'esqueleto';
 //   touchR       radio en el que los enemigos le hacen daño · touchEvery: cada cuánto (s)
 //   touchMult    daño que recibe = daño de contacto del enemigo × touchMult (hasta touchMax a la vez)
 //   spread       distancia mínima entre esqueletos (se separan un poco para no amontonarse)
+//   post         distancia al jugador a la que se quedan (cada uno en su ángulo, que gira despacio)
+//   throwRange   alcance del hueso (busca enemigos a esta distancia del esqueleto)
+//   bone         hueso: { speed px/s, life s, spin grados/s, scale, legionPierce, legionScale }
 export const SKELETON = {
   scale: 0.9, reach: 16, seek: 240, guard: 300, follow: 46, leash: 420, leashRespawn: 1,
-  retarget: 0.25, touchR: 18, touchEvery: 0.5, touchMult: 0.6, touchMax: 3, spread: 18
+  retarget: 0.25, touchR: 18, touchEvery: 0.5, touchMult: 0.6, touchMax: 3, spread: 18,
+  post: 62, throwRange: 220,
+  bone: { speed: 280, life: 0.9, spin: 720, scale: 1.3, legionPierce: 3, legionScale: 1.8 }
 };
 // Evolución "Legión de la CRA": no caducan, son más grandes y el golpe hace daño en área.
 const LEGION = { scale: 1.15, splashR: 42, splashMult: 0.6 };
@@ -82,8 +88,9 @@ export function createSkeleton(scene, x, y, opts = {}) {
   }
   return {
     spr, x, y, scale,
-    hp: opts.hp || 40, maxHp: opts.hp || 40,
-    t: 0, life: opts.life || 10,
+    hp: opts.hp || 25, maxHp: opts.hp || 25,
+    // × Duración (pasiva Convenio colectivo: st.durationMult), también los de Alzar caídos y ¡ASSEMBLE!.
+    t: 0, life: (opts.life || 10) * (scene.player?.getData('stats')?.durationMult || 1),
     target: null, retargetT: 0, hitT: 0.3, touchT: SKELETON.touchEvery,
     dir: 'down', flip: false, tint: opts.tint || null, flashT: 0
   };
@@ -95,7 +102,7 @@ export function breakSkeleton(scene, sk, quiet = false) {
   const y = feetY(sk);
   if (!quiet) {
     const depth = getWorldEntityDepth(bodyY(sk), 2);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 10; i++) {
       const bone = scene.add.rectangle(x + (Math.random() - 0.5) * 10, y - 20 - Math.random() * 16, 5 + Math.random() * 4, 2, 0xf5f5f4)
         .setRotation(Math.random() * Math.PI).setDepth(depth);
       const dx = (Math.random() - 0.5) * 40;
@@ -131,6 +138,7 @@ function animate(scene, sk, vx, vy) {
   }
 }
 
+// (Sin uso desde el 15/12/2026, cuando dejaron de pegar cuerpo a cuerpo: lanzan huesos, throwBone.)
 // Daño de un golpe al objetivo (y, con la Legión, a los que tenga alrededor). Con Placaje, lo empuja.
 function strike(scene, sk, target, dmg, enemies, splash, source, knock) {
   const opts = source ? { source } : undefined;
@@ -169,59 +177,78 @@ function strike(scene, sk, target, dmg, enemies, splash, source, knock) {
   scene.tweens.add({ targets: sk.spr, x: sk.spr.x + lean, duration: 70, yoyo: true });
 }
 
+// Lanza un hueso que gira hacia el objetivo (proyectil del jugador: systems/weapons.js → spawnPlayerProjectile).
+// Con Placaje (cfg.knock), el hueso empuja al enemigo al darle (combat.js → onProjectileHit). Con la Legión,
+// atraviesa varios enemigos y es más grande.
+function throwBone(scene, sk, target, cfg) {
+  const x = sk.spr.x;
+  const y = bodyY(sk) - 6;
+  const angle = Math.atan2(target.y - y, target.x - x);
+  const B = SKELETON.bone;
+  const proj = scene.spawnPlayerProjectile('bone_proj', angle, B.speed, getWorldEntityDepth(y, 30), cfg.damage,
+    cfg.legion ? B.legionPierce : 1, B.life * 1000, { x, y, scale: cfg.legion ? B.legionScale : B.scale, source: cfg.source });
+  if (proj?.body) proj.body.setAngularVelocity(B.spin);
+  const d = proj?.getData('proj');
+  if (d) d.knock = cfg.knock || 0;
+  AudioSys.batonSwing();
+}
+
 // Un frame de un esqueleto. cfg: { damage, hitRate, speed, splash, noExpire, source, knock, blast }.
 // Devuelve false cuando se ha roto (vida, duración o correa): quien lo lleva lo quita.
 export function updateSkeleton(scene, sk, dt, rate, enemies, cfg, others) {
   const p = scene.player;
   const spr = sk.spr;
   sk.t += dt;
+  sk.noExpire = Boolean(cfg.noExpire); // para la barra (drawSkeletonBars)
   if (!cfg.noExpire && sk.t >= sk.life) return 'expired';
   if (sk.hp <= 0) return 'killed';
   const cy = bodyY(sk);
   if (Phaser.Math.Distance.Between(p.x, p.y, spr.x, cy) > SKELETON.leash) return 'leash';
 
-  // Objetivo: el enemigo más cercano a él que no esté demasiado lejos del jugador.
+  // Objetivo: el enemigo más cercano a él (a tiro de hueso) que no esté demasiado lejos del jugador.
   sk.retargetT -= dt;
   const tgtData = sk.target && sk.target.active ? sk.target.getData('enemy') : null;
   if (!tgtData || tgtData.hp <= 0) sk.target = null;
   if (!sk.target || sk.retargetT <= 0) {
     sk.retargetT = SKELETON.retarget;
-    const { targets } = scene.findNearestEnemies(enemies, 1, SKELETON.seek, spr.x, cy);
+    const { targets } = scene.findNearestEnemies(enemies, 1, SKELETON.throwRange, spr.x, cy);
     const t = targets[0];
     sk.target = t && Phaser.Math.Distance.Between(p.x, p.y, t.x, t.y) <= SKELETON.guard ? t : null;
   }
 
+  // 15/12/2026: ya no van andando hasta el enemigo (las otras armas lo mataban antes de que llegaran y se
+  // pasaban el rato paseando): se quedan en su sitio alrededor del jugador y LANZAN HUESOS.
+  // Su sitio: a SKELETON.post px del jugador, en su ángulo (cada uno el suyo), que gira despacio.
+  if (sk.postAngle == null) sk.postAngle = Math.random() * Math.PI * 2;
+  sk.postAngle += dt * 0.35;
+  const goalX = p.x + Math.cos(sk.postAngle) * SKELETON.post;
+  const goalY = p.y + Math.sin(sk.postAngle) * SKELETON.post * 0.7;
   let vx = 0;
   let vy = 0;
   const speed = cfg.speed || 110;
+  {
+    const dx = goalX - spr.x;
+    const dy = goalY - cy;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > 6) {
+      const k = Math.min(1, d / 40);
+      vx = (dx / d) * speed * 1.3 * k;
+      vy = (dy / d) * speed * 1.3 * k;
+    }
+  }
+  sk.hitT -= dt * rate;
   if (sk.target) {
     const t = sk.target;
-    const reach = SKELETON.reach + (t.body ? t.body.halfWidth : 10);
     const dx = t.x - spr.x;
     const dy = t.y - cy;
-    const d = Math.hypot(dx, dy) || 1;
-    if (d > reach) {
-      vx = (dx / d) * speed;
-      vy = (dy / d) * speed;
-    } else {
-      // Al alcance: mira al objetivo y pega.
+    // Mira al objetivo mientras lanza (si está casi quieto).
+    if (Math.abs(vx) + Math.abs(vy) < 30) {
       sk.dir = Math.abs(dx) > Math.abs(dy) ? 'side' : (dy < 0 ? 'up' : 'down');
       if (sk.dir === 'side') sk.flip = dx < 0;
     }
-    sk.hitT -= dt * rate;
-    if (d <= reach && sk.hitT <= 0) {
+    if (sk.hitT <= 0) {
       sk.hitT = cfg.hitRate || 0.8;
-      strike(scene, sk, t, cfg.damage, enemies, cfg.splash, cfg.source, cfg.knock || 0);
-    }
-  } else {
-    // Sin enemigos: vuelve junto al jugador.
-    const dx = p.x - spr.x;
-    const dy = p.y - cy;
-    const d = Math.hypot(dx, dy) || 1;
-    if (d > SKELETON.follow) {
-      const k = Math.min(1, (d - SKELETON.follow) / 30);
-      vx = (dx / d) * speed * 1.2 * k;
-      vy = (dy / d) * speed * 1.2 * k;
+      throwBone(scene, sk, t, cfg);
     }
   }
   // Se separan un poco entre ellos para no ir todos en el mismo sitio.
@@ -316,18 +343,28 @@ export function boneBlast(scene, sk, enemies, cfg) {
   scene.tweens.add({ targets: ring, scale: BLAST_R / 8, alpha: 0, duration: 260, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
 }
 
-// Barrita de vida encima de los esqueletos heridos (una sola capa de gráficos para todos).
+// Barritas encima de los esqueletos (una sola capa de gráficos para todos). 15/12/2026: la AZUL marca el
+// tiempo que le queda antes de deshacerse en huesos (siempre visible; con la Legión no caducan y no sale);
+// debajo, una rayita roja con su vida, solo si está herido.
 export function drawSkeletonBars(scene, list) {
   const g = scene._skeletonBars || (scene._skeletonBars = scene.add.graphics().setDepth(getWorldEntityDepth(0, 11800)));
   g.clear();
   list.forEach(sk => {
-    if (!sk || sk.hp >= sk.maxHp) return;
-    const k = Math.max(0, sk.hp / sk.maxHp);
+    if (!sk || !sk.spr || !sk.spr.scene) return;
     const w = 18;
-    const x = sk.spr.x - w / 2;
-    const y = feetY(sk) - 48 * sk.scale - 5;
-    g.fillStyle(0x020617, 0.85).fillRect(x - 1, y - 1, w + 2, 4);
-    g.fillStyle(k > 0.5 ? 0xa78bfa : k > 0.25 ? 0xfacc15 : 0xef4444, 1).fillRect(x, y, Math.round(w * k), 2);
+    const x = Math.round(sk.spr.x - w / 2);
+    let y = Math.round(feetY(sk) - 48 * sk.scale - 5);
+    if (!sk.noExpire) {
+      const k = Math.max(0, 1 - sk.t / sk.life);
+      g.fillStyle(0x020617, 0.85).fillRect(x - 1, y - 1, w + 2, 4);
+      g.fillStyle(k > 0.25 ? 0x38bdf8 : 0x7dd3fc, 1).fillRect(x, y, Math.round(w * k), 2);
+      y += 4;
+    }
+    if (sk.hp < sk.maxHp) {
+      const k = Math.max(0, sk.hp / sk.maxHp);
+      g.fillStyle(0x020617, 0.85).fillRect(x - 1, y - 1, w + 2, 3);
+      g.fillStyle(0xef4444, 1).fillRect(x, y, Math.round(w * k), 1);
+    }
   });
 }
 
@@ -372,7 +409,8 @@ export const SKELETONS_WEAPON = {
   icon: ICON,
 
   initStats: () => ({
-    skeletons: { enabled: false, count: 1, damage: 12, hitRate: 0.8, hp: 40, life: 10, respawn: 3, speed: 110, knock: 0, blast: 0 }
+    // hp 25 (antes 40, 15/12/2026): ya no van cuerpo a cuerpo, lanzan huesos desde cerca del jugador.
+    skeletons: { enabled: false, count: 1, damage: 12, hitRate: 0.8, hp: 25, life: 10, respawn: 3, speed: 110, knock: 0, blast: 0 }
   }),
   isActive: (p) => Boolean(p.skeletons?.enabled),
   // Inventario (tienda, data/shop.js → perm_amount): +n proyectiles/unidades al activarse el arma.
@@ -385,7 +423,7 @@ export const SKELETONS_WEAPON = {
       maxLevel: 1,
       icon: ICON,
       title: 'Esqueletos',
-      desc: 'Invoca un operador esqueleto que va a por el enemigo más cercano y le pega. Si lo rompen, se levanta otro',
+      desc: 'Invoca un operador esqueleto que se queda a tu lado y lanza huesos al enemigo más cercano. Al acabar su turno se deshace y se levanta otro',
       requires: (p) => !p.skeletons?.enabled,
       apply: (p) => { p.skeletons.enabled = true; }
     },
@@ -403,8 +441,8 @@ export const SKELETONS_WEAPON = {
       id: 'skeletons_dmg',
       maxLevel: 3,
       icon: ICON,
-      title: 'Puños de hueso',
-      desc: '+4 de daño por golpe de los esqueletos',
+      title: 'Huesos afilados',
+      desc: '+4 de daño por hueso de los esqueletos',
       requires: (p) => Boolean(p.skeletons?.enabled),
       apply: (p) => { p.skeletons.damage = (p.skeletons.damage || 12) + 4; }
     },
@@ -421,8 +459,9 @@ export const SKELETONS_WEAPON = {
       id: 'skeletons_rate',
       maxLevel: 3,
       icon: ICON,
-      title: 'Horas extra',
-      desc: 'Los esqueletos pegan más rápido (−0,1 s entre golpes) y andan un poco más deprisa',
+      // (Antes 'Horas extra': se confundía con el modo Horas extra de los turnos.)
+      title: 'Lanzamiento rápido',
+      desc: 'Los esqueletos lanzan huesos más rápido (−0,1 s entre huesos) y se mueven un poco más deprisa',
       requires: (p) => Boolean(p.skeletons?.enabled),
       apply: (p) => {
         p.skeletons.hitRate = Math.max(0.4, Number(((p.skeletons.hitRate || 0.8) - 0.1).toFixed(2)));
@@ -443,7 +482,7 @@ export const SKELETONS_WEAPON = {
       maxLevel: 2,
       icon: ICON,
       title: 'Placaje',
-      desc: 'Los golpes de los esqueletos empujan al enemigo hacia atrás (los jefes no se mueven)',
+      desc: 'Los huesos de los esqueletos empujan al enemigo hacia atrás (los jefes no se mueven)',
       requires: (p) => Boolean(p.skeletons?.enabled),
       apply: (p) => { p.skeletons.knock = Math.min(2, (p.skeletons.knock || 0) + 1); }
     },

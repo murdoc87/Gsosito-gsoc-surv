@@ -3,16 +3,16 @@
 // La lógica (estadísticas, comprobación, recompensas y guardado) está en js/achievements.js
 // y la lista editable, en data/achievements.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=206';
-import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=206';
-import { CHARACTERS, LOCKED_PORTRAIT } from '../../data/characters.js?v=206';
+import { AudioSys } from '../../audio.js?v=219';
+import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=219';
+import { CHARACTERS, LOCKED_PORTRAIT, CHARACTER_SHEET, getCharacterStatBars, getCharacterTraits } from '../../data/characters.js?v=219';
 import {
   tickRun, track, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
   isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter,
   isAchievementUnlocked, claimAchievement, claimAllAchievements, getClaimableAchievements, refreshAchievementBadge
-} from '../../achievements.js?v=206';
-import { loadMeta } from '../../meta.js?v=206';
-import { isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=206';
+} from '../../achievements.js?v=219';
+import { loadMeta } from '../../meta.js?v=219';
+import { isWeaponOwned, isWeaponMaxed, WEAPON_BY_ID } from '../../weapons/index.js?v=219';
 
 // 3.000 en vez de 3000 (toLocaleString('es-ES') no pone el punto en números de 4 cifras).
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
@@ -230,12 +230,16 @@ export const AchievementMethods = {
   },
 
   // ---------------------------------------------------------------------------
-  // MENÚ DE PERSONAJES (generado desde data/characters.js)
-  // Estados: bloqueado (silueta + logro que lo desbloquea) · desbloqueado pero aún no jugable ·
-  // contratar (dos toques: "CONTRATAR" → "¿CONFIRMAR?") · elegir / activo.
+  // MENÚ DE PERSONAJES (generado desde data/characters.js), estilo "elige luchador" (15/12/2026):
+  //   · Izquierda: rejilla de retratos. Tocar uno lo muestra a la derecha (no lo elige todavía).
+  //   · Derecha: ficha con el personaje animado andando (dibujado desde su hoja de Phaser), su arma,
+  //     barras de estadísticas, rasgos (growth, habilidades, bonos) y el botón ELEGIR / CONTRATAR.
+  // Estados: bloqueado (silueta + logro) · desbloqueado pero aún no jugable · contratar (dos toques:
+  // "CONTRATAR" → "¿CONFIRMAR?") · elegir / activo.
   // ---------------------------------------------------------------------------
   renderCharactersModal() {
     const list = document.getElementById('characters-list');
+    const detail = document.getElementById('char-detail');
     if (!list) return;
     const balanceEl = document.getElementById('characters-chapas-val');
     const chapas = loadMeta().chapas;
@@ -246,83 +250,168 @@ export const AchievementMethods = {
         ? 'Desbloquea nuevos operadores consiguiendo logros de la Bitácora del Operador (🏆 en el menú principal) y contrátalos con chatarra.'
         : 'Más operadores próximamente.';
     }
-
     const selected = getSelectedCharacter();
-    const view = getAchievementView();
+    if (!this._charPreviewId || !CHARACTERS.some(c => c.id === this._charPreviewId)) this._charPreviewId = selected;
+
+    // Rejilla de retratos
     list.innerHTML = '';
     CHARACTERS.forEach(c => {
       const unlocked = isCharacterUnlocked(c.id);
       const available = isCharacterAvailable(c.id);
-      const needsHire = unlocked && !available;
-      const confirming = this._hireConfirmId === c.id;
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `char-card${unlocked ? '' : ' is-locked'}${c.id === selected ? ' is-selected' : ''}`;
-
-      let badge;
-      if (!unlocked) {
-        const req = view.find(v => v.ach.id === c.unlockedBy);
-        const reqName = req ? (req.hiddenLocked ? '???' : req.ach.name) : c.unlockedBy;
-        badge = isAchievementUnlocked(c.unlockedBy)
-          ? '<span class="char-badge is-hire">🎁 Recógelo en la Bitácora</span>'
-          : `<span class="char-badge is-locked">🔒 Logro: ${reqName}</span>`;
-      } else if (!c.playable) {
-        const price = needsHire ? ` · ${c.cost} 🪙` : '';
-        badge = `<span class="char-badge is-soon">DESBLOQUEADO${price} · PRÓXIMAMENTE</span>`;
-      } else if (needsHire) {
-        const affordable = chapas >= c.cost;
-        badge = confirming
-          ? `<span class="char-badge is-confirm">¿CONFIRMAR? ${c.cost} 🪙</span>`
-          : `<span class="char-badge is-hire${affordable ? '' : ' is-poor'}">CONTRATAR · ${c.cost} 🪙</span>`;
-      } else if (c.id === selected) {
-        badge = '<span class="char-badge is-active">ACTIVO</span>';
-      } else {
-        badge = '<span class="char-badge">ELEGIR</span>';
-      }
-
-      card.innerHTML = `
-        <img class="char-portrait" src="${available ? c.portrait : LOCKED_PORTRAIT}" alt="" width="48" height="48">
-        <div class="char-info">
-          <div class="char-name">${unlocked ? `${c.name.toUpperCase()} · ${c.title.toUpperCase()}` : '??? · PERSONAJE BLOQUEADO'}</div>
-          <div class="char-desc">${unlocked ? highlightCharDesc(c.desc) : 'Consigue su logro para desbloquearlo.'}</div>
-        </div>
-        ${badge}
-      `;
-      card.onclick = (e) => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = `char-tile${unlocked ? '' : ' is-locked'}${unlocked && !available ? ' is-unhired' : ''}${!c.playable ? ' is-soon' : ''}${c.id === selected ? ' is-selected' : ''}${c.id === this._charPreviewId ? ' is-preview' : ''}`;
+      tile.setAttribute('aria-label', unlocked ? c.name : 'Personaje bloqueado');
+      const img = unlocked || c.portrait ? (c.portrait || LOCKED_PORTRAIT) : LOCKED_PORTRAIT;
+      tile.innerHTML = `
+        <img src="${img}" alt="" width="48" height="48">
+        ${unlocked ? '' : '<span class="char-tile-lock">🔒</span>'}
+        ${c.id === selected ? '<span class="char-tile-active">✔</span>' : ''}
+        <span class="char-tile-name">${unlocked ? c.name : '???'}</span>`;
+      tile.onclick = (e) => {
         e.stopPropagation();
-        if (!unlocked || !c.playable) return;
-        if (needsHire) {
-          if (!confirming) {
-            // Primer toque: pide confirmación (un toque accidental no gasta chatarra).
-            this._hireConfirmId = c.id;
-            AudioSys.pickup();
-            this.renderCharactersModal();
-            return;
-          }
-          this._hireConfirmId = null;
-          const res = hireCharacter(c.id);
-          if (res.ok) {
-            AudioSys.chestPickup();
-            selectCharacter(c.id);
-            this.renderCharactersModal();
-          } else {
-            this.renderCharactersModal();
-            const again = list.children[CHARACTERS.indexOf(c)];
-            if (again && res.reason === 'no_chapas') {
-              const b = again.querySelector('.char-badge');
-              if (b) b.textContent = 'CHATARRA INSUFICIENTE';
-              again.classList.add('shake');
-            }
-          }
+        AudioSys.pickup();
+        this._hireConfirmId = null;
+        this._charPreviewId = c.id;
+        this.renderCharactersModal();
+      };
+      list.appendChild(tile);
+    });
+
+    if (detail) this.renderCharacterDetail(detail, CHARACTERS.find(c => c.id === this._charPreviewId), chapas, selected);
+  },
+
+  // Ficha de la derecha.
+  renderCharacterDetail(detail, c, chapas, selected) {
+    if (!c) { detail.innerHTML = ''; return; }
+    const unlocked = isCharacterUnlocked(c.id);
+    const available = isCharacterAvailable(c.id);
+    const needsHire = unlocked && !available;
+    const confirming = this._hireConfirmId === c.id;
+    const view = getAchievementView();
+
+    // Botón de acción
+    let action;
+    let actionCls = '';
+    if (!unlocked) {
+      const req = view.find(v => v.ach.id === c.unlockedBy);
+      const reqName = req ? (req.hiddenLocked ? '???' : req.ach.name) : c.unlockedBy;
+      action = isAchievementUnlocked(c.unlockedBy) ? '🎁 Recógelo en la Bitácora' : `🔒 Logro: ${reqName}`;
+      actionCls = 'is-locked';
+    } else if (!c.playable) {
+      action = 'PRÓXIMAMENTE';
+      actionCls = 'is-locked';
+    } else if (needsHire) {
+      action = confirming ? `¿CONFIRMAR? · ${c.cost} ⚙️` : `CONTRATAR · ${c.cost} ⚙️`;
+      actionCls = confirming ? 'is-confirm' : (chapas >= c.cost ? 'is-hire' : 'is-hire is-poor');
+    } else if (c.id === selected) {
+      action = '✔ ACTIVO';
+      actionCls = 'is-active';
+    } else {
+      action = 'ELEGIR';
+    }
+
+    const weapon = WEAPON_BY_ID.get(c.startingWeapon);
+    const weaponIco = weapon ? (weapon.iconImage ? `<img src="${weapon.iconImage}" alt="" width="16" height="16">` : weapon.icon) : '❔';
+    const stats = getCharacterStatBars(c);
+    const bars = stats.map(s => `
+      <div class="cd-stat"><span class="cd-stat-name">${s.label}</span>
+        <span class="cd-bar">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= s.bars ? 'on' : ''}${i <= s.bars && s.bars > 3 ? ' up' : ''}${i <= s.bars && s.bars < 3 ? ' down' : ''}"></i>`).join('')}</span>
+      </div>`).join('');
+    const traits = getCharacterTraits(c).map(t => `<li><span class="cd-trait-ico">${t.icon}</span><span>${t.text}</span></li>`).join('');
+
+    detail.innerHTML = `
+      <div class="cd-stage">
+        <canvas id="char-preview-canvas" width="96" height="144" class="${unlocked ? '' : 'is-silhouette'}"></canvas>
+      </div>
+      <div class="cd-info">
+        <div class="cd-name">${unlocked ? c.name.toUpperCase() : '???'}</div>
+        <div class="cd-title">${unlocked ? c.title : 'Personaje bloqueado'}</div>
+        ${unlocked ? `<div class="cd-weapon"><span class="cd-weapon-ico">${weaponIco}</span><span>Arma inicial: <strong>${weapon ? weapon.name : '—'}</strong></span></div>` : ''}
+        ${unlocked ? `<div class="cd-stats">${bars}</div>` : ''}
+        ${unlocked ? `<ul class="cd-traits">${traits}</ul>` : '<p class="cd-locked-txt">Consigue su logro para desbloquearlo.</p>'}
+        <button type="button" class="cd-action ${actionCls}" id="char-action-btn">${action}</button>
+      </div>`;
+
+    const btn = document.getElementById('char-action-btn');
+    if (btn) btn.onclick = (e) => {
+      e.stopPropagation();
+      if (!unlocked || !c.playable) return;
+      if (needsHire) {
+        if (!confirming) {
+          // Primer toque: pide confirmación (un toque accidental no gasta chatarra).
+          this._hireConfirmId = c.id;
+          AudioSys.pickup();
+          this.renderCharactersModal();
           return;
         }
         this._hireConfirmId = null;
-        if (selectCharacter(c.id)) {
-          AudioSys.pickup();
+        const res = hireCharacter(c.id);
+        if (res.ok) {
+          AudioSys.chestPickup();
+          selectCharacter(c.id);
           this.renderCharactersModal();
+        } else {
+          this.renderCharactersModal();
+          const again = document.getElementById('char-action-btn');
+          if (again && res.reason === 'no_chapas') {
+            again.textContent = 'CHATARRA INSUFICIENTE';
+            again.classList.add('shake');
+          }
         }
-      };
-      list.appendChild(card);
-    });
+        return;
+      }
+      this._hireConfirmId = null;
+      if (selectCharacter(c.id)) {
+        AudioSys.chestPickup();
+        this.renderCharactersModal();
+      }
+    };
+
+    this.startCharacterPreview(c, unlocked);
+  },
+
+  // Dibujo animado del personaje en la ficha: anda de frente, de lado y de espaldas (cambia cada 2,5 s),
+  // con los fotogramas de su hoja (SurvivorScene.registerCharacterSheets). Se para al cerrar el menú.
+  startCharacterPreview(c, unlocked) {
+    const canvas = document.getElementById('char-preview-canvas');
+    if (!canvas) return;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const key = c.sprites?.key;
+    const texKey = key ? `${key}_sheet` : null;
+    const src = texKey && this.hasValidTexture(texKey) ? this.textures.get(texKey).getSourceImage() : null;
+    const S = CHARACTER_SHEET;
+    const dirs = ['down', 'side', 'up'];
+    const framesOf = (dir) => {
+      const a = key && this.anims.get(`${key}_${dir}`);
+      return a ? a.frames.map(f => Number(f.textureFrame)) : [0];
+    };
+    const token = (this._charAnimToken = (this._charAnimToken || 0) + 1);
+    const start = performance.now();
+    const draw = (now) => {
+      if (token !== this._charAnimToken || !canvas.isConnected) return;
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      if (src) {
+        const t = (now - start) / 1000;
+        const dir = dirs[Math.floor(t / 2.5) % dirs.length];
+        const frames = framesOf(dir);
+        const rate = S.rate[dir] || 5;
+        const idx = frames[Math.floor(t * rate) % frames.length] || 0;
+        const sx = (idx % S.cols) * S.cellW;
+        const sy = Math.floor(idx / S.cols) * S.cellH;
+        g.drawImage(src, sx, sy, S.cellW, S.cellH, 0, 0, canvas.width, canvas.height);
+      } else if (c.portrait) {
+        // Sin hoja de sprites (personaje sin arte): su retrato.
+        if (!this._charPortraitImg || this._charPortraitImg.dataset.src !== c.portrait) {
+          this._charPortraitImg = new Image();
+          this._charPortraitImg.dataset.src = c.portrait;
+          this._charPortraitImg.src = c.portrait;
+        }
+        if (this._charPortraitImg.complete) g.drawImage(this._charPortraitImg, 0, 24, 96, 96);
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
   }
 };

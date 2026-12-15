@@ -1,20 +1,20 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=206';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=206';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=206';
-import { checkOrientation } from '../../orientation.js?v=206';
-import { formatTime, getWorldEntityDepth } from '../../utils.js?v=206';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=206';
-import { getShift } from '../../data/shifts/index.js?v=206';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=206';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=206';
-import { clearPunchFists } from '../../weapons/punch.js?v=206';
-import { clearPciFlames } from '../../weapons/pci.js?v=206';
-import { clearTurrets } from '../../weapons/turret.js?v=206';
-import { clearStaticCharge } from '../../weapons/tamper.js?v=206';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=206';
+import { AudioSys } from '../../audio.js?v=219';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=219';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=219';
+import { checkOrientation } from '../../orientation.js?v=219';
+import { formatTime, getWorldEntityDepth } from '../../utils.js?v=219';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=219';
+import { getShift } from '../../data/shifts/index.js?v=219';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=219';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=219';
+import { clearPunchFists } from '../../weapons/punch.js?v=219';
+import { clearPciFlames } from '../../weapons/pci.js?v=219';
+import { clearTurrets } from '../../weapons/turret.js?v=219';
+import { clearStaticCharge } from '../../weapons/tamper.js?v=219';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=219';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -57,6 +57,7 @@ export const RunMethods = {
     this.physics.pause();
     this.resetJoystick();
     if (pauseScreen) pauseScreen.classList.remove('hidden');
+    this.renderPauseInfo(); // equipo y estadísticas a los lados (systems/ui.js)
     this.updatePauseButtonVisibility();
   },
 
@@ -83,6 +84,13 @@ export const RunMethods = {
   // portal, sala CRA, puerta, modales y fuegos artificiales) y deja el mundo exterior visible.
   clearRunEntities() {
     this.clearFloatingLabels();
+    this.clearDeathFx(); // píxeles de las muertes y sangre (systems/deathFx.js)
+    this.clearContactDrain(); // daño por contacto (systems/contactDrain.js)
+    this.clearDeodorant(); // burbuja del Desodorante (systems/deodorant.js)
+    this.clearBreakables?.(); // objetos rompibles del mapa (systems/breakables.js)
+    this.hideOvertimeNotice?.();
+    this._playerFlashing = false;
+    if (this.player) { this.player.clearTint(); this.player.setAlpha(1); }
     this.clearRunReport();
     this.clearInspectorEffects();
     this.clearMapEventVisuals();
@@ -120,6 +128,8 @@ export const RunMethods = {
     if (this.voceoGraphics) this.voceoGraphics.clear();
     if (this.batonGraphics) this.batonGraphics.clear();
     if (this.batonShockGraphics) this.batonShockGraphics.clear();
+    if (this.parryGfx) this.parryGfx.clear(); // anillo dorado del parry (Sexto Sentido, weapons/baton.js)
+    this.removeEvoChoiceKeys(); // teclas 1-4 de "Elige tu evolución" (levelup.js)
     if (this.goldenGlowGraphics) this.goldenGlowGraphics.clear();
     if (this._gemFxGfx) this._gemFxGfx.clear(); // halos de las gemas de XP (combat.js → drawGemFx)
 
@@ -128,6 +138,8 @@ export const RunMethods = {
 
     this.hideHordeBanner();
     this.hideBossWarning();
+    this.endHitStop(); // cámara lenta del parry (Sexto Sentido)
+    if (this._parryText) this._parryText.setVisible(false);
     this.clearFrenzyVisuals();
     if (this.assembleLabel) this.assembleLabel.setVisible(false); // texto ¡ASSEMBLE! (systems/assemble.js)
     this.clearStandStillVisuals();
@@ -137,6 +149,9 @@ export const RunMethods = {
 
   // Valores iniciales de todos los contadores y banderas de una partida.
   resetRunState() {
+    // Número de partida: los delayedCall que deben morir con su partida lo comprueban (p. ej. los
+    // fuegos de victoria: si se reinicia enseguida, no salen en la partida nueva).
+    this.runId = (this.runId || 0) + 1;
     this.elapsedTime = 0;
     this.score = 0;
     this.kills = 0;
@@ -149,7 +164,7 @@ export const RunMethods = {
     this.bossSpawnCount = 0;
     this.facingAngle = Math.PI / 2; // mirando hacia abajo (como el sprite inicial)
     // Guion del turno (oleadas, línea de tiempo, eventos aleatorios, portal): js/data/shifts/.
-    this.shift = getShift(this.currentLevelId);
+    this.shift = getShift(this.currentLevelId, Boolean(this.currentOvertime)); // Horas extra: data/shifts/index.js
     this.timelineIndex = 0;      // siguiente evento fijo de shift.timeline
     this.finalBossSpawned = false;
     this.doorCall = null;        // "la puerta roja te está llamando" (releaseFinalBoss)
@@ -157,6 +172,7 @@ export const RunMethods = {
     this.spawnTimer = 0;
     this.nextGoldenTime = null;
     this.goldenAliveCount = 0;
+    this.eliteAliveCount = 0; // élites morados vivos (data/enemies.js → ELITE)
     this.forceNextGolden = false;
     this.lastHitBossSprite = null;
     this.pendingLevelUps = 0;
@@ -210,6 +226,10 @@ export const RunMethods = {
     removeDomElement('fusion-evolution-modal');
     removeDomElement('corrupt-reward-modal');
     removeDomElement('victory-screen-modal');
+    this.removeEvoChoiceKeys(); // teclas 1-4 de "Elige tu evolución" (levelup.js)
+    // Si muere a mitad de la descarga del esqueleto (shiftBosses.js), que no se quede invisible.
+    this.endSkeletonShock();
+    if (this.parryGfx) this.parryGfx.clear();
     this._currentTicketHasFireworks = false;
     this.inCraDimension = false;
     this.gameState = finalState;
@@ -221,7 +241,9 @@ export const RunMethods = {
 
   // Suma la chatarra de la partida al guardado permanente y devuelve el total ganado.
   commitRunChapas() {
-    const earnedChapas = (this.runChapasCollected || 0) + (this.bonusChapasEarned || 0);
+    // Horas extra: toda la chatarra de la partida (premio de victoria incluido) × chapasMult.
+    const mult = this.shift?.overtime?.chapasMult || 1;
+    const earnedChapas = Math.round(((this.runChapasCollected || 0) + (this.bonusChapasEarned || 0)) * mult);
     const meta = loadMeta();
     meta.chapas += earnedChapas;
     saveMeta(meta);
@@ -232,7 +254,11 @@ export const RunMethods = {
   // Empieza (o reinicia) una partida. Sin levelId se repite el turno que se estaba jugando:
   // así "Reiniciar partida" (opciones), "Jugar de nuevo" (fin de turno) y el de victoria
   // reinician el mismo nivel.
-  startGame(levelId = null) {
+  // opts.overtime: modo Horas extra (data/shifts/index.js → OVERTIME). Sin levelId (reiniciar, jugar de nuevo)
+  // se repite también el modo; al elegir turno en el menú se indica siempre.
+  startGame(levelId = null, opts = {}) {
+    if (levelId) this.currentOvertime = Boolean(opts.overtime);
+    else if (opts.overtime != null) this.currentOvertime = Boolean(opts.overtime);
     this.currentLevelId = levelId || this.currentLevelId || DEFAULT_LEVEL_ID;
     AudioSys.init();
     // La música del menú se desvanece y entra la del turno (data/levels.js → music), si tiene.
@@ -241,6 +267,7 @@ export const RunMethods = {
       screen.orientation.lock('landscape').catch(() => {});
     }
 
+    this.flushBossArt(); // poses de los jefes que aún no se hayan preparado (SurvivorScene.createAnimations)
     this.clearRunEntities();
     this.resetRunState();
     const runMeta = loadMeta();
@@ -249,7 +276,8 @@ export const RunMethods = {
     startRun(activeLevels, false); // estadísticas de logros de este turno
     // Nóminas: ticket de partida del servidor (null sin sesión: la partida no cuenta) y con qué se
     // juega: personaje y si lleva alguna mejora de la expendedora activa.
-    this.cloudRunTicket = startCloudRun(this.currentLevelId);
+    // Horas extra no va a las Nóminas (de momento la clasificación no distingue el modo y se mezclaría).
+    this.cloudRunTicket = this.currentOvertime ? null : startCloudRun(this.currentLevelId);
     this.payrollRunInfo = {
       characterId: getSelectedCharacter(),
       shopOn: getTotalPurchases(activeLevels) > 0
@@ -275,6 +303,8 @@ export const RunMethods = {
     this.gameState = 'PLAYING';
     this.updatePauseButtonVisibility();
     checkOrientation();
+    // Horas extra: aviso discreto bajo el reloj (y el relojito al lado del tiempo: systems/hud.js).
+    if (this.currentOvertime) this.showOvertimeNotice();
   },
 
   returnToMenu() {
@@ -321,7 +351,7 @@ export const RunMethods = {
     this.victoryFireworksTimer = 0;
 
     const st = this.player.getData('stats');
-    track('run_end', { won: false, hpPct: 0, levelId: this.currentLevelId });
+    track('run_end', { won: false, hpPct: 0, levelId: this.currentLevelId, overtime: Boolean(this.currentOvertime) });
     this.checkAndNotifyAchievements();
     saveProgress();
     this.submitRunToPayroll(false);
@@ -346,11 +376,12 @@ export const RunMethods = {
     AudioSys.fusionUnlock();
 
     const st = this.player.getData('stats');
-    const clearBonusChapas = 30;
+    // Premio por completar el turno: según el turno (data/levels.js → victoryChapas).
+    const clearBonusChapas = getLevelById(this.currentLevelId).victoryChapas ?? 30;
     this.bonusChapasEarned = (this.bonusChapasEarned || 0) + clearBonusChapas;
     if (this.runReport) this.runReport.chapas.bonus += clearBonusChapas;
     // scrap: chatarra recogida (sin el premio de completar el turno): logro oculto "Pobre pero honrado".
-    track('run_end', { won: true, hpPct: Math.max(0, st.hp) / st.maxHp, levelId: this.currentLevelId, scrap: this.runChapasCollected || 0 });
+    track('run_end', { won: true, hpPct: Math.max(0, st.hp) / st.maxHp, levelId: this.currentLevelId, scrap: this.runChapasCollected || 0, overtime: Boolean(this.currentOvertime) });
     this.checkAndNotifyAchievements();
     saveProgress();
     this.submitRunToPayroll(true);
@@ -365,6 +396,7 @@ export const RunMethods = {
     victoryModal.innerHTML = `
       <div class="victory-card">
         <div class="victory-badge">🏆 ¡NIVEL COMPLETADO! 🏆</div>
+        ${this.currentOvertime ? '<div class="victory-overtime">⏱️ HORAS EXTRA · CHATARRA ×' + (this.shift?.overtime?.chapasMult || 1) + '</div>' : ''}
 
         <h2 class="victory-title">¡ENHORABUENA!</h2>
 
@@ -384,7 +416,7 @@ export const RunMethods = {
           <div>💀 Bajas: <strong style="color:#f87171;">${this.kills}</strong></div>
           <div>🎯 Puntos: <strong style="color:#c084fc;">${this.score}</strong></div>
           <div class="victory-total">
-            <span>⚙️ Chatarra total obtenida (+${clearBonusChapas} bonus):</span>
+            <span>⚙️ Chatarra total obtenida (+${Math.round(clearBonusChapas * (this.shift?.overtime?.chapasMult || 1))} bonus):</span>
             <strong style="color:#fde047;font-size:15px;">+${earnedChapas}</strong>
           </div>
         </div>

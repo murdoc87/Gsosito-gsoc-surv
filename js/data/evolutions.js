@@ -4,12 +4,12 @@
 // Receta: el arma a su nivel máximo (MAX_WEAPON_LEVEL) + la pasiva indicada (basta con tenerla).
 // Recetas de arma + arma (Rayo Omega Solar: Láser + Domo-Fish): requiresWeapons { arma: nivel } y
 // consumes [armas]: el arma consumida libera su hueco. (La Defensa la tuvo con el Tamper hasta el
-// 12/12/2026; ahora su EVO, Sexto Sentido, pide la pasiva Sentidos.)
+// 12/12/2026; ahora su EVO, la Porra de choque (antes Sexto Sentido), pide la pasiva Sentidos.)
 // La evolución se entrega SOLO en cofres: de jefe (Tolcrap), del Operador Corrupto y los que sueltan
 // los enemigos dorados cuando hay una evolución lista (ver combat.js / corruptOperator.js).
 // Una evolución por cofre. Con varias listas, el jugador elige cuál (11/12/2026; antes al azar):
 // systems/levelup.js → showEvolutionChoice. El cofre del Operador sigue dándola al azar.
-import { WEAPONS, isWeaponOwned, isWeaponMaxed, getWeaponLevel } from '../weapons/index.js?v=206';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed, getWeaponLevel } from '../weapons/index.js?v=219';
 
 export function isEvolved(stats, weaponId) {
   return Boolean(stats?.evolved?.[weaponId]);

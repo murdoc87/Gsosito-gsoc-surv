@@ -1,19 +1,21 @@
 // @ts-nocheck
 // Menús y modales HTML: opciones, tienda, pantalla completa, avisos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=206';
-import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=206';
-import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=206';
-import { LEVELS } from '../../data/levels.js?v=206';
-import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=206';
-import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked } from '../../achievements.js?v=206';
-import { ACHIEVEMENTS } from '../../data/achievements.js?v=206';
-import { hideCloudModals } from '../../cloud/cloudUi.js?v=206';
-import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=206';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=206';
-import { CHARACTERS } from '../../data/characters.js?v=206';
-import { isInstallAvailable } from '../../install.js?v=206';
-import { FEEDBACK_URL } from '../../data/feedback.js?v=206';
+import { AudioSys } from '../../audio.js?v=219';
+import { SHOP_UPGRADES, getShopBonus } from '../../data/shop.js?v=219';
+import { levelupScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, upgradesModal, charactersModal, levelSelectModal, shopUpgradesList, hudPauseBtn } from '../../dom.js?v=219';
+import { LEVELS } from '../../data/levels.js?v=219';
+import { loadMeta, saveMeta, resetMeta, getUpgradeCost, getTotalPurchases, PURCHASE_SURCHARGE, refreshMenuChatarraUI } from '../../meta.js?v=219';
+import { resetProgress, invalidateShopSnapshot, isAchievementsEnabled, isLevelUnlocked, isLevelCleared, describeLevelRequirement, refreshAchievementBadge, isCharacterUnlocked, getSelectedCharacter } from '../../achievements.js?v=219';
+import { ACHIEVEMENTS } from '../../data/achievements.js?v=219';
+import { hideCloudModals } from '../../cloud/cloudUi.js?v=219';
+import { SHOP_WEAPONS, SHOP_WEAPON_SLOTS } from '../../data/weaponShop.js?v=219';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=219';
+import { CHARACTERS } from '../../data/characters.js?v=219';
+import { isInstallAvailable } from '../../install.js?v=219';
+import { FEEDBACK_URL } from '../../data/feedback.js?v=219';
+import { getWeaponSlotInfo, getPassiveSlotInfo, PASSIVE_UPGRADES } from '../../data/upgrades.js?v=219';
+import { formatTime } from '../../utils.js?v=219';
 
 // Textos del modal de confirmación según lo que se va a borrar.
 // Mensaje en Opciones tras borrar, según lo que se haya marcado (ventana #confirm-reset-modal).
@@ -42,6 +44,8 @@ export const UiMethods = {
     if (confirmResetModal) confirmResetModal.classList.add('hidden');
     if (optionsModal) optionsModal.classList.add('hidden');
     if (charactersModal) charactersModal.classList.add('hidden');
+    this._charsFromLevelSelect = false;
+    this._charAnimToken = (this._charAnimToken || 0) + 1;
     const achievementsModal = document.getElementById('achievements-modal');
     if (achievementsModal) achievementsModal.classList.add('hidden');
     if (levelSelectModal) levelSelectModal.classList.add('hidden');
@@ -272,9 +276,7 @@ export const UiMethods = {
     if (charactersBtn) {
       charactersBtn.onclick = (e) => {
         e.stopPropagation();
-        this._hireConfirmId = null;
-        this.renderCharactersModal();
-        if (charactersModal) charactersModal.classList.remove('hidden');
+        this.openCharactersModal(false);
       };
     }
 
@@ -319,7 +321,7 @@ export const UiMethods = {
     if (closeCharactersBtn) {
       closeCharactersBtn.onclick = (e) => {
         e.stopPropagation();
-        if (charactersModal) charactersModal.classList.add('hidden');
+        this.closeCharactersModal();
       };
     }
 
@@ -483,6 +485,104 @@ export const UiMethods = {
     }
   },
 
+  // PAUSA (15/12/2026): a la izquierda el equipo (armas y pasivas con su nivel) y a la derecha las
+  // estadísticas de la partida. Se rellena al pausar (systems/run.js → pauseGame).
+  renderPauseInfo() {
+    const left = document.getElementById('pause-info-left');
+    const right = document.getElementById('pause-info-right');
+    const st = this.player?.getData('stats');
+    if (!left || !right || !st) return;
+    const esc = (s) => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const row = (ico, name, val, cls = '') => `<div class="pi-row"><span class="pi-ico">${ico}</span><span class="pi-name">${esc(name)}</span><span class="pi-val ${cls}">${val}</span></div>`;
+    const pct = (v) => `+${Math.round(v * 100)} %`;
+
+    // --- Equipo ---
+    let html = '<h3>🧰 ARMAS</h3>';
+    const weapons = st.weaponOrder || [];
+    if (!weapons.length) html += '<div class="pi-empty">(ninguna)</div>';
+    weapons.forEach(id => {
+      const w = getWeaponSlotInfo(id, st);
+      const def = WEAPON_BY_ID.get(id);
+      const ico = w.iconKey && def?.iconImage ? `<img src="${def.iconImage}" alt="">` : w.icon;
+      const val = w.evolved ? '✨ EVO' : (w.maxed ? 'MAX' : `NV.${w.level}`);
+      html += row(ico, w.name, val, w.evolved ? 'pi-evo' : (w.maxed ? 'pi-max' : ''));
+    });
+    html += '<h3>🎒 PASIVAS</h3>';
+    const passives = st.passiveOrder || [];
+    if (!passives.length) html += '<div class="pi-empty">(ninguna)</div>';
+    passives.forEach(id => {
+      const p = getPassiveSlotInfo(id, st);
+      const max = PASSIVE_UPGRADES.find(u => u.id === id)?.maxLevel || 1;
+      const ico = p.iconColor ? `<span style="color:${p.iconColor}">${p.icon}</span>` : p.icon;
+      html += row(ico, p.name, p.maxed ? 'MAX' : `NV.${p.level}/${max}`, p.maxed ? 'pi-max' : '');
+    });
+    left.innerHTML = html;
+
+    // --- Estadísticas ---
+    const dmgMult = (st.globalDamageMult || 1) * (this._specialistMult || 1) * (st.frenzyTimer > 0 ? (st.frenzyDamageMult || 1) : 1);
+    let s = '<h3>📊 ESTADÍSTICAS</h3>';
+    s += row('❤️', 'Vida', `${Math.ceil(st.hp)} / ${st.maxHp}`);
+    s += row('💥', 'Daño', pct(dmgMult - 1));
+    s += row('☕', 'Cadencia', pct((st.globalFirerateMult || 1) - 1));
+    s += row('🎯', 'Crítico', `${Math.round((st.critChance || 0) * 100)} % · ×${st.critMult || 2}`);
+    s += row('🍀', 'Suerte', pct((st.luck || 1) - 1));
+    const red = Math.round((st.damageReduction || 0) * 100);
+    s += row('🛡️', 'Daño recibido', red > 0 ? `−${red} %` : '0 %');
+    s += row('👁️', 'Área', pct((st.areaMult || 1) - 1));
+    s += row('📜', 'Duración', pct((st.durationMult || 1) - 1));
+    s += row('🥾', 'Velocidad', `${Math.round(st.speed || 100)}`);
+    s += row('🧲', 'Recogida', `${Math.round(st.pickupRange || 0)} px`);
+    if (st.hpRegen > 0) s += row('➕', 'Regeneración', `${Number(st.hpRegen.toFixed(2))} PS/s`);
+    if (st.amountBonus > 0) s += row('📦', 'Proyectiles extra', `+${st.amountBonus}`);
+    if (st.deodorant?.max > 0) s += row('🧴', 'Desodorante', `${st.deodorant.charges} / ${st.deodorant.max}`);
+    if (st.revives > 0) s += row('💗', 'Resurrecciones', String(st.revives));
+    if (st.rerolls > 0) s += row('🔄', 'Re-tiradas', String(st.rerolls));
+    if (st.vetoes > 0) s += row('🚫', 'Vetos', String(st.vetoes));
+    s += '<h3>⏱️ PARTIDA</h3>';
+    s += row('⏱️', 'Tiempo', `${formatTime(this.elapsedTime || 0)} / ${formatTime(this.shift?.bossAt || 0)}`);
+    s += row('⭐', 'Nivel', String(st.level));
+    s += row('💀', 'Bajas', String(this.kills || 0));
+    s += row('⚙️', 'Chatarra', String((this.runChapasCollected || 0) + (this.bonusChapasEarned || 0)));
+    right.innerHTML = s;
+  },
+
+  // Selección de personaje (systems/achievements.js → renderCharactersModal). fromLevelSelect: se abrió desde
+  // la barra «OPERADOR» de «Elige tu turno»; al cerrarla se vuelve allí con el personaje nuevo.
+  openCharactersModal(fromLevelSelect) {
+    this._charsFromLevelSelect = Boolean(fromLevelSelect);
+    this._hireConfirmId = null;
+    this._charPreviewId = null; // la ficha empieza mostrando el elegido
+    if (fromLevelSelect && levelSelectModal) levelSelectModal.classList.add('hidden');
+    this.renderCharactersModal();
+    if (charactersModal) charactersModal.classList.remove('hidden');
+  },
+
+  closeCharactersModal() {
+    this._charAnimToken = (this._charAnimToken || 0) + 1; // para la animación de la ficha
+    if (charactersModal) charactersModal.classList.add('hidden');
+    if (this._charsFromLevelSelect) {
+      this._charsFromLevelSelect = false;
+      this.openLevelSelect();
+    }
+  },
+
+  // Barra «OPERADOR» de «Elige tu turno»: el personaje elegido; al tocarla se cambia.
+  renderLevelSelectOperator() {
+    const bar = document.getElementById('level-select-operator');
+    if (!bar) return;
+    const c = CHARACTERS.find(ch => ch.id === getSelectedCharacter()) || CHARACTERS[0];
+    bar.innerHTML = `<img class="level-operator-portrait" src="${c.portrait}" alt="">` +
+      `<span class="level-operator-text"><small>OPERADOR</small><strong>${c.name}</strong><em>${c.title || ''}</em></span>` +
+      '<span class="level-operator-change">🔄 CAMBIAR</span>';
+    bar.setAttribute('aria-label', `Personaje: ${c.name}. Tocar para cambiar`);
+    bar.onclick = (e) => {
+      e.stopPropagation();
+      AudioSys.init();
+      AudioSys.pickup();
+      this.openCharactersModal(true);
+    };
+  },
+
   // Selección de turno: una tarjeta por cada turno de data/levels.js. Los bloqueados no se pueden elegir.
   openLevelSelect() {
     if (!levelSelectModal) {
@@ -499,16 +599,29 @@ export const UiMethods = {
     if (!container) return;
     container.innerHTML = '';
     if (hint) hint.textContent = 'Elige un turno para empezar.';
+    // (Versión 210: había un interruptor general de Horas extra encima de las tarjetas; ahora cada turno
+    // tiene el suyo debajo de la tarjeta.)
+    document.getElementById('overtime-toggle')?.remove();
+    // Horas extra elegidas en cada turno (data/shifts/index.js → OVERTIME): { idTurno: true }.
+    if (!this.overtimeByLevel) this.overtimeByLevel = {};
+    this.renderLevelSelectOperator();
 
     LEVELS.forEach(level => {
       // Jugable = existe en el juego (available) y cumple su requisito (data/levels.js → unlockedBy).
       const unlocked = isLevelUnlocked(level);
       const playable = level.available && unlocked;
       const requirement = unlocked ? '' : describeLevelRequirement(level);
+      // Horas extra: se puede activar si el turno se ha completado alguna vez.
+      const cleared = playable && isLevelCleared(level.id);
+      if (!cleared) this.overtimeByLevel[level.id] = false;
+      const overtime = Boolean(this.overtimeByLevel[level.id]);
+
+      const slot = document.createElement('div');
+      slot.className = 'level-slot';
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `level-card${playable ? '' : ' is-locked'}`;
-      card.setAttribute('aria-label', playable ? level.name : `${level.name} (bloqueado)`);
+      card.className = `level-card${playable ? '' : ' is-locked'}${overtime ? ' is-overtime' : ''}`;
+      card.setAttribute('aria-label', playable ? `${level.name}${overtime ? ' (Horas extra)' : ''}` : `${level.name} (bloqueado)`);
 
       // Ilustración: degradado + icono de fondo, y encima la imagen si existe.
       const art = document.createElement('div');
@@ -563,12 +676,47 @@ export const UiMethods = {
           return;
         }
         if (levelSelectModal) levelSelectModal.classList.add('hidden');
-        this.startGame(level.id);
+        this.startGame(level.id, { overtime });
       };
       card.onmouseenter = () => {
-        if (hint) hint.textContent = playable ? `${level.name} · ${level.desc}` : lockedHint();
+        if (!hint) return;
+        if (!playable) hint.textContent = lockedHint();
+        else if (overtime) hint.textContent = `⏱️ ${level.name} en Horas extra: más corto, más rápido y más duro · chatarra ×2.`;
+        else hint.textContent = `${level.name} · ${level.desc}`;
       };
-      container.appendChild(card);
+      slot.appendChild(card);
+
+      // Botón de Horas extra debajo de la tarjeta (no en los turnos que aún no existen).
+      if (level.available) {
+        const ot = document.createElement('button');
+        ot.type = 'button';
+        ot.className = `overtime-btn${cleared ? '' : ' is-locked'}${overtime ? ' is-on' : ''}`;
+        ot.innerHTML = !cleared
+          ? '🔒 HORAS EXTRA'
+          : `⏱️ HORAS EXTRA: <strong>${overtime ? 'SÍ' : 'NO'}</strong>`;
+        ot.setAttribute('aria-pressed', String(overtime));
+        ot.onclick = (e) => {
+          e.stopPropagation();
+          AudioSys.init();
+          if (!cleared) {
+            ot.classList.remove('shake');
+            void ot.offsetWidth;
+            ot.classList.add('shake');
+            if (hint) hint.textContent = playable
+              ? `🔒 Completa el ${level.name} para desbloquear sus Horas extra.`
+              : lockedHint();
+            return;
+          }
+          this.overtimeByLevel[level.id] = !overtime;
+          this.renderLevelSelect();
+          const h = document.getElementById('level-select-hint');
+          if (h) h.textContent = !overtime
+            ? `⏱️ ${level.name} en Horas extra: más corto, más rápido y más duro · chatarra ×2.`
+            : `${level.name}: modo normal.`;
+        };
+        slot.appendChild(ot);
+      }
+      container.appendChild(slot);
     });
   },
 
@@ -624,7 +772,7 @@ export const UiMethods = {
     const iconHtml = (w, cls) => w.iconImage
       ? `<img class="${cls}" src="${w.iconImage}" alt="">`
       : `<span class="${cls} is-emoji">${w.icon}</span>`; // emoji: su tamaño va en style.css (.is-emoji)
-    const chapa = '<img src="img/Items/chapa.png" alt="" width="14" height="14" style="image-rendering:pixelated;">';
+    const chapa = '<img src="img/Items/chatarra.png" alt="" width="14" height="14" style="image-rendering:pixelated;">';
 
     list.innerHTML = '';
     items.forEach(sw => {
@@ -778,7 +926,7 @@ export const UiMethods = {
         <span class="vending-slot-icon">${upg.icon || '⚙️'}</span>
         <span class="vending-slot-name">${upg.name}</span>
         <span class="vending-slot-price${isMax ? ' is-max' : ''}">
-          ${isMax ? 'MÁX' : `<img src="img/Items/chapa.png" alt="" width="14" height="14" style="image-rendering:pixelated;">${cost}`}
+          ${isMax ? 'MÁX' : `<img src="img/Items/chatarra.png" alt="" width="14" height="14" style="image-rendering:pixelated;">${cost}`}
         </span>
       `;
 
@@ -831,7 +979,7 @@ export const UiMethods = {
           ${
             selIsMax
               ? '<span>MEJORA COMPLETADA</span>'
-              : `<img src="img/Items/chapa.png" alt="" width="20" height="20" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>${surchargePct > 0 ? `<small class="vending-surcharge">+${surchargePct} % por compras realizadas</small>` : ''}`
+              : `<img src="img/Items/chatarra.png" alt="" width="20" height="20" style="image-rendering:pixelated;"><span>COSTE: ${selCost} CHATARRA</span>${surchargePct > 0 ? `<small class="vending-surcharge">+${surchargePct} % por compras realizadas</small>` : ''}`
           }
         </div>
       </div>

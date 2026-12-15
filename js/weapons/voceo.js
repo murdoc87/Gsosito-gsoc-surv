@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Voceo: ondas de sonido alrededor del jugador que dañan y ralentizan.
 // Evolución: Megafonía de Intrusión (Voceo MAX + Veteranía): las ondas además empujan y curan.
-import { AudioSys } from '../audio.js?v=206';
-import { WORLD_BASE_DEPTH } from '../utils.js?v=206';
-import { getWeaponDamageMult } from './damage.js?v=206';
+import { AudioSys } from '../audio.js?v=219';
+import { WORLD_BASE_DEPTH } from '../utils.js?v=219';
+import { getWeaponDamageMult } from './damage.js?v=219';
 
 const ICON = '📢';
 
@@ -22,6 +22,7 @@ function fireVoceo(scene, st, enemies) {
   const px = scene.player.x;
   const py = scene.player.y;
   const dmg = Math.max(1, Math.round((vc.damage || 8) * getWeaponDamageMult(st, 'aura')));
+  scene.breakBreakablesInRadius?.(px, py, r); // objetos rompibles (systems/breakables.js)
   let hits = 0;
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
@@ -39,7 +40,8 @@ function fireVoceo(scene, st, enemies) {
     if (!enemy.active) continue;
     // Ralentización: 45 % (los jefes, ~25 %) durante un poco más que el intervalo entre pulsos.
     eData.slowMult = eData.isBoss ? 1 - (vc.slow || 0.45) * 0.55 : 1 - (vc.slow || 0.45);
-    eData.slowTimer = eData.isBoss ? 0.6 : 0.8;
+    // Duración (pasiva Convenio colectivo: st.durationMult) y Afonía (vc.slowTime) alargan la ralentización.
+    eData.slowTimer = (eData.isBoss ? 0.6 : 0.8 + (vc.slowTime || 0)) * (st.durationMult || 1);
     if (evolved && !eData.isBoss) {
       const dist = Math.sqrt(dsq) || 1;
       enemy.x += (dx / dist) * MEGAPHONE.push;
@@ -90,7 +92,7 @@ export const VOCEO = {
   icon: ICON,
 
   initStats: () => ({
-    voceo: { enabled: false, damage: 8, radius: 70, tick: 0.5, slow: 0.45, timer: 0, pulse: 0 } // slow: antes 0.6
+    voceo: { enabled: false, damage: 8, radius: 70, tick: 0.5, slow: 0.45, slowTime: 0, timer: 0, pulse: 0 } // slow: antes 0.6
   }),
   isActive: (p) => Boolean(p.voceo?.enabled),
 
@@ -125,6 +127,28 @@ export const VOCEO = {
       desc: '+11 de alcance a las ondas de Voceo',
       requires: (p) => Boolean(p.voceo?.enabled),
       apply: (p) => { p.voceo.radius = (p.voceo.radius || 70) + 11; }
+    },
+    {
+      // 16/12/2026: más mejoras entre las que elegir (al menos el doble de las 7 que hacen falta para el NV.8).
+      id: 'voceo_tick',
+      maxLevel: 3,
+      icon: ICON,
+      title: 'Eco',
+      desc: 'Las ondas de Voceo salen más seguidas (−0,05 s entre ondas)',
+      requires: (p) => Boolean(p.voceo?.enabled),
+      apply: (p) => { p.voceo.tick = Number(((p.voceo.tick || 0.5) - 0.05).toFixed(3)); }
+    },
+    {
+      id: 'voceo_slow',
+      maxLevel: 2,
+      icon: ICON,
+      title: 'Afonía',
+      desc: 'Las ondas frenan más (+7 %) y durante más tiempo (+0,2 s)',
+      requires: (p) => Boolean(p.voceo?.enabled),
+      apply: (p) => {
+        p.voceo.slow = Number(((p.voceo.slow || 0.45) + 0.07).toFixed(3));
+        p.voceo.slowTime = Number(((p.voceo.slowTime || 0) + 0.2).toFixed(3));
+      }
     }
   ],
 

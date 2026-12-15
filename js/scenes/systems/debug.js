@@ -8,14 +8,14 @@
 // sus evoluciones (luego G para el cofre). La lista está en DEBUG_ACTIONS: añade ahí las nuevas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
 
-import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=206';
-import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=206';
-import { isEvolved } from '../../data/evolutions.js?v=206';
-import { ENEMY_TYPES } from '../../data/enemies.js?v=206';
-import { TOLCRAP_VARIANTS } from './bosses.js?v=206';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=206';
-import { HORDES } from '../../data/hordes.js?v=206';
-import { getShiftToughness } from '../../data/shifts/index.js?v=206';
+import { WEAPONS, isWeaponOwned, isWeaponMaxed } from '../../weapons/index.js?v=219';
+import { UPGRADES, isUpgradeAvailable, applyUpgradePick, isPassiveOwned } from '../../data/upgrades.js?v=219';
+import { isEvolved } from '../../data/evolutions.js?v=219';
+import { ENEMY_TYPES } from '../../data/enemies.js?v=219';
+import { TOLCRAP_VARIANTS } from './bosses.js?v=219';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=219';
+import { HORDES } from '../../data/hordes.js?v=219';
+import { getShiftToughness } from '../../data/shifts/index.js?v=219';
 
 // Lo normal: solo jugando, fuera de la sala CRA y con el nivel sin terminar.
 const inRun = (s) => s.gameState === 'PLAYING' && !s.inCraDimension && !s.levelCleared;
@@ -25,7 +25,8 @@ const near = (s, dx = 240, dy = -30) => [s.player.x + dx, s.player.y + dy];
 const ENEMY_NAMES = {
   cat: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas grises', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones', thiefNight: 'Ladrones (noche)',
   logistics: 'Logística', poop: 'Caquitas', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados', cleaner: 'Limpieza',
-  fox: 'Zorros', boar: 'Jabalíes', deer: 'Ciervos', vulture: 'Buitres', shroom: 'Setas', tractor: 'Tractores', snake: 'Serpientes'
+  fox: 'Zorros', boar: 'Jabalíes', deer: 'Ciervos', vulture: 'Buitres', shroom: 'Setas', shroomBlue: 'Setillas azules', tractor: 'Tractores', snake: 'Serpientes',
+  catStreet: 'Gatos callejeros', ratGray: 'Ratas grises gordas', bat: 'Murciélagos', jeep: 'Jeeps', barrier: 'Barreras de obra'
 };
 
 const HORDE_NAMES = { first: '1ª horda', second: '2ª horda', third: '3ª horda', fourth: '4ª horda (noche)', deadly: 'horda mortal' };
@@ -185,7 +186,7 @@ export const DebugMethods = {
         `física ${(stats.physSteps / f).toFixed(2)} pasos/frame`,
         `enemigos ${this.enemies.countActive(true)} · gemas ${this.gems.countActive(true)} · balas ${this.projectiles.countActive(true)} · balas-enem ${this.enemyProjectiles.countActive(true)}`,
         `textos ${this.floatingLabelActive ? this.floatingLabelActive.length : 0} · objetos ${this.children.list.length} · t ${Math.floor(this.elapsedTime)}s`,
-        `equipo ${Math.round((this._playerPower || 0) * 100)} % · tienda ${Math.round((this._shopPower || 0) * 100)} % · dureza ×${getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0).hp.toFixed(2)} · cabreo ${Math.round((this._campRage || 0) * 100)} %`,
+        `equipo ${Math.round((this._playerPower || 0) * 100)} % · tienda ${Math.round((this._shopPower || 0) * 100)} % · dureza ×${getShiftToughness(this.shift, this.elapsedTime, this._playerPower ?? 0).hp.toFixed(2)}`,
         `canvas ${this.sys.game.canvas.width}x${this.sys.game.canvas.height} · dpr ${window.devicePixelRatio} · ${gl ? 'WebGL' : 'Canvas'}`
       ];
       el.textContent = lines.join('\n');

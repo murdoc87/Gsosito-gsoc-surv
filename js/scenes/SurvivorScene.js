@@ -1,69 +1,76 @@
 // @ts-nocheck
 // Escena principal del juego: creación del mundo y bucle update().
-import Phaser from '../phaser.js?v=206';
-import { AudioSys } from '../audio.js?v=206';
-import { SHOP_UPGRADES, getShopBonus, LUCK_PER_CRIT } from '../data/shop.js?v=206';
-import { ENEMY_IMAGE_SPRITES } from '../data/enemies.js?v=206';
-import { loadMeta, getActiveLevels } from '../meta.js?v=206';
-import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=206';
-import { buildAllTextures } from '../textures.js?v=206';
-import { buildFloorBaseTexture } from '../floorTextures.js?v=206';
-import { buildInspectorTextures } from '../inspectorTextures.js?v=206';
-import { buildShiftBossTextures } from '../shiftBossTextures.js?v=206';
-import { getParteMult } from '../data/inspector.js?v=206';
-import { FLOOR } from '../data/floor.js?v=206';
-import { ZDRINK } from '../data/powerups.js?v=206';
-import { installFrameLimiter } from '../frameLimiter.js?v=206';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=206';
-import { RunMethods } from './systems/run.js?v=206';
-import { UiMethods } from './systems/ui.js?v=206';
-import { HudMethods } from './systems/hud.js?v=206';
-import { InputMethods } from './systems/input.js?v=206';
-import { LevelUpMethods } from './systems/levelup.js?v=206';
-import { WeaponMethods } from './systems/weapons.js?v=206';
-import { CombatMethods } from './systems/combat.js?v=206';
-import { EnemyMethods } from './systems/enemies.js?v=206';
-import { BossMethods } from './systems/bosses.js?v=206';
-import { DimensionMethods } from './systems/dimension.js?v=206';
-import { CrowdMethods } from './systems/crowd.js?v=206';
-import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=206';
-import { DebugMethods } from './systems/debug.js?v=206';
-import { FloorMethods } from './systems/floor.js?v=206';
-import { FactoryFloorMethods } from './systems/factoryFloor.js?v=206';
-import { FactoryPropMethods } from './systems/factoryProps.js?v=206';
-import { FrenzyMethods } from './systems/frenzy.js?v=206';
-import { StandStillMethods } from './systems/standStill.js?v=206';
-import { RaiseDeadMethods } from './systems/raiseDead.js?v=206';
-import { AssembleMethods } from './systems/assemble.js?v=206';
-import { WaterTrailMethods } from './systems/waterTrail.js?v=206';
-import { ShiftBossMethods } from './systems/shiftBosses.js?v=206';
-import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=206';
-import { buildForestBaseTexture, buildForestPropTextures } from '../forestTextures.js?v=206';
-import { ForestFloorMethods } from './systems/forestFloor.js?v=206';
-import { ForestPropMethods } from './systems/forestProps.js?v=206';
-import { NightAmbienceMethods } from './systems/nightAmbience.js?v=206';
-import { SporeMethods } from './systems/spores.js?v=206';
-import { PressureMethods } from './systems/pressure.js?v=206';
-import { buildNightTextures } from '../nightTextures.js?v=206';
-import { PropMethods } from './systems/props.js?v=206';
-import { PuppetMethods } from './systems/puppet.js?v=206';
-import { InspectorMethods } from './systems/inspector.js?v=206';
-import { MapEventMethods } from './systems/mapEvents.js?v=206';
-import { EvacuationMethods } from './systems/eventEvacuation.js?v=206';
-import { BlackoutMethods } from './systems/eventBlackout.js?v=206';
-import { CallMethods } from './systems/eventCall.js?v=206';
-import { MudMethods } from './systems/mud.js?v=206';
-import { GoldenMethods } from './systems/goldenEnemies.js?v=206';
-import { PopupEventMethods } from './systems/eventPopup.js?v=206';
-import { BossSpeechMethods } from './systems/bossSpeech.js?v=206';
-import { POPUP } from '../data/mapEvents.js?v=206';
-import { AchievementMethods } from './systems/achievements.js?v=206';
-import { BibleMethods } from './systems/bible.js?v=206';
-import { RunReportMethods } from './systems/runReport.js?v=206';
-import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=206';
-import { applyStartingWeapon } from '../data/upgrades.js?v=206';
-import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=206';
-import { getSelectedCharacter } from '../achievements.js?v=206';
+import Phaser from '../phaser.js?v=219';
+import { AudioSys } from '../audio.js?v=219';
+import { SHOP_UPGRADES, getShopBonus, LUCK_PER_CRIT } from '../data/shop.js?v=219';
+import { ENEMY_IMAGE_SPRITES, ELITE } from '../data/enemies.js?v=219';
+import { loadMeta, getActiveLevels } from '../meta.js?v=219';
+import { isPortraitViewport, checkOrientation, setActiveScene } from '../orientation.js?v=219';
+import { buildAllTextures } from '../textures.js?v=219';
+import { buildFloorBaseTexture } from '../floorTextures.js?v=219';
+import { buildInspectorTextures } from '../inspectorTextures.js?v=219';
+import { buildShiftBossTextures } from '../shiftBossTextures.js?v=219';
+import { getParteMult } from '../data/inspector.js?v=219';
+import { FLOOR } from '../data/floor.js?v=219';
+import { ZDRINK } from '../data/powerups.js?v=219';
+import { installFrameLimiter } from '../frameLimiter.js?v=219';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=219';
+import { RunMethods } from './systems/run.js?v=219';
+import { UiMethods } from './systems/ui.js?v=219';
+import { HudMethods } from './systems/hud.js?v=219';
+import { InputMethods } from './systems/input.js?v=219';
+import { LevelUpMethods } from './systems/levelup.js?v=219';
+import { WeaponMethods } from './systems/weapons.js?v=219';
+import { CombatMethods } from './systems/combat.js?v=219';
+import { EnemyMethods } from './systems/enemies.js?v=219';
+import { BossMethods } from './systems/bosses.js?v=219';
+import { DimensionMethods } from './systems/dimension.js?v=219';
+import { CrowdMethods } from './systems/crowd.js?v=219';
+import { CorruptOperatorMethods } from './systems/corruptOperator.js?v=219';
+import { DebugMethods } from './systems/debug.js?v=219';
+import { FloorMethods } from './systems/floor.js?v=219';
+import { FactoryFloorMethods } from './systems/factoryFloor.js?v=219';
+import { FactoryPropMethods } from './systems/factoryProps.js?v=219';
+import { FrenzyMethods } from './systems/frenzy.js?v=219';
+import { StandStillMethods } from './systems/standStill.js?v=219';
+import { RaiseDeadMethods } from './systems/raiseDead.js?v=219';
+import { AssembleMethods } from './systems/assemble.js?v=219';
+import { WaterTrailMethods } from './systems/waterTrail.js?v=219';
+import { ShiftBossMethods } from './systems/shiftBosses.js?v=219';
+import { buildFactoryBaseTexture, buildFactoryPropTextures } from '../factoryTextures.js?v=219';
+import { buildForestBaseTexture, buildForestPropTextures } from '../forestTextures.js?v=219';
+import { ForestFloorMethods } from './systems/forestFloor.js?v=219';
+import { ForestPropMethods } from './systems/forestProps.js?v=219';
+import { NightAmbienceMethods } from './systems/nightAmbience.js?v=219';
+import { SporeMethods } from './systems/spores.js?v=219';
+import { PressureMethods } from './systems/pressure.js?v=219';
+import { buildNightTextures } from '../nightTextures.js?v=219';
+import { PropMethods } from './systems/props.js?v=219';
+import { PuppetMethods } from './systems/puppet.js?v=219';
+import { InspectorMethods } from './systems/inspector.js?v=219';
+import { MapEventMethods } from './systems/mapEvents.js?v=219';
+import { EvacuationMethods } from './systems/eventEvacuation.js?v=219';
+import { BlackoutMethods } from './systems/eventBlackout.js?v=219';
+import { CallMethods } from './systems/eventCall.js?v=219';
+import { MudMethods } from './systems/mud.js?v=219';
+import { GoldenMethods } from './systems/goldenEnemies.js?v=219';
+import { PopupEventMethods } from './systems/eventPopup.js?v=219';
+import { BossSpeechMethods } from './systems/bossSpeech.js?v=219';
+import { POPUP } from '../data/mapEvents.js?v=219';
+import { AchievementMethods } from './systems/achievements.js?v=219';
+import { BibleMethods } from './systems/bible.js?v=219';
+import { RunReportMethods } from './systems/runReport.js?v=219';
+import { DeathFxMethods } from './systems/deathFx.js?v=219';
+import { ContactDrainMethods } from './systems/contactDrain.js?v=219';
+import { DeodorantMethods } from './systems/deodorant.js?v=219';
+import { BreakableMethods } from './systems/breakables.js?v=219';
+import { createWeaponStats, WEAPONS } from '../weapons/index.js?v=219';
+import { applyStartingWeapon } from '../data/upgrades.js?v=219';
+import { CHARACTERS, getCharacterSpriteSets, CHARACTER_SHEET } from '../data/characters.js?v=219';
+import { getSelectedCharacter } from '../achievements.js?v=219';
+
+// Velocidad del juego durante la cámara lenta del parry (Sexto Sentido): startHitStop.
+const HITSTOP_SCALE = 0.15;
 
 export class SurvivorScene extends Phaser.Scene {
   constructor() {
@@ -78,7 +85,9 @@ export class SurvivorScene extends Phaser.Scene {
 
     // Suelo: imagen propia solo si se indica en data/floor.js (si no, se genera en pixel art).
     if (FLOOR.baseImage) this.load.image('floor_base_img', FLOOR.baseImage);
-    this.load.image('chapa', 'img/Items/chapa.png');
+    // Chatarra: engranaje plateado generado en js/textures.js ('chapa_fallback'; 15/12/2026). Ya no se carga
+    // img/Items/chapa.png (sigue en el disco): para volver a usarla, descomenta esta línea.
+    // this.load.image('chapa', 'img/Items/chapa.png');
     this.load.image('xp_pile_img', 'img/Items/pila.png'); // pila de XP (systems/combat.js)
     this.load.image('prop_barrel', 'img/Props/prop_barrel.png');
     this.load.image('prop_barrel_2', 'img/Props/prop_barrel_2.png');
@@ -253,6 +262,23 @@ export class SurvivorScene extends Phaser.Scene {
     checkOrientation();
 
     this.scale.on('resize', () => this.updateHUD());
+
+    // El juego ya está preparado: el fichador (js/clockIn.js) deja de mostrar "Cargando..." y acepta el toque.
+    window.__gsositoReady = true;
+    window.dispatchEvent(new Event('gsosito-ready'));
+  }
+
+  // Cámara lenta un instante (el parry del Sexto Sentido): la física y los tweens también.
+  startHitStop(secs) {
+    this._hitStopT = Math.max(this._hitStopT || 0, secs);
+    if (this.physics?.world) this.physics.world.timeScale = 1 / HITSTOP_SCALE;
+    this.tweens.timeScale = HITSTOP_SCALE;
+  }
+
+  endHitStop() {
+    this._hitStopT = 0;
+    if (this.physics?.world) this.physics.world.timeScale = 1;
+    this.tweens.timeScale = 1;
   }
 
   isInActiveRun() {
@@ -304,6 +330,7 @@ export class SurvivorScene extends Phaser.Scene {
       amountBonus,      // +proyectiles/unidades de cada arma (Inventario; data/upgrades.js → applyAmountBonus)
       veterancyLevel: 0,
       upgradeCounts: {},
+      durationMult: 1,  // duración de los efectos de las armas (pasiva Convenio colectivo)
       areaMult,         // tamaño de las armas de área (Corrección de ojo de pez y la pasiva Sentidos)
       // Huecos de armas y pasivas en el orden en que se consiguieron (ver data/upgrades.js).
       weaponOrder: [],
@@ -327,6 +354,15 @@ export class SurvivorScene extends Phaser.Scene {
     if (mods.turretBonus && stats.turret?.enabled) stats.turret.count = (stats.turret.count || 1) + mods.turretBonus;
     // Esqueletos extra desde el principio (el Responsable de Sala). Máximo 4 (weapons/skeletons.js).
     if (mods.summonBonus && stats.skeletons?.enabled) stats.skeletons.count = Math.min(4, (stats.skeletons.count || 1) + mods.summonBonus);
+    // Vida de más (el Vigilante: +20), velocidad (Vigilante −5 %, Técnico −10 %) y experiencia (Gsosito +10 %).
+    if (mods.maxHpAdd) { stats.maxHp += mods.maxHpAdd; stats.hp += mods.maxHpAdd; }
+    if (mods.speedMult) stats.speed = Math.round(stats.speed * mods.speedMult);
+    // Láser que atraviesa más enemigos (Gsosito).
+    if (mods.pierceBonus && stats.weapon?.enabled) stats.weapon.pierce = (stats.weapon.pierce || 1) + mods.pierceBonus;
+    if (mods.xpMult) stats.xpValueMult = Number((stats.xpValueMult * mods.xpMult).toFixed(4));
+    // Bono que crece con el nivel (data/characters.js → growth; systems/levelup.js → applyCharacterGrowth).
+    stats.characterGrowth = character?.growth || null;
+    stats.growthGiven = 0;
     // Vida máxima del personaje (el Responsable de Sala: −15 %).
     if (mods.maxHpMult) {
       stats.maxHp = Math.round(stats.maxHp * mods.maxHpMult);
@@ -670,6 +706,7 @@ export class SurvivorScene extends Phaser.Scene {
   registerEnemyImageFrames() {
     Object.values(ENEMY_IMAGE_SPRITES).forEach(img => {
       if (!img.frameRects || !this.hasValidTexture(img.sheetKey)) return;
+      if (img.recolor) this.recolorSheet(img); // tipos recoloreados (jeep, murciélago...: data/enemies.js)
       if (img.outline) this.addOutlineToSheet(img);
       // Con reborde, la hoja crece 1 px por cada lado: cada frame se amplía 2 px para incluirlo.
       const pad = img.outline ? 1 : 0;
@@ -712,21 +749,150 @@ export class SurvivorScene extends Phaser.Scene {
     if (tex) tex.customData = { ...(tex.customData || {}), outlined: true };
   }
 
+  // Prepara las poses (frente, lado, espaldas y pasos) de los jefes que queden en la cola: como mucho max.
+  processBossArtQueue(max = 1) {
+    const q = this._bossArtQueue;
+    for (let i = 0; i < max && q && q.length; i++) this.registerThreePoseFrames(q.shift(), { walk: true });
+  }
+
+  // Todas las que falten, ya (al empezar un turno: ningún jefe puede salir sin sus poses).
+  flushBossArt() {
+    this.processBossArtQueue(Infinity);
+  }
+
+  // ÉLITES MORADOS (data/enemies.js → ELITE): animación `${key}_elite_walk` con el mismo dibujo que
+  // `${key}_walk` pero con un contorno morado neón de 2 px (exterior) y 1 px rosa (interior). Se genera la
+  // primera vez que sale un élite de ese tipo: por cada textura de la animación, una copia con 2 px de margen
+  // y sus mismos frames (2 px más grandes por lado). Devuelve la clave de la animación, o null si no se puede.
+  ensureEliteAnim(key) {
+    const eliteKey = `${key}_elite_walk`;
+    if (this.anims.exists(eliteKey)) return eliteKey;
+    const base = this.anims.get(`${key}_walk`);
+    if (!base || !base.frames?.length) return null;
+    const M = 2; // margen (grosor del contorno)
+    const made = new Set();
+    const frames = [];
+    for (const f of base.frames) {
+      const texKey = f.textureKey;
+      const outKey = `${texKey}__elite`;
+      if (!made.has(texKey) && !this.textures.exists(outKey)) {
+        const tex = this.textures.get(texKey);
+        const src = tex.getSourceImage();
+        const w = src.width;
+        const h = src.height;
+        const sil = (color) => {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const g = c.getContext('2d');
+          g.drawImage(src, 0, 0);
+          g.globalCompositeOperation = 'source-in';
+          g.fillStyle = color;
+          g.fillRect(0, 0, w, h);
+          return c;
+        };
+        const outer = sil(ELITE.outline);
+        const inner = sil(ELITE.outlineInner);
+        const out = document.createElement('canvas');
+        out.width = w + M * 2;
+        out.height = h + M * 2;
+        const og = out.getContext('2d');
+        og.imageSmoothingEnabled = false;
+        for (let dx = -M; dx <= M; dx++) {
+          for (let dy = -M; dy <= M; dy++) {
+            if ((dx || dy) && Math.abs(dx) + Math.abs(dy) <= M + 1) og.drawImage(outer, M + dx, M + dy);
+          }
+        }
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => og.drawImage(inner, M + dx, M + dy));
+        og.drawImage(src, M, M);
+        const newTex = this.textures.addCanvas(outKey, out);
+        // Los mismos frames con nombre (hojas de sprites), 2·M px más grandes.
+        Object.values(tex.frames).forEach(fr => {
+          if (fr.name === '__BASE') return;
+          newTex.add(fr.name, 0, fr.cutX, fr.cutY, fr.cutWidth + M * 2, fr.cutHeight + M * 2);
+        });
+        made.add(texKey);
+      }
+      const named = f.frame && f.frame.name !== '__BASE';
+      frames.push(named ? { key: outKey, frame: f.textureFrame } : { key: outKey });
+    }
+    this.anims.create({ key: eliteKey, frames, frameRate: base.frameRate, repeat: -1 });
+    return eliteKey;
+  }
+
+  // Sustituye la hoja por una copia recoloreada (img.recolor: { hue, sat, light }): gira el tono `hue`
+  // grados y multiplica la saturación y la luminosidad. Una sola vez (se queda en la caché entre partidas).
+  recolorSheet(img) {
+    if (this.textures.get(img.sheetKey).customData?.recolored) return;
+    const src = this.textures.get(img.sheetKey).getSourceImage();
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const g = c.getContext('2d');
+    g.drawImage(src, 0, 0);
+    const { hue = 0, sat = 1, light = 1 } = img.recolor;
+    const data = g.getImageData(0, 0, c.width, c.height);
+    const p = data.data;
+    for (let i = 0; i < p.length; i += 4) {
+      if (p[i + 3] === 0) continue;
+      // RGB → HSL
+      const r = p[i] / 255, gg = p[i + 1] / 255, b = p[i + 2] / 255;
+      const max = Math.max(r, gg, b), min = Math.min(r, gg, b);
+      let h = 0, s = 0;
+      let l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (gg - b) / d + (gg < b ? 6 : 0);
+        else if (max === gg) h = (b - r) / d + 2;
+        else h = (r - gg) / d + 4;
+        h /= 6;
+      }
+      h = (h + hue / 360) % 1;
+      s = Math.min(1, s * sat);
+      l = Math.min(1, l * light);
+      // HSL → RGB
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const pp = 2 * l - q;
+      const hue2rgb = (t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return pp + (q - pp) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return pp + (q - pp) * (2 / 3 - t) * 6;
+        return pp;
+      };
+      p[i] = Math.round((s === 0 ? l : hue2rgb(h + 1 / 3)) * 255);
+      p[i + 1] = Math.round((s === 0 ? l : hue2rgb(h)) * 255);
+      p[i + 2] = Math.round((s === 0 ? l : hue2rgb(h - 1 / 3)) * 255);
+    }
+    g.putImageData(data, 0, 0);
+    this.textures.remove(img.sheetKey);
+    const tex = this.textures.addCanvas(img.sheetKey, c);
+    if (tex) tex.customData = { ...(tex.customData || {}), recolored: true };
+  }
+
   createAnimations() {
     this.registerEnemyImageFrames();
     this.registerPortalFrames();
     // Jefes con 3 poses (frente, lado, espaldas): Operador Corrupto e Inspector.
-    this.registerThreePoseFrames('corrupt_operator_img', { walk: true }); // anda entre ataques (corruptOperator.js)
-    this.registerThreePoseFrames('inspector_img', { walk: true });
-    this.registerThreePoseFrames('rrhh_img', { walk: true }); // Chicote
-    this.registerThreePoseFrames('union_img', { walk: true }); // Director de UNION (noche)
-    this.registerThreePoseFrames('union_minion_img', { walk: true }); // Esbirro de UNION (noche)
-    this.registerThreePoseFrames('rabito_img', { walk: true }); // Rabito (mini-jefe de la tarde)
-    this.registerThreePoseFrames('limpiesa_img', { walk: true }); // Técnico de limpieza (mini-jefe de la tarde)
-    this.registerThreePoseFrames('anaconda_img', { walk: true }); // El Anaconda (mini-jefe de la noche)
-    this.registerThreePoseFrames('ciervan_img', { walk: true }); // El Ciervan Gogh (mini-jefe de la noche)
-    this.registerThreePoseFrames('seta_img', { walk: true }); // La Seta Madre (3er mini-jefe de la noche)
-    this.registerThreePoseFrames('mantenimiento_img', { walk: true }); // Jefe de mantenimiento (final de la tarde)
+    // Los recortes de las poses son caros (miran el dibujo píxel a píxel: ~2 s en total). Antes se hacían
+    // aquí y el navegador se quedaba bloqueado al arrancar: tocar "Fichar entrada" tardaba segundos en
+    // responder. Ahora se preparan de uno en uno después de fichar, mientras estás en el menú
+    // (processBossArtQueue), y al empezar un turno se termina lo que falte (flushBossArt).
+    this._bossArtQueue = [
+      'corrupt_operator_img', // anda entre ataques (corruptOperator.js)
+      'inspector_img',
+      'rrhh_img', // Chicote
+      'union_img', // Director de UNION (noche)
+      'union_minion_img', // Esbirro de UNION (noche)
+      'rabito_img', // Rabito (mini-jefe de la tarde)
+      'limpiesa_img', // Técnico de limpieza (mini-jefe de la tarde)
+      'anaconda_img', // El Anaconda (mini-jefe de la noche)
+      'ciervan_img', // El Ciervan Gogh (mini-jefe de la noche)
+      'seta_img', // La Seta Madre (3er mini-jefe de la noche)
+      'mantenimiento_img' // Jefe de mantenimiento (final de la tarde)
+    ];
     // Personajes: animaciones de andar <key>_down/_up/_side y fotogramas de "quieto".
     this.registerCharacterSheets();
 
@@ -746,6 +912,11 @@ export class SurvivorScene extends Phaser.Scene {
       { key: 'forklift_walk', prefix: 'forklift', rate: 12 },
       { key: 'cleaner_walk', prefix: 'cleaner', rate: 5 },
       { key: 'poop_walk', prefix: 'poop', rate: 7 }, // caquitas (tarde)
+      { key: 'barrier_walk', prefix: 'barrier', rate: 3 }, // barrera de obra (muro: data/shifts/vsTemplate.js)
+      { key: 'catStreet_walk', prefix: 'catStreet', rate: 10 }, // gato callejero (día)
+      { key: 'ratGray_walk', prefix: 'ratGray', rate: 11 },     // rata gris gorda (tarde)
+      { key: 'bat_walk', prefix: 'bat', rate: 12 },             // murciélago (noche)
+      { key: 'jeep_walk', prefix: 'jeep', rate: 8 },            // jeep (noche)
       // Turno de noche (js/nightTextures.js)
       { key: 'fox_walk', prefix: 'fox', rate: 11 },
       { key: 'boar_walk', prefix: 'boar', rate: 9 },
@@ -796,7 +967,16 @@ export class SurvivorScene extends Phaser.Scene {
   // Bucle principal (~60 veces por segundo). Cada paso está en su propio método, en el archivo
   // del sistema al que pertenece; el orden es el mismo que tenía el update() original.
   update(time, delta) {
-    const dt = delta / 1000;
+    let dt = delta / 1000;
+    // Poses de los jefes pendientes: una por frame, cuando ya se ha fichado (createAnimations).
+    if (this._bossArtQueue?.length && !document.getElementById('clock-in-screen')) this.processBossArtQueue(1);
+    // Cámara lenta del parry (Sexto Sentido, weapons/baton.js → startHitStop): se descuenta con el
+    // tiempo real y, mientras dura, todo el juego va a HITSTOP_SCALE.
+    if (this._hitStopT > 0) {
+      this._hitStopT -= dt;
+      if (this._hitStopT > 0) dt *= HITSTOP_SCALE;
+      else this.endHitStop();
+    }
     this.updateFloorDecals();
     // Penumbra de la finca (turno de noche): systems/nightAmbience.js.
     this.updateNightAmbience();
@@ -845,6 +1025,10 @@ export class SurvivorScene extends Phaser.Scene {
     this.updatePlayerWeapons(st, dt, enemies);
     this.updateRaiseDead(st, dt, enemies); // esqueletos levantados (Responsable de Sala: systems/raiseDead.js)
     this.updateEnemies(time, dt, enemies);
+    // Contacto con enemigos: drena la vida mientras te tocan (systems/contactDrain.js). Puede acabar la partida.
+    this.updateContactDrain(st, dt);
+    if (this.gameState !== 'PLAYING') return this.updateHUD();
+    this.updateDeodorant(st, dt); // burbuja del Desodorante (systems/deodorant.js)
     // Charcos del personal de limpieza (ralentizan al jugador): systems/waterTrail.js.
     this.updateWaterTrails(dt);
     // Nubes de esporas de las setas (ralentizan y hacen daño): systems/spores.js.
@@ -858,6 +1042,8 @@ export class SurvivorScene extends Phaser.Scene {
     // Vida de los proyectiles del pool (jugador y enemigos).
     this.updateProjectileLifetimes(dt);
     this.updateGems(st, dt);
+    this.updateDeathFx(dt); // muertes que se desintegran y sangre del jugador (systems/deathFx.js)
+    this.updateBreakables(dt); // papeleras, extintores y farolillos que sueltan objetos (systems/breakables.js)
 
     this.updateHUD();
   }
@@ -870,11 +1056,28 @@ export class SurvivorScene extends Phaser.Scene {
       st.hp = Math.min(st.maxHp, st.hp + st.hpRegen * dt);
     }
 
+    // Parpadeo de transparencia solo con invulnerabilidades largas (resurrección, salida de la sala CRA); los
+    // golpes normales (0,5 s) y el contacto hacen un destello blanco (st.hurtFlashT, 15/12/2026).
     if (st.invulnTimer > 0) {
       st.invulnTimer -= dt;
-      this.player.setAlpha(Math.floor(st.invulnTimer * 18) % 2 === 0 ? 1 : 0.4);
+      this.player.setAlpha(st.invulnTimer > 0.55 && Math.floor(st.invulnTimer * 18) % 2 === 1 ? 0.4 : 1);
     } else {
       this.player.setAlpha(1);
+    }
+    if (st.hurtFlashT > 0) {
+      st.hurtFlashT -= dt;
+      if (!this._playerFlashing) {
+        this._playerFlashing = true;
+        if (typeof this.player.setTintMode === 'function' && Phaser.TintModes && Phaser.TintModes.FILL !== undefined) {
+          this.player.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+        } else {
+          this.player.setTint(0xffffff);
+        }
+      }
+    } else if (this._playerFlashing) {
+      this._playerFlashing = false;
+      this.player.clearTint();
+      if (typeof this.player.setTintMode === 'function' && Phaser.TintModes) this.player.setTintMode(Phaser.TintModes.MULTIPLY);
     }
 
     let mx = 0, my = 0;
@@ -1073,5 +1276,9 @@ Object.assign(
   BossSpeechMethods,
   AchievementMethods,
   BibleMethods,
-  RunReportMethods
+  RunReportMethods,
+  DeathFxMethods,
+  ContactDrainMethods,
+  DeodorantMethods,
+  BreakableMethods
 );

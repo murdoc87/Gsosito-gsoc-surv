@@ -174,6 +174,16 @@ function tractor(f) {
 }
 
 // Nube de esporas (se escala y se desvanece en systems/spores.js).
+// Nube VIOLETA (La Seta Madre y sus setillas azules, 16/12/2026): solo frena, no envenena. Distinta de la
+// verde (venenosa) de las setas normales.
+function sporeCloudViolet() {
+  const { c, g } = canvas(48, 40);
+  [[14, 22, 12], [26, 16, 14], [34, 24, 11], [22, 28, 12]].forEach(([x, y, r]) => circle(g, x, y, r, 'rgba(168, 85, 247, 0.28)'));
+  [[20, 18, 7], [30, 22, 6]].forEach(([x, y, r]) => circle(g, x, y, r, 'rgba(129, 140, 248, 0.32)'));
+  for (let i = 0; i < 18; i++) rect(g, 6 + (i * 13) % 36, 8 + (i * 7) % 26, 1, 1, '#e9d5ff');
+  return c;
+}
+
 function sporeCloud() {
   const { c, g } = canvas(48, 40);
   [[14, 22, 12], [26, 16, 14], [34, 24, 11], [22, 28, 12]].forEach(([x, y, r]) => circle(g, x, y, r, 'rgba(163, 230, 53, 0.28)'));
@@ -462,6 +472,7 @@ export function buildNightTextures(scene) {
   [['fox', fox], ['boar', boar], ['deer', deer], ['vulture', vulture], ['shroom', shroom], ['tractor', tractor], ['snake', snake]]
     .forEach(([key, fn]) => [0, 1].forEach(f => add(`${key}_${f}`, () => fn(f))));
   add('spore_cloud', sporeCloud);
+  add('spore_cloud_violet', sporeCloudViolet);
   add('boss_anaconda', () => mirrored(anacondaHead()));
   add('anaconda_segment', anacondaSegment);
   add('boss_ciervan', () => mirrored(ciervan(0)));

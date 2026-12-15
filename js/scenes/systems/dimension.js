@@ -1,12 +1,12 @@
 // @ts-nocheck
 // Portal dimensional y Sala CRA blanca.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=206';
-import { clearTurrets } from '../../weapons/turret.js?v=206';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=206';
-import { clearPciFlames } from '../../weapons/pci.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=219';
+import { clearTurrets } from '../../weapons/turret.js?v=219';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=219';
+import { clearPciFlames } from '../../weapons/pci.js?v=219';
 
 // Sala CRA: 800x560 centrada en (0, 0).
 const ROOM_HALF_W = 400;
@@ -307,6 +307,8 @@ export const DimensionMethods = {
     // Torretas, esqueletos y llamas de la PCI: los del mapa no entran en la sala; dentro se vuelven a
     // colocar solos (y al salir, igual: exitCraDimension).
     this.clearCraCarryovers();
+    this.clearDeathFx(); // píxeles de las muertes y sangre (systems/deathFx.js)
+    this.clearBreakables(); // objetos rompibles del mapa (systems/breakables.js)
     this.resetCorruptBossState();
     this.player.setPosition(0, 150);
     this.player.setVelocity(0, 0);
@@ -373,6 +375,8 @@ export const DimensionMethods = {
 
     const retPos = this.dimensionReturnPos || { x: 0, y: 0 };
     this.clearCraCarryovers();
+    this.clearDeathFx(); // píxeles de las muertes y sangre (systems/deathFx.js)
+    this.clearBreakables(); // objetos rompibles del mapa (systems/breakables.js)
     this.inCraDimension = false;
     this.dimensionReturnPos = null;
     this.lastHitBossSprite = null;

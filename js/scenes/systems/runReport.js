@@ -11,11 +11,11 @@
 // El botón 📋 copia todos los datos en JSON (también salen en la consola) para pegarlos donde sea.
 // La chatarra de la partida se suma SIEMPRE con addRunChapas(cantidad, origen), haya informe o no.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=206';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=206';
-import { removeDomElement } from '../../dom.js?v=206';
-import { formatTime } from '../../utils.js?v=206';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=206';
+import { getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=219';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=219';
+import { removeDomElement } from '../../dom.js?v=219';
+import { formatTime } from '../../utils.js?v=219';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=219';
 
 const REPORT_ID = 'run-report';
 const SAMPLE_EVERY = 60; // segundos entre filas de la tabla "minuto a minuto"
@@ -35,7 +35,8 @@ const ENEMY_LABELS = {
   catOrange: 'Gatos', catGray: 'Gatos', mutantRat: 'Ratas', rat2: 'Ratas de la nave', rat1: 'Ratas', crow: 'Cuervos', eagle: 'Águilas', thief: 'Ladrones', thiefNight: 'Ladrones',
   logistics: 'Logística', poop: 'Caquitas', forklift: 'Carretillas', foreman: 'Capataces', execSuit: 'Trajeados',
   cleaner: 'Limpieza',
-  fox: 'Zorros', boar: 'Jabalíes', deer: 'Ciervos', vulture: 'Buitres', shroom: 'Setas', tractor: 'Tractores', snake: 'Serpientes'
+  fox: 'Zorros', boar: 'Jabalíes', deer: 'Ciervos', vulture: 'Buitres', shroom: 'Setas', shroomBlue: 'Setillas azules', tractor: 'Tractores', snake: 'Serpientes',
+  catStreet: 'Gatos callejeros', ratGray: 'Ratas grises gordas', bat: 'Murciélagos', jeep: 'Jeeps', barrier: 'Barreras de obra'
 };
 
 const isDebug = () => {

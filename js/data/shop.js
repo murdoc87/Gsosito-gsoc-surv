@@ -16,7 +16,7 @@ export const SHOP_UPGRADES = [
     icon: '❤️',
     name: 'Paciencia',
     desc: 'Aumenta tus puntos de salud máxima al iniciar cada turno.',
-    perLevel: 10, // PS máximos
+    perLevel: 4, // PS máximos: +20 al máximo (15/12/2026: turnos de 12-20 min frente a los 30 de VS, así que el máximo queda en ~60-70 % del de VS; antes 6 y antes aún 10)
     effectLabel: (v) => `+${v} PS máximos por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${total} PS máximos`,
     baseCost: 25,
@@ -29,7 +29,7 @@ export const SHOP_UPGRADES = [
     icon: '🥾',
     name: 'Zapatos de seguridad',
     desc: 'Incrementa tu velocidad base de desplazamiento por el perímetro.',
-    perLevel: 0.03, // +3 % de velocidad (antes 5 %: +25 % al máximo; Vampire Survivors da +10 %)
+    perLevel: 0.02, // +2 % de velocidad: +10 % al máximo, como Vampire Survivors (15/12/2026; antes 3 % y antes aún 5 %)
     effectLabel: (v) => `+${pct(v)} velocidad inicial por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} velocidad inicial`,
     baseCost: 30,
@@ -42,7 +42,7 @@ export const SHOP_UPGRADES = [
     icon: '💥',
     name: 'SD Abierto',
     desc: 'Potencia el daño base de tu armamento desde el primer segundo.',
-    perLevel: 0.05, // +5 % de daño (como Might en Vampire Survivors: +25 % al máximo)
+    perLevel: 0.03, // +3 % de daño: +15 % al máximo (15/12/2026: turnos de 12-20 min frente a los 30 de VS, así que el máximo queda en ~60-70 % del de VS: Might da +25 %; antes 5 %)
     effectLabel: (v) => `+${pct(v)} daño inicial por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} daño inicial`,
     baseCost: 35,
@@ -55,7 +55,7 @@ export const SHOP_UPGRADES = [
     icon: '🛡️',
     name: 'Veteranía',
     desc: 'Reduce de forma permanente todo el daño recibido por impactos.',
-    perLevel: 0.03, // -3 % de daño recibido
+    perLevel: 0.02, // -2 % de daño recibido (14/12/2026: antes 3 %)
     effectLabel: (v) => `+${pct(v)} reducción de daño por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: -${pct(total)} daño recibido`,
     baseCost: 40,
@@ -68,7 +68,7 @@ export const SHOP_UPGRADES = [
     icon: '⚡',
     name: 'Deberías de saberlo...',
     desc: 'Incrementa el valor base de cada cristal de experiencia recogido en partida.',
-    perLevel: 0.03, // +3 % de XP (como Growth en Vampire Survivors: +15 % al máximo)
+    perLevel: 0.02, // +2 % de XP: +10 % al máximo (15/12/2026: turnos de 12-20 min frente a los 30 de VS, así que el máximo queda en ~60-70 % del de VS: Growth da +15 %; antes 3 %)
     effectLabel: (v) => `+${pct(v)} valor XP base por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} valor XP base`,
     baseCost: 35,
@@ -94,7 +94,8 @@ export const SHOP_UPGRADES = [
     icon: '🕒',
     name: 'Tiempo de Descanso',
     desc: 'Regenera tu salud poco a poco durante el turno.',
-    perLevel: 0.12, // PS por segundo (antes 0,15; Vampire Survivors: 0,1)
+    perLevel: 0.03, // PS por segundo: 0,15 PS/s al máximo (15/12/2026: turnos de 12-20 min frente a los 30 de VS, así que el máximo queda en ~60-70 % del de VS: Recovery da 0,5; antes 0,05, 0,12 y 0,15). Con 0,6 PS/s
+    // la regeneración curaba casi todo el daño del turno y con todo comprado no se perdía nunca.
     effectLabel: (v) => `+${num(v)} PS por segundo por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${num(total)} PS/s`,
     baseCost: 40,
@@ -107,7 +108,7 @@ export const SHOP_UPGRADES = [
     icon: '🧲',
     name: 'Manos Largas',
     desc: 'Amplía el radio desde el que atraes gemas, chatarra y objetos del suelo.',
-    perLevel: 0.10, // +10 % de radio de recogida
+    perLevel: 0.06, // +6 % de radio de recogida: +30 % al máximo (15/12/2026: turnos de 12-20 min frente a los 30 de VS, así que el máximo queda en ~60-70 % del de VS: Magnet da +50 %; antes 10 %)
     effectLabel: (v) => `+${pct(v)} radio de recogida por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} radio de recogida`,
     baseCost: 30,
@@ -121,7 +122,7 @@ export const SHOP_UPGRADES = [
     icon: '🍫',
     name: 'Chocolatito de máquina',
     desc: 'Todas tus armas disparan un poco más rápido desde el principio del turno.',
-    perLevel: 0.03, // +3 % de cadencia (como Cooldown en Vampire Survivors: +15 % al máximo)
+    perLevel: 0.01, // +1 % de cadencia (14/12/2026: antes 3 %; +5 % al máximo, como Cooldown en Vampire Survivors)
     effectLabel: (v) => `+${pct(v)} cadencia por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} cadencia`,
     baseCost: 35,
@@ -134,7 +135,7 @@ export const SHOP_UPGRADES = [
     icon: '🐟',
     name: 'Corrección de ojo de pez',
     desc: 'Aumenta el área de tus armas de área (Defensa, Voceo, órbita de los Drones...).',
-    perLevel: 0.04, // +4 % de área (como Area en Vampire Survivors: +20 % al máximo)
+    perLevel: 0.02, // +2 % de área: +10 % al máximo, como Area en Vampire Survivors (15/12/2026; antes 4 %)
     effectLabel: (v) => `+${pct(v)} área por nivel`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${pct(total)} área`,
     baseCost: 35,
@@ -146,7 +147,7 @@ export const SHOP_UPGRADES = [
     powerWeight: 1, // lo que pesa en la dificultad (getShopPower)
     icon: '🎫',
     name: 'Boleto de sorteo de Navidad',
-    desc: 'Más golpes críticos y más suerte con las gemas raras y los objetos.',
+    desc: 'Más golpes críticos y más suerte con los objetos y los tickets de 4 opciones.',
     // perLevel: probabilidad de crítico (+2 %). La suerte sube LUCK_PER_CRIT veces eso (+5 % por nivel).
     perLevel: 0.02,
     effectLabel: (v) => `+${pct(v)} crítico y +${pct(v * LUCK_PER_CRIT)} suerte por nivel`,
@@ -164,8 +165,10 @@ export const SHOP_UPGRADES = [
     perLevel: 1, // +1 (como Amount en Vampire Survivors). Se aplica al activarse cada arma (data/upgrades.js → applyAmountBonus).
     effectLabel: (v) => `+${v} proyectil o unidad por arma`,
     getCurrentBonusLabel: (total) => `Bonificación actual: +${total} por arma`,
-    baseCost: 500,
-    stepCost: 500,
+    // 2.000 (antes 500, 14/12/2026): +1 a TODAS las armas es la mejora más fuerte de la tienda; como Amount
+    // en Vampire Survivors, se compra al final y no de las primeras.
+    baseCost: 2000,
+    stepCost: 2000,
     maxLevel: 1
   },
   {
@@ -187,7 +190,9 @@ export const SHOP_UPGRADES = [
   }
 ];
 
-// Suerte del Boleto de sorteo de Navidad (perm_luck): +LUCK_PER_CRIT × el crítico que da.
+// Suerte del Boleto de sorteo de Navidad (perm_luck): +LUCK_PER_CRIT × el crítico que da. La Suerte hace que
+// salgan más objetos rompibles y con mejores objetos (systems/breakables.js) y más tickets de 4 opciones
+// (systems/levelup.js); desde el 15/12/2026 ya no cambia el color de las gemas de XP (como en VS).
 export const LUCK_PER_CRIT = 2.5;
 
 // DIFICULTAD SEGÚN LA TIENDA (12/12/2026): cuanto más tienes comprado (y activo), más duros son los
@@ -197,7 +202,10 @@ export const LUCK_PER_CRIT = 2.5;
 //     (meta.js → getActiveLevels: con MEJORAS: OFF o la mejora desactivada, no cuentan).
 //   SHOP_TOUGHNESS: con la tienda entera, vida ×(1 + hp) y daño que recibes ×(1 + damage); entra poco
 //     a poco en los primeros `ramp` segundos del turno. Se aplica en systems/pressure.js → getShopMult.
-export const SHOP_TOUGHNESS = { hp: 0.4, damage: 0.15, ramp: 120 };
+// 14/12/2026: desactivada (hp 0, damage 0; antes 0,4 y 0,15). Comprar mejoras debe hacerte más fuerte,
+// como en Vampire Survivors: la diferencia entre jugar sin mejoras y con todo se controla con lo que da
+// cada mejora, y el reto extra para quien lo tiene todo es el modo opcional, no un castigo escondido.
+export const SHOP_TOUGHNESS = { hp: 0, damage: 0, ramp: 120 };
 
 export function getShopPower(levels) {
   let got = 0;

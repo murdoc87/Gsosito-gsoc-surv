@@ -6,7 +6,7 @@
 // no saturen el audio del móvil: cada efecto frecuente suena como mucho una vez cada X ms
 // y nunca hay más de MAX_VOICES osciladores sonando a la vez.
 const MAX_VOICES = 24;
-const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, voceoPulse: 380, corruptBlast: 70, stampThud: 60, batonSwing: 150, batonHit: 90 };
+const MIN_GAP_MS = { hit: 45, kill: 50, pickup: 35, scrapPickup: 50, hurt: 60, hurtSoft: 260, bubblePop: 120, voceoPulse: 380, corruptBlast: 70, stampThud: 60, batonSwing: 150, batonHit: 90 };
 
 // Volumen de los efectos (Opciones). Se guarda en este dispositivo, no en la nube.
 const VOLUME_STORAGE_KEY = 'gsosito_survivor_audio_v1';
@@ -337,6 +337,12 @@ export const AudioSys = {
     });
   },
   hurt() { if (!this.canPlay('hurt')) return; this.playTone(130, 'sawtooth', 0.2, 0.08, 48); },
+  // Daño por contacto (se va drenando la vida, systems/contactDrain.js): golpe sordo, grave, corto y bajito,
+  // como mucho cada 0,26 s para que no moleste.
+  hurtSoft() { if (!this.canPlay('hurtSoft')) return; this.playTone(105, 'triangle', 0.09, 0.05, 62); },
+  // Desodorante (systems/deodorant.js): burbuja que se rompe (sube de tono) y que vuelve (dos notas suaves).
+  bubblePop() { if (!this.canPlay('bubblePop')) return; this.playTone(380, 'sine', 0.07, 0.05, 900); },
+  bubbleReady() { this.playTone(660, 'sine', 0.08, 0.03, 880); },
 
   // --- Operador Corrupto ---
   corruptCharge() { this.playTone(150, 'sawtooth', 0.42, 0.045, 640); },

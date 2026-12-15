@@ -72,7 +72,8 @@ export const SHIFT_BOSSES = {
     // Vida 0.45 (antes 0.6) y más pausa entre ataques (antes [1.5, 1.05]): era un muro para todos y su
     // cofre es el primero del turno que puede traer una evolución (simulaciones 4/12/2026).
     // hpMult 0,6 (antes 0,45, 8/12/2026): una jugadora a nivel 31 lo tumbó en 15 s.
-    baseHp: 2150, hpMult: 0.6, damage: 30, xp: 140,
+    // damage 20 (antes 30, 14/12/2026): sin mejoras era el muro del minuto 5 de la tarde.
+    baseHp: 2150, hpMult: 0.6, damage: 20, xp: 140,
     speed: [72, 86], keepDistance: 0, attackGap: [1.8, 1.3],
     bodyRadius: 15, footY: 26,
     waterTrail: { scale: 1.6, every: 20, length: 520, life: 6 },
@@ -110,7 +111,7 @@ export const SHIFT_BOSSES = {
     name: 'MINI BOSS · RABITO, CHÓFER DE TOLCRAP',
     report: 'Rabito', texture: 'boss_rabito', scale: 2,
     sprite: { texture: 'rabito_img', bodyRadius: 0.2, fxScale: 1.4 }, // img/Bosses/rabito.png
-    baseHp: 2150, hpMult: 1.0, damage: 38, xp: 200, // ~6.900 de vida a los 10:00
+    baseHp: 2150, hpMult: 1.0, damage: 31, xp: 200, // ~6.900 de vida a los 10:00 · damage 31 (antes 38, 14/12/2026)
     speed: [40, 50], keepDistance: 0, attackGap: [1.6, 1.1],
     bodyRadius: 22, footY: 34,
     weights: [
@@ -142,7 +143,7 @@ export const SHIFT_BOSSES = {
     sprite: { texture: 'inspector_img', bodyRadius: 0.2, fxScale: 1.4 },
     // Sus ataques ya dicen su nombre: las frases sueltas las dice mientras camina (walking).
     quips: { lines: ['¿Quién ha tocado el cableado?', 'Me cago en la puta, ¡me he dejado el cable en casa!', 'Vamos a realizar pruebas...'], chance: 0.35, cooldown: 7, walking: true },
-    baseHp: 2150, hpMult: 1.0, damage: 36, xp: 200, // ~6.900 de vida a los 10:00 (como Rabito)
+    baseHp: 2150, hpMult: 1.0, damage: 31, xp: 200, // ~6.900 de vida a los 10:00 (como Rabito) · damage 31 (antes 36, 15/12/2026)
     speed: [60, 74], keepDistance: 150, attackGap: [1.5, 1.05],
     bodyRadius: 15, footY: 34,
     rotation: [
@@ -181,7 +182,7 @@ export const SHIFT_BOSSES = {
     quips: { lines: ['¡Buenas Seguridad! La barrera va a ir fina...', '¡Joder Seguridad! ¡Que aun no he comido!'], chance: 0.5, cooldown: 5 },
     final: true, victoryText: '🏆 ¡MANTENIMIENTO REPARADO! RECOGE EL COFRE Y CRUZA LA PUERTA',
     // hpMult 0,75 (antes 0,85): compensa el escalado por nivel más fuerte (utils.js, 8/12/2026).
-    baseHp: 2800, hpMult: 0.75, damage: 34, xp: 260, // ~10.300 a nivel 55
+    baseHp: 2800, hpMult: 0.75, damage: 30, xp: 260, // ~10.300 a nivel 55 · damage 30 (antes 34, 15/12/2026)
     speed: [55, 70], keepDistance: 170, attackGap: [1.35, 0.9],
     bodyRadius: 15, footY: 34,
     rotation: [
@@ -217,7 +218,8 @@ export const SHIFT_BOSSES = {
     quips: { lines: ['¡Esta finca la vi yo primero!', 'Huelo tu miedo...'], chance: 0.4, cooldown: 7, walking: true },
     // hpMult 1: ya es el mini-jefe más peligroso de la noche (con 1,5 o 2, en el simulador causaba
     // ~40 % de todo el daño); la queja era la segunda mitad del turno, no él.
-    baseHp: 2000, hpMult: 1.0, damage: 34, xp: 200, // ~4.700 de vida a nivel 26
+    // hpMult 0,8 (antes 1, 15/12/2026) y damage 22 (antes 34, 14/12/2026): era el muro del minuto 5 sin mejoras.
+    baseHp: 2000, hpMult: 0.8, damage: 22, xp: 200, // ~3.800 de vida a nivel 26
     speed: [46, 58], keepDistance: 0, attackGap: [1.5, 1.1],
     bodyRadius: 18, footY: 20,
     rotation: [
@@ -256,7 +258,7 @@ export const SHIFT_BOSSES = {
     sprite: { texture: 'ciervan_img', bodyRadius: 0.2, fxScale: 1.4 }, // img/Bosses/deer.png
     quips: { lines: ['¡Esto lo hago en un momento, que no me ve nadie!', '¡Ctrl+Z! ¡¡CTRL+Z!!', '¡Girasoles!'], chance: 0.4, cooldown: 7, walking: true },
     // hpMult 2 (antes 1, 7/12/2026): en una partida fuerte moría en 18 s.
-    baseHp: 2150, hpMult: 2.0, damage: 38, xp: 220, // ~12.800 de vida a nivel 37
+    baseHp: 2150, hpMult: 2.0, damage: 28, xp: 220, // ~12.800 de vida a nivel 37 · damage 28 (antes 38, 14-15/12/2026: muro del minuto 10 sin mejoras)
     speed: [62, 76], keepDistance: 0, attackGap: [1.5, 1.05],
     bodyRadius: 20, footY: 36,
     rotation: [
@@ -301,20 +303,23 @@ export const SHIFT_BOSSES = {
       ['spores', 'roots', 'brood', 'spores', 'roots'],
       ['burrow', 'spores', 'roots', 'brood', 'burrow', 'roots']
     ],
-    // ¡Respira hondo!: `count` círculos verdes alrededor de ti (uno debajo) que se cierran en `warn` s
-    // (escalonados `stagger`): daño y VENENO (systems/spores.js) si estás dentro, y dejan `clouds`
-    // nubes de esporas grandes (×cloudScale) en cada sitio.
+    // ¡Respira hondo!: `count` círculos violetas alrededor de ti (uno debajo) que se cierran en `warn` s
+    // (escalonados `stagger`): daño y te FRENAN 2 s si estás dentro, y dejan `clouds` nubes de esporas
+    // violetas grandes (×cloudScale; frenan, no envenenan: 16/12/2026, antes verdes y venenosas).
     spores: { count: [3, 5], radius: 56, spread: 160, warn: [1.2, 1.0], stagger: 0.15, damageMult: 0.6, clouds: 3, cloudScale: 1.6, say: '🍄 ¡RESPIRA HONDO!' },
     // ¡Raíces!: raíces que crecen por el suelo desde ella hacia ti (1 en la fase 1; 3 en abanico,
     // separadas `fan` rad, en la fase 2; el aviso son las propias raíces, sin rectángulo). Al golpear:
     // daño y te enraízan `root` s (no te puedes mover).
     roots: { count: [1, 3], fan: 0.42, length: 440, width: 38, warn: [1.05, 0.9], damageMult: 0.9, root: 0.6, say: '🌱 ¡RAÍCES!' },
     // ¡¡Alimentaos!!: pare setas con patas a su alrededor (como el `summon` de otros jefes).
-    brood: { charge: 0.7, count: [8, 10], radius: [70, 110], type: 'shroom', say: '👶 ¡¡Alimentaos!!' },
-    // ¡¡Atento a tus bajos!! (fase 2): se hunde en `sink` s (no se le puede dañar), un círculo marrón
-    // te sigue `follow` s, se queda fijo `warn` s más y sale de golpe ahí: daño, te empuja hacia fuera,
-    // salta tierra y deja un anillo de `clouds` nubes de esporas (verdes: envenenan).
-    burrow: { sink: 0.5, follow: 0.8, warn: 0.7, radius: 80, damageMult: 1.2, push: { speed: 560, time: 0.25 }, clouds: 6, say: '⬇️ ¡¡ATENTO A TUS BAJOS!!' }
+    // 16/12/2026: setillas AZULES kamikaze (data/enemies.js → shroomBlue), antes las setas verdes venenosas.
+    brood: { charge: 0.7, count: [6, 8], radius: [70, 110], type: 'shroomBlue', say: '¡¡Alimentaos, mis pequeños!!' },
+    // ¡¡Atento a tus bajos!! (fase 2; animación nueva el 16/12/2026): avisa `windup` s (tiembla, gira sobre
+    // su pie, se abre una grieta y salta tierra), se hunde en `sink` s (se encoge hacia el suelo; no se le
+    // puede dañar), un círculo marrón te sigue `follow` s con tierra removiéndose (cada `moundEvery` s), se
+    // queda fijo `warn` s más y sale de golpe ahí (brota en `emerge` s): daño, te empuja hacia fuera, salta
+    // tierra y deja un anillo de `clouds` nubes de esporas violetas (frenan).
+    burrow: { windup: 0.6, sink: 0.5, follow: 0.8, warn: 0.7, moundEvery: 0.12, emerge: 0.3, radius: 80, damageMult: 1.2, push: { speed: 560, time: 0.25 }, clouds: 6, say: '⬇️ ¡¡ATENTO A TUS BAJOS!!' }
   },
 
   // DIRECTOR DE UNION (jefe final de la noche, img/Bosses/director_union.png): sale de la caseta de
@@ -326,11 +331,12 @@ export const SHIFT_BOSSES = {
     name: 'DIRECTOR DE UNION',
     report: 'Director de UNION', texture: 'inspector_boss', scale: 2,
     // union_img: img/Bosses/director_union.png (3 poses).
-    sprite: { texture: 'union_img', bodyRadius: 0.2, fxScale: 1.6, scale: 1.25 },
+    // A tamaño real (200 px), como los demás jefes (16/12/2026: antes scale 1,25, que lo dejaba en ~245 px).
+    sprite: { texture: 'union_img', bodyRadius: 0.2, fxScale: 1.6, scale: 1 },
     quips: { lines: ['¡Eso no está en el convenio del esclavo!', '¡Horas extra sin pagar!', '¡Estás despedido!', 'Eso no lo va a pagar la empresa...'], chance: 0.5, cooldown: 5 },
     final: true, victoryText: '🏆 ¡UNION DESPACHADA! RECOGE EL COFRE Y CRUZA LA PUERTA',
     // hpMult 2,8 (7/12/2026) a solas; 1,6 en pareja (versión 155: el que queda se cura).
-    baseHp: 2800, hpMult: 1.6, damage: 40, xp: 300,
+    baseHp: 2800, hpMult: 1.6, damage: 40, xp: 300, // damage 40 (15/12/2026: vuelve de 35; con las oleadas nuevas la noche con todo se ganaba 9 de cada 10)
     speed: [58, 72], keepDistance: 160, attackGap: [1.2, 0.85],
     bodyRadius: 15, footY: 34,
     rotation: [
@@ -381,7 +387,7 @@ export const SHIFT_BOSSES = {
     aura: 0xa855f7,
     quips: { lines: ['Sí, jefe', 'Lo que usted diga, jefe', 'No puedo... resistir...'], chance: 0.35, cooldown: 7, walking: true },
     final: true, victoryText: '🏆 ¡UNION DESPACHADA! RECOGE EL COFRE Y CRUZA LA PUERTA',
-    baseHp: 2800, hpMult: 1.4, damage: 38, xp: 260,
+    baseHp: 2800, hpMult: 1.4, damage: 38, xp: 260, // damage 38 (15/12/2026: vuelve de 33, como el Director)
     speed: [80, 95], keepDistance: 0, attackGap: [1.3, 0.95],
     bodyRadius: 15, footY: 34,
     rotation: [

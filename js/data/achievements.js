@@ -28,6 +28,7 @@
 //   evolutions.<id> (rayo_omega, tormenta, apagon, enjambre, megafonia, alta_tension, pasos_cri, legion_cra, cafe_cigarro), winsLowHp, winsLaserOnly,
 //   winsNoPassive, winsNoShop, best.runKills, best.level, best.noHit (segundos seguidos sin daño),
 //   levelsWon.<id del turno> (day, afternoon, night, twelve: veces completado)
+//   overtimeWon.<id del turno> (veces completado en modo Horas extra)
 //   winsByChar.<id del personaje> (gsosito, vigilante, tecnico...: turnos completados con él),
 //   oneWeaponWins.<id del turno> (turnos completados sin coger ningún arma aparte de la inicial),
 //   best.deadlyTime (segundos seguidos con la horda mortal activa), best.frenzies (Frenesís en un
@@ -270,7 +271,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'evo_alta_tension', category: 'armamento', icon: '🛡️',
-    name: 'Lo vi venir', desc: 'Consigue Sexto Sentido (Defensa + Sentidos).',
+    name: 'Onda expansiva', desc: 'Consigue la Porra de choque (Defensa + Sentidos).',
     target: 1, progress: (s) => (s.life.evolutions.alta_tension ? 1 : 0),
     reward: { chapas: 20 }
   },
@@ -351,6 +352,13 @@ export const ACHIEVEMENTS = [
     hint: 'Ni un solo extra de la máquina expendedora.',
     target: 1, progress: (s) => s.life.winsNoShop,
     reward: { chapas: 150 }
+  },
+  {
+    // 14/12/2026: modo Horas extra (data/shifts/index.js → OVERTIME). s.life.overtimeWon.<turno>.
+    id: 'horas_extra', category: 'desafio', icon: '⏱️',
+    name: 'Horas extra', desc: 'Completa los turnos de día, tarde y noche en modo Horas extra.',
+    target: 3, progress: (s) => ['day', 'afternoon', 'night'].filter(id => (s.life.overtimeWon?.[id] || 0) > 0).length,
+    reward: { chapas: 300 }
   },
   {
     id: 'ultimo_en_salir', category: 'desafio', icon: '🚪', hidden: true,

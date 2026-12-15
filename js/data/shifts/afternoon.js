@@ -8,32 +8,34 @@
 // (eagle, eagle.png). También aparece el personal de limpieza (deja un rastro de agua que
 // ralentiza). El resto de enemigos, de momento, son los del día. Las explicaciones de cada campo están en js/data/shifts/index.js.
 
+import { buildVsWaves } from './vsTemplate.js?v=219';
+
 export const AFTERNOON_SHIFT = {
   // Mapa del turno: 'city' (ciudad, data/floor.js) o 'factory' (nave logística, data/factory.js).
   map: 'factory',
 
-  // Dureza extra de los enemigos de la tarde: a partir de `from` va subiendo poco a poco hasta
-  // llegar entera en `to` (segundos). Los primeros 2:30 quedan igual (el principio ya cuesta).
-  //   hpMult: vida · damageMult: daño (a los jefes solo se les aplica el daño).
-  // power: desde el 8:00 (entrando en 4 min), extra según tu equipo: al máximo, vida ×1,8 y daño ×1,25
-  //   (encima de lo de arriba). (Hasta el 11/12/2026, `late`: desde el 9:00, +10 %/min de vida y +4 %/min
-  //   de daño.)
-  toughness: { from: 150, to: 300, hpMult: 1.4, damageMult: 1.25, power: { from: 480, ramp: 240, hp: 0.8, damage: 0.25 } },
-
-  waves: [
-    // 12/12/2026: cada tipo nuevo llega más espaciado (antes uno cada ~1 min); la cantidad (min/every)
-    // sigue subiendo con el tiempo como antes: solo la variedad llega más despacio.
-    // Ratas de siempre (mutantRat): con el dibujo de rat.png o el de rat_1.png al azar (data/enemies.js).
-    { until: 90, min: 17, every: 0.8, mix: { mutantRat: 1 } },                                              // 0:00 solo ratas
-    { until: 180, min: 28, every: 0.7, mix: { mutantRat: 4, rat2: 3 } },                                      // 1:30 + ratas de la nave
-    { until: 270, min: 40, every: 0.6, mix: { mutantRat: 3, rat2: 3, cleaner: 3 } },                           // 3:00 + limpieza (1ª horda)
-    { until: 360, min: 53, every: 0.55, mix: { mutantRat: 1, rat2: 3, cleaner: 2, eagle: 3 } },                // 4:30 + águilas
-    { until: 450, min: 65, every: 0.5, mix: { rat2: 2, cleaner: 2, eagle: 3, thief: 3 } },                     // 6:00 + ladrones
-    { until: 540, min: 77, every: 0.45, mix: { rat2: 1, cleaner: 2, eagle: 2, thief: 3, poop: 3 } },      // 7:30 + caquitas (lanzan barro)
-    { until: 630, min: 88, every: 0.41, mix: { cleaner: 2, eagle: 2, thief: 3, poop: 3, forklift: 1 } },  // 9:00 + carretillas
-    { until: 720, min: 98, every: 0.38, mix: { cleaner: 2, thief: 2, poop: 3, forklift: 3, foreman: 3 } }, // 10:30 + capataces
-    { until: Infinity, min: 110, every: 0.35, mix: { cleaner: 1, eagle: 1, poop: 2, forklift: 3, foreman: 3, execSuit: 3 } } // 12:00 + trajeados
-  ],
+  // ENEMIGOS AL ESTILO VAMPIRE SURVIVORS (15/12/2026): las 30 oleadas de Mad Forest comprimidas a los
+  // 15 minutos del turno (cada una, 30 s), con este reparto en cada papel (data/shifts/vsTemplate.js).
+  // Sin multiplicadores ocultos: la vida y el daño de cada enemigo son los de data/enemies.js.
+  // (Hasta el 15/12/2026: 9 tramos que subían poco a poco, `toughness` (vida ×1,5 y daño ×1,3 al final)
+  // y `toughness.power` (más según tu equipo).)
+  // Ratas de siempre (mutantRat): con el dibujo de rat.png o el de rat_1.png al azar (data/enemies.js).
+  waves: buildVsWaves({
+    duration: 900,
+    lateMinMult: 1.5, // segunda mitad con más enemigos (15/12/2026: con 1,2, sin mejoras se ganaba 4 de cada 10)
+    cast: {
+      fodder: { mutantRat: 1 },
+      basic: { rat2: 1 },
+      flyer: { eagle: 1 },
+      mid: { cleaner: 1, thief: 1 },
+      midHeavy: { poop: 1 },
+      fastTank: { forklift: 1, cleaner: 1 }, // con un compañero más ligero: solo carretillas era un muro hacia el 6:00
+      heavy: { foreman: 1 },
+      heavy2: { execSuit: 1 },
+      swarm: { ratGray: 1 },
+      wall: { barrier: 1 } // muro de barreras de obra (experimental: VS, muro de flores)
+    }
+  }),
 
   // Estructura en tres tercios de 5 minutos, cada uno cerrado por un jefe (data/shiftBosses.js),
   // con una horda a mitad de cada uno (el turno es más largo que el de día: una horda más):
@@ -55,6 +57,10 @@ export const AFTERNOON_SHIFT = {
   // js/data/shifts/index.js). Evitan hordas y jefes, salvo alguno de vez en cuando (chaos).
   // El corte de luz solo sale en la tarde, de momento (como mucho 2 por partida).
   mapEvents: { count: [3, 6], from: 100, until: 870, weights: { evacuation: 3, popup: 1.5, blackout: 2 }, max: { popup: 2, blackout: 2 }, calm: 25, chaos: 0.15 },
+
+  // Horas extra (data/shifts/index.js → OVERTIME): como el día, más duro que el valor general (15/12/2026: con
+  // las oleadas al estilo VS y todas las mejoras se ganaba siempre).
+  overtime: { hpMult: 1.5, damageMult: 1.35 },
 
   // 15 % por partida (antes 5 %), en un momento al azar entre el minuto 5 y el 13:00 (9/12/2026).
   portal: { chance: 0.15, from: 300, until: 780 }

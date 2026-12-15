@@ -9,12 +9,12 @@
 //   updateShiftBossFx()  (desde update) avanza los avisos del suelo (zonas que se iluminan antes
 //                        de golpear), rayos, las bombas de Rabito, la barrera y el esqueleto.
 // Los ataques que golpean una zona siempre avisan antes (zona roja/azul en el suelo).
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=206';
-import { STAR_KEYS } from '../../nightTextures.js?v=206';
-import { getShiftToughness } from '../../data/shifts/index.js?v=206';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { SHIFT_BOSSES } from '../../data/shiftBosses.js?v=219';
+import { STAR_KEYS } from '../../nightTextures.js?v=219';
+import { getShiftToughness } from '../../data/shifts/index.js?v=219';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, WORLD_Y_SPAN, getBossHpScale } from '../../utils.js?v=219';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;       // avisos: bajo los personajes
 const AIR_DEPTH = getWorldEntityDepth(0, 10500); // rayos, barrera: sobre los personajes
@@ -324,6 +324,8 @@ export const ShiftBossMethods = {
       const off = boss.body.center.y - boss.y;
       if (x != null) boss.body.reset(x, y - off);
     }
+    // Sale de debajo de la tierra (no si se le aturde enterrada): brota (updateShiftBossPuppets).
+    if (x != null) eData.emergeT = SHIFT_BOSSES[eData.shiftBoss]?.burrow?.emerge || 0.3;
     eData.burrowT = 0;
   },
 
@@ -412,6 +414,8 @@ export const ShiftBossMethods = {
       }
     }
 
+    // Puede haber muerto durante su propio ataque (p. ej. al rebotarle un golpe): ya no tiene cuerpo.
+    if (!boss.active || !boss.body) return;
     // Balanceo al andar (los gráficos provisionales no tienen animación). Con marioneta, la anima
     // updateShiftBossPuppets().
     const moving = Math.abs(boss.body.velocity.x) + Math.abs(boss.body.velocity.y) > 5;
@@ -855,7 +859,7 @@ export const ShiftBossMethods = {
           for (let i = 0; i < n; i++) {
             const ang = Math.random() * TAU;
             const d = i === 0 ? 0 : 50 + Math.random() * c.spread;
-            this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d, radius: c.radius, warn: warn + i * c.stagger, color: 0x84cc16, owner: boss, damage: dmg(c.damageMult), source: src, spore: { clouds: c.clouds, size: c.cloudScale } });
+            this.addShiftTelegraph({ kind: 'circle', x: this.player.x + Math.cos(ang) * d, y: this.player.y + 12 + Math.sin(ang) * d, radius: c.radius, warn: warn + i * c.stagger, color: 0xa855f7, owner: boss, damage: dmg(c.damageMult), source: src, spore: { clouds: c.clouds, size: c.cloudScale } });
           }
           this.bossSay(boss, c.say, '#a3e635');
         }
@@ -882,27 +886,48 @@ export const ShiftBossMethods = {
       // ¡Se entierra!: se hunde, un círculo te sigue, se queda fijo y sale de golpe ahí.
       case 'burrow': {
         const c = cfg.burrow;
+        const W = c.windup || 0;
+        const feetY = eData.puppet ? eData.puppet.y : boss.y + boss.displayHeight / 2;
+        // Aviso: tiembla y gira sobre su pie (marioneta, ver updateShiftBossPuppets), grieta y tierra.
         if (a.step === 0) {
           a.step = 1;
-          eData.burrowT = 1;
+          a.dirtT = 0;
           this.bossSay(boss, c.say, '#d97706');
-          this._sb.rings.push({ x: boss.x, y: boss.y + 20, r0: 10, r1: 80, t: 0, dur: 0.45, color: 0x92400e });
-          this.tweens.add({ targets: boss, alpha: 0, duration: c.sink * 1000 });
+          this._sb.rings.push({ x: boss.x, y: feetY - 6, r0: 8, r1: 70, t: 0, dur: W + c.sink, color: 0x78350f });
         }
-        if (a.step === 1 && a.t >= c.sink) {
+        if (a.step === 1) {
+          a.dirtT -= dt;
+          if (a.dirtT <= 0 && !this.inCraDimension) { a.dirtT = 0.1; this.burstDirt(boss.x + (Math.random() - 0.5) * 50, feetY - 4, 4); }
+          if (a.t < W) return;
+          // Se hunde: ya no se le puede dañar.
           a.step = 2;
+          eData.burrowT = 1;
+          if (!this.inCraDimension) this.burstDirt(boss.x, feetY - 4, 14);
+          this.cameras.main.shake(120, 0.005);
+          this.tweens.add({ targets: boss, alpha: 0, delay: c.sink * 600, duration: c.sink * 400 });
+        }
+        if (a.step === 2 && a.t >= W + c.sink) {
+          a.step = 3;
+          a.dirtT = 0;
           boss.setVisible(false);
           if (boss.body) boss.body.enable = false;
           const t = { kind: 'circle', x: this.player.x, y: this.player.y + 12, radius: c.radius, warn: c.follow + c.warn, color: 0x92400e, owner: boss, damage: dmg(c.damageMult), source: src, push: c.push, burrow: { boss, eData, clouds: c.clouds } };
           this.addShiftTelegraph(t);
           a.tele = t;
         }
-        // El círculo te sigue mientras dura `follow`; luego se queda fijo.
-        if (a.step === 2 && a.tele && a.t < c.sink + c.follow) {
-          a.tele.x = this.player.x;
-          a.tele.y = this.player.y + 12;
+        // El círculo te sigue mientras dura `follow`; luego se queda fijo. Tierra removiéndose encima.
+        if (a.step === 3 && a.tele) {
+          if (a.t < W + c.sink + c.follow) {
+            a.tele.x = this.player.x;
+            a.tele.y = this.player.y + 12;
+          }
+          a.dirtT -= dt;
+          if (a.dirtT <= 0 && !this.inCraDimension) {
+            a.dirtT = c.moundEvery || 0.12;
+            this.burstDirt(a.tele.x + (Math.random() - 0.5) * c.radius * 0.6, a.tele.y + (Math.random() - 0.5) * c.radius * 0.3, 2);
+          }
         }
-        if (a.t < c.sink + c.follow + c.warn + 0.3) return;
+        if (a.t < W + c.sink + c.follow + c.warn + 0.3) return;
         if (eData.burrowT > 0) this.unburrowShiftBoss(boss, eData);
         return end();
       }
@@ -1301,14 +1326,15 @@ export const ShiftBossMethods = {
   resolveShiftTelegraph(t) {
     // La Seta Madre, ¡Respira hondo!: anillo verde, nubes de esporas y veneno (el daño, abajo).
     if (t.spore) {
-      this._sb.rings.push({ x: t.x, y: t.y, r0: 10, r1: t.radius * 1.2, t: 0, dur: 0.35, color: 0x84cc16 });
+      this._sb.rings.push({ x: t.x, y: t.y, r0: 10, r1: t.radius * 1.2, t: 0, dur: 0.35, color: 0xa855f7 });
       for (let i = 0; i < t.spore.clouds; i++) {
         const ang = (i / t.spore.clouds) * TAU + Math.random() * 0.6;
         const d = i === 0 ? 0 : t.radius * (0.35 + Math.random() * 0.35);
-        this.spawnSporeCloud(t.x + Math.cos(ang) * d, t.y + Math.sin(ang) * d * 0.8, t.spore.size);
+        this.spawnSporeCloud(t.x + Math.cos(ang) * d, t.y + Math.sin(ang) * d * 0.8, t.spore.size, 'blue');
       }
       AudioSys.voceoPulse();
-      if (this.isPlayerInTelegraph(t)) this.poisonPlayer();
+      // Violetas (16/12/2026): frenan, no envenenan (el veneno es de las setas verdes).
+      if (this.isPlayerInTelegraph(t)) this.slowPlayerViolet(2);
     }
     // La Seta Madre, ¡Raíces!: brotan a lo largo de la franja; si te pillan, daño y te enraízan.
     if (t.roots != null) {
@@ -1328,10 +1354,10 @@ export const ShiftBossMethods = {
       this.cameras.main.shake(160, 0.008);
       for (let i = 0; i < clouds; i++) {
         const ang = (i / clouds) * TAU;
-        this.spawnSporeCloud(t.x + Math.cos(ang) * t.radius * 0.9, t.y + Math.sin(ang) * t.radius * 0.7, 1.3);
+        this.spawnSporeCloud(t.x + Math.cos(ang) * t.radius * 0.9, t.y + Math.sin(ang) * t.radius * 0.7, 1.3, 'blue');
       }
       this._sb.rings.push({ x: t.x, y: t.y, r0: 10, r1: t.radius * 1.4, t: 0, dur: 0.4, color: 0x92400e });
-      if (!this.inCraDimension) this.burstDirt(t.x, t.y, 18);
+      if (!this.inCraDimension) this.burstDirt(t.x, t.y, 26);
     }
     // Técnico Owlen
     if (t.zap) {
@@ -1484,11 +1510,16 @@ export const ShiftBossMethods = {
     // Cuerpos en segmentos (El Anaconda): cada segmento va por el rastro que deja la cabeza.
     for (let i = sb.chains.length - 1; i >= 0; i--) {
       const ch = sb.chains[i];
-      if (!ch.boss.active) {
+      // Solo se quita el cuerpo si el jefe ha muerto (destruido). En la Sala CRA el jefe está guardado
+      // con setActive(false): el cuerpo se oculta y vuelve con él (antes se perdía para siempre).
+      if (!ch.boss.scene) {
         ch.imgs.forEach(im => im.destroy());
         sb.chains.splice(i, 1);
         continue;
       }
+      const shown = ch.boss.active && !this.inCraDimension;
+      ch.imgs.forEach(im => { if (im.visible !== shown) im.setVisible(shown); });
+      if (!shown) continue;
       const head = ch.trail[0];
       if (Math.hypot(ch.boss.x - head.x, ch.boss.y - head.y) >= 3) {
         ch.trail.unshift({ x: ch.boss.x, y: ch.boss.y });
@@ -1507,13 +1538,23 @@ export const ShiftBossMethods = {
     // Avisos: se rellenan poco a poco y, al llenarse, golpean.
     for (let i = sb.tele.length - 1; i >= 0; i--) {
       const t = sb.tele[i];
+      // Un golpe de este mismo bucle puede haber acabado con el jefe final y vaciado la lista
+      // (clearShiftBossEffects), p. ej. con el contraataque del parry del Sexto Sentido.
+      if (!t) continue;
       if (t.flash > 0) {
         t.flash -= dt;
         if (t.flash <= 0) { sb.tele.splice(i, 1); continue; }
         this.drawTelegraph(gG, t, 1, 0.55 * (t.flash / 0.2));
         continue;
       }
-      if (t.owner && !t.owner.active) { sb.tele.splice(i, 1); continue; }
+      if (t.owner && !t.owner.active) {
+        // Su dueño ha muerto (o está guardado en la Sala CRA): fuera el aviso Y lo que llevaba en el
+        // aire (antes las monedas de la lluvia del dorado se quedaban flotando hasta el fin del turno).
+        if (t.bucket?.img) t.bucket.img.destroy();
+        if (t.bomb?.img) t.bomb.img.destroy();
+        sb.tele.splice(i, 1);
+        continue;
+      }
       t.t += dt;
       // Cubo en el aire: parábola desde el jefe hasta el centro del aviso, girando.
       if (t.bucket?.img) {
@@ -2095,6 +2136,22 @@ export const ShiftBossMethods = {
       const opts = { fast: ai.phase === 2 };
       if (eData.stunTimer > 0) {
         mode = 'stunned';
+      } else if (a && a.type === 'burrow' && cfg.burrow) {
+        // La Seta Madre se entierra: tiembla y gira sobre su pie (aviso) y luego se encoge hacia el suelo.
+        const c = cfg.burrow;
+        const W = c.windup || 0;
+        if (a.t < W) {
+          const k = a.t / Math.max(0.01, W);
+          mode = 'shake';
+          opts.rot = Math.sin(now * (14 + 16 * k)) * (0.08 + 0.17 * k);
+          opts.sx = 1 + 0.06 * k;
+          opts.sy = 1 - 0.08 * k;
+        } else {
+          const k = Math.min(1, (a.t - W) / Math.max(0.01, c.sink));
+          mode = 'shake';
+          opts.sy = Math.max(0.02, 1 - k);
+          opts.sx = 1 + 0.25 * k;
+        }
       } else if (a && CHARGES.has(a.type) && a.aim != null) {
         // Embestidas (Rabito, El Anaconda, El Ciervan Gogh, el esbirro): se agacha y se lanza.
         look = { dx: Math.cos(a.aim), dy: Math.sin(a.aim) };
@@ -2112,6 +2169,15 @@ export const ShiftBossMethods = {
         // Barrerazos: se agacha mientras avisa.
         mode = 'charge';
         opts.chargeK = a.t / pick(cfg[a.type].warn, ai.phase === 2 ? 1 : 0);
+      }
+      // Brota del suelo al salir (La Seta Madre): de bajita a su altura, con un pequeño rebote.
+      if (eData.emergeT > 0) {
+        const E = cfg.burrow?.emerge || 0.3;
+        eData.emergeT = Math.max(0, eData.emergeT - dt);
+        const k = 1 - eData.emergeT / E;
+        const back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); // Back.easeOut
+        opts.sy = (opts.sy || 1) * (0.3 + 0.7 * back);
+        opts.sx = (opts.sx || 1) * (1.15 - 0.15 * k);
       }
       this.updateBossPuppet(p.img, boss, eData, dt, now, look, mode, opts);
       if (p.held) this.updateHeldBarrier(p, eData, mode === 'charge' && !(a && a.type === 'summon') ? (opts.chargeK || 0) : 0);

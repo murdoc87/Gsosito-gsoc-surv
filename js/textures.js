@@ -35,6 +35,124 @@ export function registerCanvasTexture(scene, key, w, h, drawFn) {
 }
 
 export function buildAllTextures(scene) {
+  // HUESO que lanzan los esqueletos (weapons/skeletons.js, 15/12/2026): 12x6, blanco hueso con contorno, gira al volar.
+  // ONDA DE CHOQUE de la Porra de choque (EVO de la Defensa, weapons/baton.js; 16/12/2026): media luna dorada
+  // de 14x28 con el lado curvo hacia la derecha (el proyectil gira hacia donde va).
+  registerCanvasTexture(scene, 'baton_wave', 14, 28, (g) => {
+    const rows = [[3, 5], [4, 7], [5, 8], [6, 9], [7, 10], [7, 11], [8, 11], [8, 12], [9, 12], [9, 12], [9, 13], [9, 13], [9, 13], [9, 13]];
+    for (let i = 0; i < 14; i++) {
+      const [a, b] = rows[i];
+      [i, 27 - i].forEach(y => {
+        pxRect(g, a, y, b - a + 1, 1, '#facc15');                                // cuerpo dorado
+        pxRect(g, b, y, 1, 1, '#fffbeb');                                        // borde exterior blanco
+        if (b - a > 2) pxRect(g, a, y, 1, 1, '#b45309');                       // borde interior
+      });
+    }
+  });
+  registerCanvasTexture(scene, 'bone_proj', 12, 6, (g) => {
+    const O = '#1c1917';
+    pxRect(g, 0, 0, 3, 6, O); pxRect(g, 9, 0, 3, 6, O); pxRect(g, 2, 1, 8, 4, O);
+    pxRect(g, 1, 1, 1, 1, '#fafaf9'); pxRect(g, 1, 4, 1, 1, '#fafaf9');
+    pxRect(g, 10, 1, 1, 1, '#e7e5e4'); pxRect(g, 10, 4, 1, 1, '#e7e5e4');
+    pxRect(g, 2, 2, 8, 2, '#f5f5f4');
+    pxRect(g, 3, 2, 6, 1, '#ffffff');
+  });
+
+  // OBJETOS ROMPIBLES DEL MAPA (15/12/2026; data/breakables.js → art): uno por turno.
+  // Papelera verde de calle (día)
+  registerCanvasTexture(scene, 'brk_bin', 16, 24, (g) => {
+    const O = '#0b1220';
+    pxRect(g, 1, 3, 14, 4, O); pxRect(g, 2, 6, 12, 17, O); pxRect(g, 3, 22, 10, 2, O);
+    pxRect(g, 2, 4, 12, 2, '#16a34a'); pxRect(g, 2, 4, 12, 1, '#4ade80');        // borde de arriba
+    pxRect(g, 3, 7, 10, 15, '#15803d');                                          // cuerpo
+    pxRect(g, 4, 7, 2, 15, '#22c55e');                                           // brillo
+    pxRect(g, 11, 7, 2, 15, '#14532d');                                          // sombra
+    pxRect(g, 6, 10, 4, 4, '#f8fafc'); pxRect(g, 7, 11, 2, 2, '#15803d');        // pegatina de reciclaje
+    pxRect(g, 5, 2, 6, 2, O); pxRect(g, 6, 2, 4, 1, '#94a3b8');                  // asa
+    pxRect(g, 6, 0, 3, 3, '#d1d5db'); pxRect(g, 7, 0, 1, 1, '#f8fafc');          // papel que asoma
+  });
+  // Extintor rojo (tarde)
+  registerCanvasTexture(scene, 'brk_ext', 16, 24, (g) => {
+    const O = '#0b1220';
+    pxRect(g, 4, 5, 8, 18, O); pxRect(g, 5, 4, 6, 2, O); pxRect(g, 5, 22, 6, 2, O);
+    pxRect(g, 5, 6, 6, 16, '#dc2626');                                           // cuerpo
+    pxRect(g, 6, 6, 1, 16, '#f87171');                                           // brillo
+    pxRect(g, 10, 6, 1, 16, '#991b1b');                                          // sombra
+    pxRect(g, 5, 11, 6, 4, '#f8fafc'); pxRect(g, 6, 12, 4, 1, '#1f2937');        // etiqueta
+    pxRect(g, 6, 1, 4, 4, O); pxRect(g, 7, 2, 2, 2, '#1f2937');                  // válvula
+    pxRect(g, 9, 1, 5, 2, O); pxRect(g, 10, 1, 3, 1, '#475569');                 // palanca
+    pxRect(g, 2, 3, 3, 2, O); pxRect(g, 1, 4, 2, 10, O); pxRect(g, 1, 5, 1, 8, '#1f2937'); // manguera
+  });
+  // Farolillo (noche): cristal con una lucecita cálida y su halo pintado alrededor.
+  registerCanvasTexture(scene, 'brk_lantern', 16, 24, (g) => {
+    const O = '#0b1220';
+    g.fillStyle = 'rgba(253, 224, 71, 0.18)';
+    g.beginPath(); g.arc(8, 13, 8, 0, Math.PI * 2); g.fill();                    // halo
+    pxRect(g, 6, 0, 4, 2, O); pxRect(g, 7, 0, 2, 1, '#78716c');                  // asa
+    pxRect(g, 3, 2, 10, 3, O); pxRect(g, 4, 3, 8, 1, '#57534e');                 // tapa
+    pxRect(g, 3, 5, 10, 13, O);                                                  // marco
+    pxRect(g, 4, 5, 8, 12, '#fde68a');                                           // cristal encendido
+    pxRect(g, 6, 8, 4, 6, '#f59e0b'); pxRect(g, 7, 9, 2, 3, '#fffbeb');          // llama
+    pxRect(g, 4, 5, 1, 12, '#fef3c7');                                           // brillo del cristal
+    pxRect(g, 7, 5, 2, 12, O);                                                   // barrita del marco
+    pxRect(g, 3, 18, 10, 3, O); pxRect(g, 4, 18, 8, 1, '#57534e');               // base
+    pxRect(g, 5, 21, 6, 3, O);
+  });
+  // Trébol de 4 hojas (lo sueltan los rompibles: +Suerte)
+  registerCanvasTexture(scene, 'clover_drop', 14, 14, (g) => {
+    const O = '#052e16';
+    [[1, 1], [8, 1], [1, 8], [8, 8]].forEach(([x, y]) => {
+      pxRect(g, x, y, 5, 5, O);
+      pxRect(g, x + 1, y + 1, 3, 3, '#22c55e');
+      pxRect(g, x + 1, y + 1, 1, 1, '#86efac');
+    });
+    pxRect(g, 5, 5, 4, 4, '#16a34a');
+    pxRect(g, 9, 11, 2, 3, O); pxRect(g, 10, 11, 1, 2, '#15803d');               // tallo
+  });
+  // Relojito de HORAS EXTRA junto al reloj de la partida (systems/hud.js → updateOvertimeHud): 12x12 ámbar.
+  registerCanvasTexture(scene, 'hud_overtime_clock', 12, 12, (g) => {
+    const O = '#431407';
+    pxRect(g, 3, 0, 6, 1, O); pxRect(g, 1, 1, 10, 1, O); pxRect(g, 0, 3, 1, 6, O); pxRect(g, 11, 3, 1, 6, O);
+    pxRect(g, 1, 2, 1, 1, O); pxRect(g, 10, 2, 1, 1, O); pxRect(g, 1, 9, 1, 1, O); pxRect(g, 10, 9, 1, 1, O);
+    pxRect(g, 1, 10, 10, 1, O); pxRect(g, 3, 11, 6, 1, O);                       // contorno redondo
+    pxRect(g, 2, 2, 8, 8, '#f59e0b'); pxRect(g, 1, 3, 10, 6, '#f59e0b');         // esfera ámbar
+    pxRect(g, 3, 3, 6, 6, '#fef3c7'); pxRect(g, 2, 4, 8, 4, '#fef3c7');          // cara clara
+    pxRect(g, 5, 3, 1, 3, O);                                                    // aguja larga (las 12)
+    pxRect(g, 6, 6, 2, 1, O);                                                    // aguja corta (las 3)
+    pxRect(g, 5, 6, 1, 1, '#b45309');                                            // eje
+  });
+
+  // BARRERA DE OBRA (enemigo 'barrier', 15/12/2026; data/enemies.js): tablón de rayas amarillas y negras
+  // en diagonal sobre dos patas, con una lucecita naranja que parpadea (frame 1). Avanza muy despacio en
+  // los muros que rodean al jugador (data/shifts → wallEvents). Distinta del obstáculo fijo de la ciudad.
+  [0, 1].forEach(frame => {
+    registerCanvasTexture(scene, `barrier_${frame}`, 36, 26, (g) => {
+      // Patas (con un pie que se adelanta en el frame 1: "anda")
+      const step = frame === 1 ? 1 : 0;
+      pxRect(g, 6 - step, 14, 3, 10, '#1f2937');
+      pxRect(g, 27 + step, 14, 3, 10, '#1f2937');
+      pxRect(g, 3 - step, 23, 9, 3, '#111827');
+      pxRect(g, 24 + step, 23, 9, 3, '#111827');
+      // Tablón con borde oscuro
+      pxRect(g, 0, 5, 36, 11, '#111827');
+      pxRect(g, 1, 6, 34, 9, '#facc15');
+      // Rayas negras en diagonal (de 3 px, cada 7 px)
+      for (let x = -10; x < 36; x += 7) {
+        for (let y = 0; y < 9; y++) {
+          const sx = x + (8 - y);
+          for (let w = 0; w < 3; w++) {
+            const px = sx + w;
+            if (px >= 1 && px < 35) pxRect(g, px, 6 + y, 1, 1, '#111827');
+          }
+        }
+      }
+      // Brillo de arriba del tablón y luz de obra
+      pxRect(g, 1, 6, 34, 1, '#fde68a');
+      pxRect(g, 16, 1, 4, 4, '#111827');
+      pxRect(g, 17, 2, 2, 2, frame === 1 ? '#fb923c' : '#9a3412');
+    });
+  });
+
   // El águila de la tarde (eagle) usa este mismo dibujo si no carga img/Enemies/eagle.png.
   ['crow', 'eagle'].forEach(prefix => [0, 1].forEach(frame => {
     registerCanvasTexture(scene, `${prefix}_${frame}`, 32, 28, (g) => {
@@ -57,12 +175,20 @@ export function buildAllTextures(scene) {
     });
   }));
 
-  ['orange', 'gray'].forEach(variant => {
-    const cMain = variant === 'orange' ? '#ea580c' : '#64748b';
-    const cLight = variant === 'orange' ? '#fb923c' : '#94a3b8';
-    const cDark = variant === 'orange' ? '#9a3412' : '#334155';
-    const cEye = variant === 'orange' ? '#facc15' : '#4ade80';
-    const keyBase = variant === 'orange' ? 'catOrange' : 'catGray';
+  // Gatos: naranja y gris (enemigo 'cat') y el callejero (enemigo 'catStreet', 15/12/2026: marrón oscuro y
+  // ojos rojos; la carne de cañón de las avalanchas del día).
+  const CAT_PALETTES = {
+    orange: { main: '#ea580c', light: '#fb923c', dark: '#9a3412', eye: '#facc15', key: 'catOrange' },
+    gray: { main: '#64748b', light: '#94a3b8', dark: '#334155', eye: '#4ade80', key: 'catGray' },
+    street: { main: '#4a3426', light: '#7a5a43', dark: '#21150d', eye: '#ef4444', key: 'catStreet' }
+  };
+  Object.keys(CAT_PALETTES).forEach(variant => {
+    const P = CAT_PALETTES[variant];
+    const cMain = P.main;
+    const cLight = P.light;
+    const cDark = P.dark;
+    const cEye = P.eye;
+    const keyBase = P.key;
 
     [0, 1].forEach(frame => {
       registerCanvasTexture(scene, `${keyBase}_${frame}`, 32, 28, (g) => {
@@ -653,14 +779,56 @@ export function buildAllTextures(scene) {
     pxRect(g, 17, 18, 2, 2, '#090d14');
   });
 
+  // CHATARRA: ENGRANAJE PLATEADO (15/12/2026; antes la imagen img/Items/chapa.png, que ya no se carga).
+  // 16x16: rueda de 8 dientes con buje y agujero central, contorno oscuro y luz de arriba a la izquierda (como las
+  // gemas de XP). El halo plateado y el destello del suelo los dibuja combat.js → drawGemFx.
   registerCanvasTexture(scene, 'chapa_fallback', 16, 16, (g) => {
-    pxRect(g, 4, 1, 8, 14, '#090d14');
-    pxRect(g, 1, 4, 14, 8, '#090d14');
-    pxRect(g, 3, 3, 10, 10, '#f59e0b');
-    pxRect(g, 4, 4, 8, 8, '#facc15');
-    pxRect(g, 6, 5, 4, 6, '#fef08a');
+    const N = 16;
+    const cx = 7.5;
+    const cy = 7.5;
+    // 0: hueco · 1: diente · 2: cuerpo · 3: buje (anillo alrededor del agujero)
+    const part = (x, y) => {
+      const dx = x - cx;
+      const dy = y - cy;
+      const r = Math.hypot(dx, dy);
+      if (r <= 1.6) return 0;                          // agujero central
+      if (r <= 2.9) return 3;                          // buje
+      if (r <= 5.4) return 2;                          // cuerpo
+      if (r > 7.6) return 0;
+      const a = (Math.atan2(dy, dx) + Math.PI * 2 + Math.PI / 8) % (Math.PI / 4);
+      return Math.abs(a - Math.PI / 8) <= 0.27 ? 1 : 0; // 8 dientes anchos y cuadrados
+    };
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const k = part(x, y);
+        if (k) {
+          const dx = x - cx;
+          const dy = y - cy;
+          const r = Math.max(1, Math.hypot(dx, dy));
+          const light = (-dx - dy) / (r * 1.414); // 1 = arriba a la izquierda
+          let col;
+          if (k === 3) col = light > 0 ? '#e2e8f0' : '#94a3b8';
+          else {
+            col = '#cbd5e1';                                   // plata
+            if (light > 0.5) col = '#ffffff';                  // reflejo
+            else if (light > 0.1) col = '#f1f5f9';
+            else if (light < -0.5) col = '#64748b';            // sombra
+            else if (light < -0.1) col = '#94a3b8';
+            if (k === 2 && r > 4.6) col = light > 0 ? '#e2e8f0' : '#7c8aa0'; // canto de la rueda
+          }
+          pxRect(g, x, y, 1, 1, col);
+        } else {
+          // Contorno oscuro alrededor de lo sólido (también dentro del agujero)
+          const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oy]) => {
+            const nx = x + ox;
+            const ny = y + oy;
+            return nx >= 0 && ny >= 0 && nx < N && ny < N && part(nx, ny);
+          });
+          if (near) pxRect(g, x, y, 1, 1, '#1e293b');
+        }
+      }
+    }
   });
-
   registerCanvasTexture(scene, 'medkit', 18, 16, (g) => {
     pxRect(g, 6, 1, 6, 3, '#0f1218');
     pxRect(g, 2, 3, 14, 11, '#0f1218');

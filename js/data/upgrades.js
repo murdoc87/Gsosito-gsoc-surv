@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Mejoras de subida de nivel (ticket): pasivas, relleno y reglas de huecos y niveles.
 // Las mejoras de cada ARMA están en su ficha (js/weapons/*.js); aquí se juntan en UPGRADES.
-import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=206';
-import { isEvolved, isEvolutionReady } from './evolutions.js?v=206';
-import { isShopWeapon } from './weaponShop.js?v=206';
+import { WEAPONS, WEAPON_BY_ID, isWeaponOwned, isWeaponMaxed, getWeaponLevel, getWeaponMaxLevel } from '../weapons/index.js?v=219';
+import { isEvolved, isEvolutionReady } from './evolutions.js?v=219';
+import { isShopWeapon } from './weaponShop.js?v=219';
 
 // Tope de reducción de daño (pasiva + expendedora). Debe coincidir con getReducedDamage (js/utils.js).
 export const MAX_DAMAGE_REDUCTION = 0.5;
@@ -96,11 +96,42 @@ export const PASSIVE_UPGRADES = [
     maxLevel: 5,
     icon: '🍀',
     title: 'Suerte',
-    desc: '+5% de golpe crítico (x2 daño) y más gemas raras y objetos',
+    // +3 % de crítico por nivel (15/12/2026; antes +5 %: con la tienda se llegaba al 40-48 % de críticos ×2).
+    // La Suerte: más objetos rompibles y mejores (systems/breakables.js) y más tickets de 4 opciones (levelup.js).
+    desc: '+3% de golpe crítico (x2 daño) y más Suerte: más objetos y más tickets de 4 opciones',
     apply: (p) => {
-      p.critChance = Number(((p.critChance || 0) + 0.05).toFixed(3));
+      p.critChance = Number(((p.critChance || 0) + 0.03).toFixed(3));
       p.luck = Number(((p.luck || 1) + 0.1).toFixed(2));
     }
+  },
+  {
+    // DESODORANTE (15/12/2026; como Laurel en Vampire Survivors): una burbuja te rodea y bloquea el siguiente
+    // golpe (nivel 2: los 2 siguientes). Al romperse del todo se regenera entera a los DEODORANT.recharge s
+    // (systems/deodorant.js). Solo 2 niveles y sale poco en el ticket (rarity: peso en el sorteo; el resto, 1).
+    id: 'deodorant',
+    maxLevel: 2,
+    rarity: 0.35,
+    icon: '🧴',
+    title: 'Desodorante',
+    desc: 'Una burbuja te protege y bloquea el siguiente golpe (nivel 2: los 2 siguientes). Se regenera a los 16 s',
+    apply: (p) => {
+      p.deodorant = p.deodorant || { charges: 0, max: 0, t: 0 };
+      p.deodorant.max += 1;
+      p.deodorant.charges = p.deodorant.max;
+      p.deodorant.t = 0;
+    }
+  },
+  {
+    // CONVENIO COLECTIVO (16/12/2026; como el Spellbinder de Vampire Survivors): lo pactado dura más.
+    // +10 % de duración por nivel (st.durationMult) en: tiempo fuera de los Drones, llamas y quemadura de
+    // la PCI, vida de los esqueletos, batería de las torretas, aturdimiento de la Pérdida de comunicación
+    // y ralentización del Voceo.
+    id: 'duration',
+    maxLevel: 5,
+    icon: '📜',
+    title: 'Convenio colectivo',
+    desc: '+10 % de duración: drones, llamas, esqueletos, torretas, aturdimientos y ralentizaciones',
+    apply: (p) => { p.durationMult = Number(((p.durationMult || 1) + 0.1).toFixed(3)); }
   }
 ];
 
@@ -274,8 +305,22 @@ export const FALLBACK_UPGRADES = [
     isFallback: true,
     // Símbolo del euro en amarillo (estilo .icon-euro en style.css)
     icon: '<span class="icon-euro">€</span>',
-    title: 'Horas Extra',
+    title: 'Plus de Puesto', // (antes 'Horas Extra': se confundía con el modo Horas extra de los turnos)
     desc: '+10 de chatarra para la tienda',
     apply: (p, scene) => { if (scene) scene.addRunChapas(10, 'extra'); }
   }
 ];
+
+// BOMBA EN EL TICKET (15/12/2026): muy de vez en cuando (TICKET_BOMB_CHANCE por ticket) sustituye a una de las
+// opciones. Al elegirla, al volver a la partida explota como la bomba del suelo (systems/weapons.js →
+// detonateBombDrop: daño a todos los enemigos). No ocupa hueco ni sube de nivel.
+export const TICKET_BOMB_CHANCE = 0.015;
+export const TICKET_BOMB = {
+  id: 'ticket_bomb',
+  isFallback: true, // no se puede vetar ni repetir al re-tirar
+  isTicketBomb: true,
+  icon: '💣',
+  title: 'Bomba de mantenimiento',
+  desc: '¡BOOM! Al volver a la partida, daña a todos los enemigos de la pantalla',
+  apply: (p, scene) => { if (scene) scene._pendingTicketBomb = true; }
+};

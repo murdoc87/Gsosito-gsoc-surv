@@ -6,10 +6,10 @@
 // El ataque en curso vive en eData.goldenAct = { type, t, step, aim }. Mientras dura, su movimiento lo
 // lleva moveGoldenEnemy (desde updateEnemies, enemies.js). Aturdirlo cancela el ataque.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { GOLDEN_FAMILY, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=206';
-import { getWorldEntityDepth } from '../../utils.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { GOLDEN_FAMILY, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=219';
+import { getWorldEntityDepth } from '../../utils.js?v=219';
 
 const TAU = Math.PI * 2;
 const GOLD = 0xfacc15;

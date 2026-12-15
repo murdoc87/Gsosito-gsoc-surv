@@ -10,10 +10,10 @@
 //
 // Igual que el Operador Corrupto: updateInspectorAI() (desde updateEnemies) decide y mueve;
 // updateInspector() (desde update()) avanza sellos, zonas, marcas y efectos y anima la marioneta.
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr, getBossHpScale } from '../../utils.js?v=206';
-import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { getWorldEntityDepth, getEnemyDepth, WORLD_BASE_DEPTH, getDpr, getBossHpScale } from '../../utils.js?v=219';
+import { INSPECTOR, PARTES, PARTE_DURATION } from '../../data/inspector.js?v=219';
 
 const GROUND_DEPTH = WORLD_BASE_DEPTH - 6;           // marcas y zonas: bajo todo lo del mundo
 const MARK_DEPTH = WORLD_BASE_DEPTH - 5;
@@ -525,6 +525,9 @@ export const InspectorMethods = {
         if (Phaser.Math.Distance.Between(this.player.x, this.player.y, h.x, h.y) <= h.r + 8) {
           this.damagePlayer(Math.round(INSPECTOR.contactDamage * INSPECTOR.stamps.damageMult), { color: '#f87171', shakeIntensity: 0.014 });
           if (this.gameState !== 'PLAYING') return false;
+          // El golpe puede haber terminado con el jefe (p. ej. el contraataque del parry del Sexto Sentido):
+          // al morir se borran sus zonas (clearInspectorEffects) y esta lista ya no vale.
+          if (this.inspectorHazards !== list) return true;
         }
         const mark = this.add.image(h.x, h.y, 'stamp_denied').setDepth(MARK_DEPTH).setAngle(Phaser.Math.Between(-10, 10));
         this.inspectorMarks.push({ img: mark, t: 0, dur: INSPECTOR.stamps.markDuration, slow: INSPECTOR.stamps.markSlow });
@@ -541,7 +544,7 @@ export const InspectorMethods = {
         gg.beginPath();
         gg.arc(h.x, h.y, h.r + 6, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * left) / h.dur);
         gg.strokePath();
-        if (h.label) h.label.setText(String(Math.ceil(left))).setColor(inside ? '#bbf7d0' : '#fca5a5');
+        if (h.label?.scene) h.label.setText(String(Math.ceil(left))).setColor(inside ? '#bbf7d0' : '#fca5a5');
         // Flecha que señala la zona desde el jugador si está fuera
         if (!inside) {
           const a = Phaser.Math.Angle.Between(this.player.x, this.player.y, h.x, h.y);
@@ -566,6 +569,7 @@ export const InspectorMethods = {
           const st = this.player.getData('stats');
           this.damagePlayer(Math.round(INSPECTOR.contactDamage * INSPECTOR.protocol.fineDamageMult), { color: '#f87171', shakeIntensity: 0.012 });
           if (this.gameState !== 'PLAYING') return false;
+          if (this.inspectorHazards !== list) return true; // el jefe ha muerto con el golpe (ver arriba)
           this.applyRandomParte(st);
         }
       }

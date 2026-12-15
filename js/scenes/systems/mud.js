@@ -7,9 +7,9 @@
 //   Impacto: combat.js → onEnemyProjectileHit (pData.mud) → applyMudBlind.
 //   Mancha: updateMudBlind (cada frame, desde SurvivorScene.update) · clearMudBlind (reset de run.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { HUD_BASE_DEPTH } from '../../utils.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { HUD_BASE_DEPTH } from '../../utils.js?v=219';
 
 // every: [mín, máx] s entre disparos de cada caquita · range: distancia máxima (px) · speed: px/s de
 // la bola · damageMult: daño de la bola = daño de la caquita × esto · blind: s que tapa la vista

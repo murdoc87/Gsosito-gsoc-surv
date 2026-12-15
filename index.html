@@ -12,7 +12,7 @@
 		<!-- Instalar el juego como app (js/install.js). Iconos: npm run icons (desde img/Icons/icon.png).
 		     OJO: manifest.webmanifest lleva la ruta de GitHub Pages (/Gsosito-gsoc-surv/); si cambia el
 		     nombre del repositorio, hay que cambiarla allí. -->
-		<link rel="manifest" href="manifest.webmanifest?v=206">
+		<link rel="manifest" href="manifest.webmanifest?v=219">
 		<link rel="icon" type="image/png" sizes="192x192" href="img/Icons/icon-192.png">
 		<link rel="apple-touch-icon" href="img/Icons/apple-touch-icon.png">
 		<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 		<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 		<title>Gsosito Survivor — CRA Operator Edition</title>
-		<link rel="stylesheet" href="css/style.css?v=206">
+		<link rel="stylesheet" href="css/style.css?v=219">
 	</head>
 	<body>
 
@@ -74,7 +74,7 @@
 		    </p>
 
 		    <div id="menu-chapas-box">
-		      <img src="img/Items/chapa.png" alt="Chatarra" width="16" height="16" style="image-rendering:pixelated;">
+		      <img src="img/Items/chatarra.png" alt="Chatarra" width="16" height="16" style="image-rendering:pixelated;">
 		      <span>CHATARRA: <strong id="menu-chapas-val">0</strong></span>
 		      <span id="menu-shop-off" class="menu-shop-off hidden" title="Las mejoras de la expendedora están desactivadas">🔌 MEJORAS OFF</span>
 		    </div>
@@ -101,7 +101,7 @@
 						<!-- Interruptor "Jugar sin mejoras" (ui.js → renderShopToggle) -->
 						<button id="shop-toggle-btn" type="button" class="vending-toggle" role="switch" aria-checked="true" title="Activar o desactivar todas las mejoras compradas"></button>
 						<div class="vending-balance-badge">
-							<img src="img/Items/chapa.png" alt="Chatarra" width="16" height="16" style="image-rendering:pixelated;">
+							<img src="img/Items/chatarra.png" alt="Chatarra" width="16" height="16" style="image-rendering:pixelated;">
 							<span>CHATARRA: <strong id="shop-chapas-val">0</strong></span>
 						</div>
 						<button id="close-upgrades-btn" type="button" class="secondary-btn vending-close-btn">✕</button>
@@ -152,6 +152,8 @@
 					</div>
 					<button id="close-level-select-btn" type="button" class="secondary-btn level-select-close" aria-label="Cerrar">✕</button>
 				</div>
+				<!-- Personaje elegido; al tocarla se abre la selección de personaje (systems/ui.js → renderLevelSelect) -->
+				<button id="level-select-operator" type="button" class="level-operator"></button>
 				<div id="level-cards" class="level-cards"></div>
 				<div id="level-select-hint" class="level-select-hint">Elige un turno para empezar.</div>
 			</div>
@@ -159,21 +161,25 @@
 
 		<!-- Modal de Personajes -->
 		<div id="characters-modal" class="overlay hidden" style="z-index: 65;">
-			<div class="modern-panel" style="padding: 20px; width: min(560px, 92vw); text-align: left;">
-				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+			<div class="modern-panel characters-panel">
+				<div class="characters-head">
 					<div>
 						<div class="title-badge">Plantilla CRA</div>
 						<h2 style="font-size: 18px; color: #facc15;">SELECCIÓN DE OPERADOR</h2>
 						<div class="characters-balance">
-							<img src="img/Items/chapa.png" alt="Chatarra" width="14" height="14" style="image-rendering:pixelated;">
+							<img src="img/Items/chatarra.png" alt="Chatarra" width="14" height="14" style="image-rendering:pixelated;">
 							<span>CHATARRA: <strong id="characters-chapas-val">0</strong></span>
 						</div>
 					</div>
 					<button id="close-characters-btn" type="button" class="secondary-btn" style="padding: 8px 14px; font-size: 12px;">✕ Cerrar</button>
 				</div>
 
-				<!-- Tarjetas generadas desde js/data/characters.js (systems/achievements.js → renderCharactersModal) -->
-				<div id="characters-list" class="characters-list"></div>
+				<!-- Generado desde js/data/characters.js (systems/achievements.js → renderCharactersModal):
+				     a la izquierda la rejilla de retratos y a la derecha la ficha del personaje con su dibujo animado. -->
+				<div class="chars-layout">
+					<div id="characters-list" class="chars-grid"></div>
+					<div id="char-detail" class="char-detail"></div>
+				</div>
 
 				<p id="characters-footer" style="font-size:12px;color:#94a3b8;margin-top:12px;text-align:center;"></p>
 			</div>
@@ -360,7 +366,10 @@
 
 		<!-- Menú de Pausa -->
 		<div id="pause-screen" class="overlay hidden" style="z-index: 60;">
-			<div class="modern-panel" style="padding: 22px; width: min(380px, 90vw); text-align: center;">
+			<!-- Información de la partida a los lados (systems/ui.js → renderPauseInfo) -->
+			<div class="pause-layout">
+			<aside id="pause-info-left" class="modern-panel pause-info"></aside>
+			<div class="modern-panel pause-main" style="padding: 22px; width: min(380px, 90vw); text-align: center;">
 				<div class="title-badge">Turno en espera</div>
 				<h2 style="font-size: 22px; color: #facc15; margin-bottom: 8px;">JUEGO EN PAUSA</h2>
 				<p style="font-size: 13px; color: #cbd5e1; margin-bottom: 16px;">
@@ -371,6 +380,8 @@
 					<button id="pause-options-btn" type="button" class="secondary-btn" style="width: 100%;">Opciones</button>
 					<button id="pause-menu-btn" type="button" class="secondary-btn" style="width: 100%;">Menú principal</button>
 				</div>
+			</div>
+			<aside id="pause-info-right" class="modern-panel pause-info"></aside>
 			</div>
 		</div>
 
@@ -401,6 +412,6 @@
 
 		<div id="ios-fs-toast" class="hidden"></div>
 
-		<script type="module" src="js/game.js?v=206"></script>
+		<script type="module" src="js/game.js?v=219"></script>
 	</body>
 </html>

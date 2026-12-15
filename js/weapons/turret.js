@@ -25,10 +25,10 @@
 // Por eso el Técnico lleva +50 % de radio de recogida (data/characters.js): sus torretas matan
 // lejos de él y así le llega la experiencia.
 // Gráficos: texturas 'turret_base', 'turret_gun' y 'turret_bullet' generadas en js/textures.js.
-import Phaser from '../phaser.js?v=206';
-import { AudioSys } from '../audio.js?v=206';
-import { getWorldEntityDepth, pixelIconHtml, WORLD_BASE_DEPTH } from '../utils.js?v=206';
-import { getWeaponDamageMult } from './damage.js?v=206';
+import Phaser from '../phaser.js?v=219';
+import { AudioSys } from '../audio.js?v=219';
+import { getWorldEntityDepth, pixelIconHtml, WORLD_BASE_DEPTH } from '../utils.js?v=219';
+import { getWeaponDamageMult } from './damage.js?v=219';
 
 // No hay emoji de torreta: icono propio en pixel art (16x16), como la Defensa. En el HUD se usa la
 // imagen (iconImage) y en los textos HTML, la misma imagen como <img>.
@@ -127,7 +127,8 @@ function placeTurret(scene, st, enemies, at = null) {
     const fl = scene.add.circle(spot.x, spot.y - GUN_Y, 22, 0xe0f2fe, 0.75).setDepth(depth + 0.2);
     scene.tweens.add({ targets: fl, scale: 2, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
   }
-  return { x: spot.x, y: spot.y, base, gun, glow, t: 0, life: st.turret.life, fireT: 0.35, flash: 0, evo };
+  // Batería × Duración (pasiva Convenio colectivo: st.durationMult).
+  return { x: spot.x, y: spot.y, base, gun, glow, t: 0, life: st.turret.life * (st.durationMult || 1), fireT: 0.35, flash: 0, evo };
 }
 
 // Disparo de una torreta al enemigo más cercano (la cadencia global, como en todas las armas) y
@@ -332,6 +333,7 @@ function explodeTurret(scene, st, tur, enemies, opts = {}) {
   const blast = Math.round(dmgShot * (opts.mult || TURRET.blastMult));
   const radius = opts.radius || TURRET.blastRadius;
   const r2 = radius * radius;
+  scene.breakBreakablesInRadius?.(tur.x, tur.y, radius); // objetos rompibles (systems/breakables.js)
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
     if (!e.active) continue;
@@ -384,7 +386,7 @@ function explodeTurret(scene, st, tur, enemies, opts = {}) {
   AudioSys.bombExplosion();
   tur.base.destroy();
   tur.gun.destroy();
-  if (tur.glow) tur.glow.destroy();
+  if (tur.glow) { scene.tweens.killTweensOf(tur.glow); tur.glow.destroy(); } // su tween es infinito
 }
 
 function drawBars(scene, st, slots, dt) {
@@ -483,7 +485,7 @@ export const TURRET_WEAPON = {
     },
     {
       id: 'turret_life',
-      maxLevel: 2,
+      maxLevel: 3, // 16/12/2026: antes 2
       icon: ICON,
       title: 'Batería ampliada',
       desc: '+3 s de duración de cada torreta',
@@ -500,6 +502,16 @@ export const TURRET_WEAPON = {
       // torreta de más es un nivel que no va a daño ni a cadencia.
       requires: (p) => Boolean(p.turret?.enabled) && (p.turret.count || 1) < 4,
       apply: (p) => { p.turret.count = (p.turret.count || 1) + 1; }
+    },
+    {
+      // 16/12/2026: más mejoras entre las que elegir (al menos el doble de las 7 que hacen falta).
+      id: 'turret_range',
+      maxLevel: 3,
+      icon: ICON,
+      title: 'Calibrado',
+      desc: 'Las torretas apuntan más lejos (+25 de alcance)',
+      requires: (p) => Boolean(p.turret?.enabled),
+      apply: (p) => { p.turret.range = (p.turret.range || 270) + 25; }
     }
   ],
 
@@ -575,7 +587,7 @@ export const TURRET_WEAPON = {
 // Quita las torretas (al empezar o terminar una partida: systems/run.js).
 export function clearTurrets(scene) {
   (scene._turretSlots || []).forEach(s => {
-    if (s.turret) { s.turret.base.destroy(); s.turret.gun.destroy(); if (s.turret.glow) s.turret.glow.destroy(); }
+    if (s.turret) { s.turret.base.destroy(); s.turret.gun.destroy(); if (s.turret.glow) { scene.tweens.killTweensOf(s.turret.glow); s.turret.glow.destroy(); } }
   });
   scene._turretSlots = [];
   scene._turretPatrol = null;

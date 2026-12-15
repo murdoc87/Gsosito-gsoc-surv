@@ -11,12 +11,12 @@
 // codex: armas, pasivas y evoluciones descubiertas, para La Biblia por Excelencia (scenes/systems/bible.js):
 //   { weapons: { idArma: true }, passives: { idPasiva: true }, evolutions: { idEvolución: true } }. No se borra al cambiar de
 //   temporada de logros (solo con "Borrar logros y estadísticas").
-import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=206';
-import { LEVELS } from './data/levels.js?v=206';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=206';
-import { SHOP_UPGRADES } from './data/shop.js?v=206';
-import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=206';
-import { notifyLocalSaved } from './cloud/cloud.js?v=206';
+import { ACHIEVEMENTS, ACHIEVEMENTS_ENABLED, ACHIEVEMENTS_SEASON } from './data/achievements.js?v=219';
+import { LEVELS } from './data/levels.js?v=219';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './data/characters.js?v=219';
+import { SHOP_UPGRADES } from './data/shop.js?v=219';
+import { loadMeta, saveMeta, refreshMenuChatarraUI } from './meta.js?v=219';
+import { notifyLocalSaved } from './cloud/cloud.js?v=219';
 
 export const PROGRESS_STORAGE_KEY = 'gsosito_survivor_progress_v1';
 const PROGRESS_VERSION = 1;
@@ -28,6 +28,7 @@ function emptyLife() {
     corruptDefeated: 0, evolutions: {}, winsLowHp: 0, winsLaserOnly: 0, winsNoPassive: 0, winsNoShop: 0,
     best: { runKills: 0, level: 0, noHit: 0, deadlyTime: 0, frenzies: 0 },
     levelsWon: {}, // veces que se ha completado cada turno
+    overtimeWon: {}, // veces que se ha completado cada turno en modo Horas extra (data/shifts/index.js)
     winsByChar: {}, // turnos completados con cada personaje
     oneWeaponWins: {}, // turnos completados solo con el arma inicial (Navaja Suiza Táctica)
     anacondaClean: 0, winsNoScrap: 0, bossNoHit: 0, overqualified: 0, nightClockIns: 0,
@@ -67,7 +68,7 @@ export function loadProgress() {
     p.claimed = parsed.claimed && typeof parsed.claimed === 'object' ? { ...parsed.claimed } : { ...p.unlocked };
     const life = parsed.life || {};
     Object.keys(p.life).forEach(k => {
-      if (k === 'best' || k === 'killsByType' || k === 'evolutions' || k === 'levelsWon' || k === 'winsByChar' || k === 'oneWeaponWins' || k === 'winsCharLevel' || k === 'noDamageWins') return;
+      if (k === 'best' || k === 'killsByType' || k === 'evolutions' || k === 'levelsWon' || k === 'winsByChar' || k === 'oneWeaponWins' || k === 'winsCharLevel' || k === 'noDamageWins' || k === 'overtimeWon') return;
       if (life[k] !== undefined) p.life[k] = life[k];
     });
     p.life.killsByType = { ...(life.killsByType || {}) };
@@ -78,6 +79,7 @@ export function loadProgress() {
     p.life.oneWeaponWins = { ...(life.oneWeaponWins || {}) };
     p.life.winsCharLevel = { ...(life.winsCharLevel || {}) };
     p.life.noDamageWins = { ...(life.noDamageWins || {}) };
+    p.life.overtimeWon = { ...(life.overtimeWon || {}) };
     // Guardados de antes de contar turnos: las victorias eran todas del Turno de día.
     if (!life.levelsWon && p.life.wins > 0) p.life.levelsWon.day = p.life.wins;
     p.hiredCharacters = parsed.hiredCharacters && typeof parsed.hiredCharacters === 'object' ? { ...parsed.hiredCharacters } : {};
@@ -236,6 +238,7 @@ export function track(type, d = {}) {
           life.levelsWon[d.levelId] = (life.levelsWon[d.levelId] || 0) + 1;
           const cleared = getData().levelsCleared;
           cleared[d.levelId] = (cleared[d.levelId] || 0) + 1;
+          if (d.overtime) life.overtimeWon[d.levelId] = (life.overtimeWon[d.levelId] || 0) + 1;
         }
         // Turnos completados con cada personaje (logros "Mano dura" y "Trabajo de campo").
         const charId = getSelectedCharacter();
@@ -477,6 +480,11 @@ export function selectCharacter(id) {
 // ---------------------------------------------------------------------------
 // TURNOS (desbloqueo escalonado y gratis; requisitos en data/levels.js → unlockedBy)
 // ---------------------------------------------------------------------------
+
+// Turno completado al menos una vez (desbloquea su modo Horas extra: systems/ui.js → renderLevelSelect).
+export function isLevelCleared(levelId) {
+  return getData().levelsCleared[levelId] > 0;
+}
 
 export function isLevelUnlocked(level) {
   const req = level?.unlockedBy;

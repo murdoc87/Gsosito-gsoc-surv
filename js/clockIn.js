@@ -4,11 +4,15 @@
 // clic simulado por código no cuenta). En lugar de esperar a un toque cualquiera, el juego empieza
 // con un fichador: el toque para fichar es ese gesto, así la música del menú arranca justo al entrar.
 // Vale tocar en cualquier sitio de la pantalla o pulsar una tecla.
-import { AudioSys } from './audio.js?v=206';
-import { track, checkAchievements, saveProgress, refreshAchievementBadge } from './achievements.js?v=206';
+import { AudioSys } from './audio.js?v=219';
+import { track, checkAchievements, saveProgress, refreshAchievementBadge } from './achievements.js?v=219';
 
 const LEAVE_DELAY_MS = 650;   // tiempo que se ve "ENTRADA 09:14" antes de desvanecerse
 const FADE_MS = 450;          // duración del fundido (igual que en style.css → .clock-in-screen)
+// Mientras el juego se prepara (texturas, animaciones: SurvivorScene.create), el navegador está ocupado y
+// un toque tardaría segundos en responder. Por eso el fichador muestra "Cargando..." y no acepta el toque
+// hasta el aviso 'gsosito-ready' (15/12/2026). Por si el aviso no llegara, se activa igualmente a los:
+const READY_FALLBACK_MS = 20000;
 
 export function initClockIn() {
   const screen = document.getElementById('clock-in-screen');
@@ -26,13 +30,33 @@ export function initClockIn() {
   showNow();
   const timer = setInterval(showNow, 1000);
 
+  const btn = document.getElementById('clock-in-btn');
+  const hint = screen.querySelector('.clock-in-hint');
+  const btnText = btn ? btn.textContent : '';
+  const hintText = hint ? hint.textContent : '';
+  let ready = Boolean(window.__gsositoReady);
+  const setReady = () => {
+    if (ready && !screen.classList.contains('is-loading')) return;
+    ready = true;
+    screen.classList.remove('is-loading');
+    if (btn) { btn.textContent = btnText; btn.disabled = false; }
+    if (hint) hint.textContent = hintText;
+  };
+  if (!ready) {
+    screen.classList.add('is-loading');
+    if (btn) { btn.textContent = '⏳ CARGANDO...'; btn.disabled = true; }
+    if (hint) hint.textContent = 'Preparando el turno...';
+    window.addEventListener('gsosito-ready', setReady, { once: true });
+    setTimeout(setReady, READY_FALLBACK_MS);
+  }
+
   let punched = false;
   const onKey = (e) => {
     if (e.key === 'Tab' || e.key === 'Escape') return;
     clockIn(e);
   };
   function clockIn(e) {
-    if (punched) return;
+    if (punched || !ready) return;
     punched = true;
     if (e?.preventDefault) e.preventDefault();
     clearInterval(timer);

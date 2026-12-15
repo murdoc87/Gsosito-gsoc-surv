@@ -6,7 +6,7 @@
 // (no se acumula). Se cura con un botiquín, con "Restauración" o con un Serranito (curePoison).
 // 10/12/2026: antes la nube hacía daño y frenaba solo mientras estabas dentro.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { getWorldEntityDepth } from '../../utils.js?v=206';
+import { getWorldEntityDepth } from '../../utils.js?v=219';
 
 // every: segundos entre nubes · life: segundos que dura una nube · radius: radio que afecta (px)
 // drift: lo que se desplaza en toda su vida (px) · max: nubes a la vez (las más viejas se quitan)
@@ -17,9 +17,10 @@ export const SPORES = { every: 1.2, life: 5, radius: 30, drift: 15, max: 60 };
 // que más daño hacía de noche, porque con tantas setas casi nunca se te quitaba.)
 export const POISON = { time: 10, slowMult: 0.85, damage: 1, tick: 1, tint: 0x84cc16 };
 
-// Esporas AZULES (las que suelta La Seta Madre al andar; 12/12/2026): no envenenan, solo frenan:
-// vas a slowMult mientras estás dentro y `linger` s después de salir.
-export const BLUE_SPORES = { tint: 0x60a5fa, slowMult: 0.7, linger: 0.5 };
+// Esporas VIOLETAS (las de La Seta Madre y sus setillas azules; 12/12/2026, violetas desde el 16/12/2026 con
+// su propia textura 'spore_cloud_violet': antes eran la verde teñida y se confundían con las venenosas):
+// no envenenan, solo frenan: vas a slowMult mientras estás dentro y `linger` s después de salir.
+export const BLUE_SPORES = { slowMult: 0.7, linger: 0.5 };
 
 export const SporeMethods = {
   // Al empezar o terminar la partida.
@@ -44,12 +45,12 @@ export const SporeMethods = {
   },
 
   // Una nube de esporas en (x, y). size: tamaño (×) de la nube y de la zona que afecta.
-  // kind 'blue': esporas azules (solo frenan, BLUE_SPORES); si no, verdes (envenenan).
+  // kind 'blue': esporas violetas (solo frenan, BLUE_SPORES); si no, verdes (envenenan).
   spawnSporeCloud(x, y, size = 1, kind = null) {
     const list = this._spores || (this._spores = []);
     if (list.length >= SPORES.max) list.shift().img.destroy();
-    const img = this.add.image(x, y, 'spore_cloud').setDepth(getWorldEntityDepth(y, -6)).setAlpha(0).setScale(0.6 * size);
-    if (kind === 'blue') img.setTint(BLUE_SPORES.tint);
+    const tex = kind === 'blue' && this.textures.exists('spore_cloud_violet') ? 'spore_cloud_violet' : 'spore_cloud';
+    const img = this.add.image(x, y, tex).setDepth(getWorldEntityDepth(y, -6)).setAlpha(0).setScale(0.6 * size);
     const a = Math.random() * Math.PI * 2;
     list.push({ x, y, t: 0, img, size, blue: kind === 'blue', dx: Math.cos(a) * SPORES.drift, dy: Math.sin(a) * SPORES.drift * 0.6 });
   },
@@ -97,6 +98,12 @@ export const SporeMethods = {
       this._blueSporeT = BLUE_SPORES.linger;
       this._sporeSlowMult = BLUE_SPORES.slowMult;
     }
+  },
+
+  // Frena al jugador `seconds` s como las esporas violetas (¡Respira hondo! de La Seta Madre).
+  slowPlayerViolet(seconds) {
+    this._blueSporeT = Math.max(this._blueSporeT || 0, seconds);
+    this._sporeSlowMult = BLUE_SPORES.slowMult;
   },
 
   // Envenena (o renueva el veneno) al jugador.

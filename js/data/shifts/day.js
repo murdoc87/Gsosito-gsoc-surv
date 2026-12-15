@@ -2,30 +2,33 @@
 // GUION DEL TURNO DE DÍA (06:00 – 14:00)
 // Qué pasa y cuándo en este turno. Las explicaciones de cada campo están en js/data/shifts/index.js.
 
+import { buildVsWaves } from './vsTemplate.js?v=219';
+
 export const DAY_SHIFT = {
   // Mapa del turno: la ciudad (data/floor.js).
   map: 'city',
 
-  // Sin dureza extra al principio; desde el 7:00 (entrando en 3 min), extra según tu equipo: al
-  // máximo, vida ×1,6 y daño ×1,15. (Hasta el 11/12/2026: desde el 8:00, +12 %/min de vida y +3 %/min
-  // de daño.)
-  toughness: { power: { from: 420, ramp: 180, hp: 0.6, damage: 0.15 } },
-
-  // Oleadas (como en Vampire Survivors): en cada tramo de tiempo sale una mezcla de enemigos. Los
-  // nuevos van entrando y los antiguos se retiran poco a poco.
-  waves: [
-    // 12/12/2026: cada tipo nuevo llega más espaciado (antes uno cada ~1 min); la cantidad (min/every)
-    // sigue subiendo con el tiempo como antes: solo la variedad llega más despacio.
-    { until: 90, min: 18, every: 0.78, mix: { cat: 1 } },                                            // 0:00 solo gatos
-    { until: 180, min: 32, every: 0.65, mix: { cat: 6, mutantRat: 4 } },                             // 1:30 + ratas
-    { until: 270, min: 50, every: 0.55, mix: { cat: 3, mutantRat: 4, crow: 3 } },                    // 3:00 + cuervos (1ª horda)
-    { until: 360, min: 65, every: 0.5, mix: { cat: 1, mutantRat: 3, crow: 3, thief: 3 } },           // 4:30 + ladrones
-    { until: 450, min: 80, every: 0.45, mix: { mutantRat: 2, crow: 3, thief: 3, logistics: 3 } },    // 6:00 + logística
-    { until: 540, min: 92, every: 0.41, mix: { crow: 2, thief: 3, logistics: 3, forklift: 1 } },     // 7:30 + carretillas (pocas al principio)
-    { until: 630, min: 103, every: 0.38, mix: { thief: 2, logistics: 3, forklift: 3, foreman: 3 } }, // 9:00 + capataces
-    { until: Infinity, min: 110, every: 0.35, mix: { crow: 1, logistics: 2, forklift: 3, foreman: 3, execSuit: 3 } } // 10:30 + trajeados
-  ],
-
+  // ENEMIGOS AL ESTILO VAMPIRE SURVIVORS (15/12/2026): las 30 oleadas de Mad Forest comprimidas a los
+  // 12 minutos del turno (cada una, 24 s), con este reparto en cada papel (data/shifts/vsTemplate.js).
+  // Sin multiplicadores ocultos: la vida y el daño de cada enemigo son los de data/enemies.js.
+  // (Hasta el 15/12/2026: 8 tramos que subían poco a poco y `toughness.power`, más vida y daño según tu
+  // equipo desde el 7:00.)
+  waves: buildVsWaves({
+    duration: 720,
+    lateMinMult: 1.5, // segunda mitad con más enemigos: con todo comprado se ganaba siempre
+    cast: {
+      fodder: { cat: 1 },
+      basic: { mutantRat: 1 },
+      flyer: { crow: 1 },
+      mid: { thief: 1 },
+      midHeavy: { logistics: 1 },
+      fastTank: { forklift: 1, thief: 1 }, // con un compañero más ligero: solo carretillas era un muro hacia el 5:00
+      heavy: { foreman: 1 },
+      heavy2: { execSuit: 1 },
+      swarm: { catStreet: 1 },
+      wall: { barrier: 1 } // muro de barreras de obra (experimental: VS, muro de flores)
+    }
+  }),
   // Eventos fijos.
   timeline: [
     { at: 180,  type: 'horde', id: 'first' },
@@ -43,6 +46,10 @@ export const DAY_SHIFT = {
   // Eventos aleatorios: de 2 a 5 por partida, al azar entre el 1:40 y el 11:30 (formato en
   // js/data/shifts/index.js). Evitan hordas y jefes, salvo alguno de vez en cuando (chaos).
   mapEvents: { count: [2, 5], from: 100, until: 690, weights: { evacuation: 3, popup: 1.5 }, max: { popup: 2 }, calm: 25, chaos: 0.15 },
+
+  // Horas extra (data/shifts/index.js → OVERTIME): más duro que en los otros turnos, que el día es el más
+  // corto y con todas las mejoras se ganaba 4 de cada 5 (15/12/2026).
+  overtime: { hpMult: 1.4, damageMult: 1.3 },
 
   // Portal a la Sala CRA: 5 % de las partidas, a partir del segundo 90.
   // 15 % por partida (antes 5 %), en un momento al azar entre el minuto 5 y el 10:00 (9/12/2026).

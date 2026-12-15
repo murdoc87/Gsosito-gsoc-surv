@@ -35,7 +35,10 @@ export const ENEMY_TYPES = {
   // Cuenta como ladrón en los logros (data/achievements.js) y en el informe del turno.
   thiefNight: { speed: 66, hp: 85, damage: 9, xp: 8, radius: 11, facingLeftByDefault: false },
   logistics: { speed: 52, hp: 122, damage: 14, xp: 10, radius: 12, facingLeftByDefault: false },// tanque lento
-  forklift:  { speed: 88, hp: 244, damage: 18, xp: 17, radius: 14, scale: 2, facingLeftByDefault: true }, // rápida y dura
+  // Carretilla: 190 PS, 12 de daño y velocidad 80 (15/12/2026; antes 244, 15 y 88): es el 'rápido y duro' de las oleadas de VS
+  // (hombre lobo, 180) y sin mejoras era el muro del minuto 5.
+  forklift:  { speed: 80, hp: 150, damage: 12, xp: 17, // vida 150 (16/12/2026; antes 190: muro hacia el 5:00 sin mejoras)
+              radius: 14, scale: 2, facingLeftByDefault: true }, // rápida y dura
   foreman:   { speed: 44, hp: 333, damage: 19, xp: 17, radius: 15, facingLeftByDefault: false },// muy duro
   execSuit:  { speed: 50, hp: 529, damage: 23, xp: 23, radius: 14, facingLeftByDefault: false }, // el más duro
   // Personal de limpieza (turno de tarde): lento, aguanta algo y va fregando: deja un rastro de agua
@@ -48,17 +51,61 @@ export const ENEMY_TYPES = {
   // ANIMALES DE LA FINCA (turno de noche). Dibujos en img/Enemies/ (ENEMY_IMAGE_SPRITES, abajo); la
   // serpiente sigue con el gráfico generado en js/nightTextures.js.
   fox:       { speed: 86, hp: 11, damage: 7, xp: 5, radius: 10, facingLeftByDefault: true },   // zorro: como la rata
-  boar:      { speed: 70, hp: 60, damage: 12, xp: 9, radius: 12, facingLeftByDefault: true },  // jabalí: tanque rápido
-  deer:      { speed: 90, hp: 83, damage: 10, xp: 8, radius: 12, facingLeftByDefault: true },  // ciervo: rápido, vida media
+  // 15/12/2026, papeles de VS (data/shifts/vsTemplate.js): el jabalí es el medio-duro de la noche (antes 60 PS)
+  // y el ciervo el rápido y duro (antes 83 PS, 10 de daño y velocidad 90).
+  boar:      { speed: 70, hp: 110, damage: 10, xp: 10, radius: 12, facingLeftByDefault: true },  // jabalí: tanque rápido
+  deer:      { speed: 82, hp: 200, damage: 12, xp: 14, radius: 12, facingLeftByDefault: true },  // ciervo: rápido y duro
   vulture:   { speed: 92, hp: 32, damage: 7, xp: 6, radius: 11, facingLeftByDefault: true },   // buitre: como el cuervo
   // Seta con patas: lenta y aguanta; va dejando nubes de esporas que envenenan (lentitud y daño
   // cada segundo durante 12 s)
   // (sporeTrail, ver scenes/systems/spores.js).
   shroom:    { speed: 48, hp: 96, damage: 9, xp: 9, radius: 12, facingLeftByDefault: true, sporeTrail: true },
-  tractor:   { speed: 60, hp: 380, damage: 20, xp: 18, radius: 17, scale: 1.4, facingLeftByDefault: true }, // como la carretilla
+  // Setilla AZUL (16/12/2026): solo la pare La Seta Madre (brood). Kamikaze: rápida y frágil; al llegar a ti
+  // revienta (te hace su daño y desaparece sin dar nada) y al morir deja una nube VIOLETA que frena
+  // (no envenena). kamikaze: { r: px a los que revienta, cloud: tamaño de la nube }. No sale en las oleadas.
+  shroomBlue: { speed: 95, hp: 30, damage: 8, xp: 5, radius: 11, facingLeftByDefault: true, kamikaze: { r: 22, cloud: 1.2 } },
+  // Tractor: 450 PS (antes 380, 15/12/2026): tanque del final de la noche.
+  tractor:   { speed: 60, hp: 450, damage: 20, xp: 18, radius: 17, scale: 1.4, facingLeftByDefault: true }, // como la carretilla
   // Serpiente: solo la llama El Anaconda ("¡Serpientes a mí!"): cruza la pantalla en línea recta muy
   // deprisa (la velocidad la pone el ataque) y se va por el otro lado. No sale en las oleadas.
-  snake:     { speed: 230, hp: 20, damage: 10, xp: 4, radius: 7, scale: 1.5, facingLeftByDefault: true }
+  snake:     { speed: 230, hp: 20, damage: 10, xp: 4, radius: 7, scale: 1.5, facingLeftByDefault: true },
+
+  // TIPOS NUEVOS (15/12/2026, papeles de las oleadas al estilo Vampire Survivors: data/shifts/vsTemplate.js).
+  // Como en VS, varios son un dibujo ya existente RECOLOREADO (ENEMY_IMAGE_SPRITES → recolor, abajo).
+  //   hpPerLevel opcional: vida = hpPerLevel × tu nivel al aparecer (no cambia después), como los muros
+  //              de flores de VS. Sustituye a `hp`.
+  //   base / tint / scaleMult  opcional, variante sencilla: toma el dibujo de `base` teñido con `tint`.
+  // Gato callejero (día): carne de cañón de las avalanchas (VS: los esqueletos del minuto 11). Dibujo
+  // generado en js/textures.js (gato marrón oscuro con ojos rojos), algo más grande.
+  catStreet: { speed: 80, hp: 40, damage: 8, xp: 6, radius: 11, scale: 1.3, facingLeftByDefault: true },
+  // Rata gris gorda (tarde): lo mismo, con la rata gris (rat_1.png) más clara y más grande.
+  ratGray:   { speed: 88, hp: 40, damage: 8, xp: 6, radius: 12, facingLeftByDefault: false },
+  // Murciélago (noche): carne de cañón voladora, rápido y muy blando (VS: los Pipistrello).
+  // PROVISIONAL: el buitre en pequeño y morado, hasta que haya dibujo propio (img/Enemies/murcielago.png).
+  bat:       { speed: 96, hp: 6, damage: 5, xp: 3, radius: 8, facingLeftByDefault: false },
+  // Jeep (noche): segundo tanque, más grande que el tractor (VS: mantícoras y momias de 500).
+  // PROVISIONAL: el tractor en azul y más grande, hasta que haya dibujo propio (jeep u oso).
+  jeep:      { speed: 56, hp: 700, damage: 22, xp: 26, radius: 30, facingLeftByDefault: false },
+  // Barrera de obra (experimental, todos los turnos): muro que te rodea (data/shifts → wallEvents). Lenta,
+  // casi no hace daño y su vida crece con tu nivel (VS: el muro de flores, 30 × nivel). Dibujo generado
+  // en js/textures.js (rayas amarillas y negras), distinto del obstáculo fijo de la ciudad.
+  barrier:   { speed: 20, hpPerLevel: 30, hp: 30, damage: 2, xp: 4, radius: 12, facingLeftByDefault: false, noGolden: true }
+};
+
+// ÉLITES MORADOS (15/12/2026): de vez en cuando un enemigo normal sale con un contorno morado neón (dibujo
+// propio generado al vuelo: SurvivorScene.ensureEliteAnim), más duro que su versión normal, y al morir
+// suelta una gema de XP ROJA (systems/combat.js). No existen en Vampire Survivors: son propios del juego.
+//   chance     probabilidad por cada enemigo normal que aparece (oleadas; no en hordas, estampidas ni muros)
+//   from       desde qué fracción del turno (hasta el jefe final) pueden salir
+//   maxAlive   como mucho tantos vivos a la vez
+//   hp / damage / speed / scale   × los de su tipo (y la vida, como poco hpPerLevel × tu nivel)
+//   xpMult     la gema roja vale × esto la gema normal de su tipo (es lo único que sueltan)
+// (15/12/2026, tras la partida del usuario: ×4 de vida eran dos golpes; ahora ×12, más pesados, gema ×8.)
+//   outline / glow   color del contorno (y de su brillo interior) y del halo que late a sus pies
+export const ELITE = {
+  chance: 0.012, from: 0.08, maxAlive: 6,
+  hp: 12, hpPerLevel: 25, damage: 1.3, speed: 0.9, scale: 1.25, xpMult: 8,
+  outline: '#c026d3', outlineInner: '#f0abfc', glow: 0xd946ef
 };
 
 // RASTRO DE AGUA del personal de limpieza (scenes/systems/waterTrail.js):
@@ -183,6 +230,20 @@ export const ENEMY_IMAGE_SPRITES = {
     facingLeftByDefault: false,
     radius: 12,
     bodyOffset: [13, 18]
+  },
+  // Setilla azul provisional: la seta (seta.png) con el sombrero azul. Para el dibujo propio: 2 fotogramas de
+  // 50x50 mirando a la derecha (100x50), cambia `path` y quita `recolor`.
+  shroomBlue: {
+    sheetKey: 'shroom_blue_sheet',
+    path: 'img/Enemies/seta.png',
+    recolor: { hue: 215, sat: 1.2, light: 1.0 },
+    frameRects: [[0, 0, 50, 50], [50, 0, 50, 50]],
+    frames: 2,
+    frameRate: 9,
+    scale: 0.85,
+    facingLeftByDefault: false,
+    radius: 11,
+    bodyOffset: [14, 19]
   },
   // img/Enemies/tractor.png mide 200x100 (dibujo nuevo, 10/12/2026): dibujos en x 5-94 y x 105-194
   // (mira a la derecha).
@@ -313,6 +374,50 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 12,
     bodyOffset: [8, 20]
   },
+  // RECOLOREADOS (15/12/2026): el dibujo de otro enemigo con otro color, como hace Vampire Survivors.
+  //   recolor: { hue: grados que gira el tono, sat: × saturación, light: × luminosidad } (se aplica una vez al
+  //   cargar: SurvivorScene.recolorSheet). Para usar un dibujo propio, cambia `path` y los frameRects y quita
+  //   `recolor`.
+  // Jeep provisional: el tractor (tractor.png) del verde al azul y más grande.
+  jeep: {
+    sheetKey: 'jeep_sheet',
+    path: 'img/Enemies/tractor.png',
+    recolor: { hue: 95, sat: 1.1, light: 1.0 },
+    frameRects: [[0, 0, 100, 100], [100, 0, 100, 100]],
+    frames: 2,
+    frameRate: 8,
+    scale: 1.25,
+    facingLeftByDefault: false,
+    radius: 28,
+    bodyOffset: [22, 27]
+  },
+  // Murciélago provisional: el buitre (buitre.png) morado y pequeño.
+  bat: {
+    sheetKey: 'bat_sheet',
+    path: 'img/Enemies/buitre.png',
+    recolor: { hue: 250, sat: 1.6, light: 0.9 },
+    frameRects: [[0, 0, 45, 45], [45, 0, 45, 45]],
+    outline: 'rgba(196, 181, 253, 0.9)',
+    frames: 2,
+    frameRate: 12,
+    scale: 0.6,
+    facingLeftByDefault: false,
+    radius: 12,
+    bodyOffset: [10, 12]
+  },
+  // Rata gris gorda: la rata gris (rat_1.png) más clara y azulada, y más grande.
+  ratGray: {
+    sheetKey: 'ratGray_sheet',
+    path: 'img/Enemies/rat_1.png',
+    recolor: { hue: 200, sat: 0.6, light: 1.35 },
+    frameRects: [[0, 0, 43, 25], [47, 0, 43, 25]],
+    frames: 2,
+    frameRate: 11,
+    scale: 1.3,
+    facingLeftByDefault: false,
+    radius: 10,
+    bodyOffset: [11, 5]
+  },
   // Hombre trajeado. img/Enemies/trajeado.png mide 91x52: dibujos en x 0-42 y x 50-88; la cabeza está en
   // x 26 y x 76, así que el segundo recorte empieza en x 49 para que no "salte" al andar.
   execSuit: {
@@ -344,9 +449,19 @@ export function pickEnemySpawnConfig(waves, elapsedTime, roll) {
     r -= w;
     if (r < 0) { typeId = id; break; }
   }
+  return resolveEnemyType(typeId);
+}
+
+// Configuración de un tipo para crearlo: `key` es el dibujo (y el nombre en logros), `typeId` el tipo de la
+// tabla (topes typeCap). Las variantes (`base`) toman el dibujo, la escala y los rastros de su base.
+export function resolveEnemyType(typeId) {
   const type = ENEMY_TYPES[typeId];
-  let key = typeId;
-  if (typeId === 'cat') key = Math.random() > 0.45 ? 'catOrange' : 'catGray';
-  else if (typeId === 'mutantRat') key = Math.random() < 0.5 ? 'mutantRat' : 'rat1'; // rat.png o rat_1.png
-  return { ...type, key, scale: type.scale || 1 };
+  const artId = type.base || typeId;
+  const art = ENEMY_TYPES[artId] || type;
+  let key = artId;
+  if (artId === 'cat') key = Math.random() > 0.45 ? 'catOrange' : 'catGray';
+  else if (artId === 'mutantRat') key = Math.random() < 0.5 ? 'mutantRat' : 'rat1'; // rat.png o rat_1.png
+  const out = { ...art, ...type, key, typeId, scale: (art.scale || 1) * (type.scaleMult || 1) };
+  delete out.base;
+  return out;
 }

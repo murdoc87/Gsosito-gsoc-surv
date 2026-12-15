@@ -1,12 +1,12 @@
 // @ts-nocheck
 // HUD dibujado en Phaser, textos flotantes, banner de horda y fuegos artificiales.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=206';
-import { AudioSys } from '../../audio.js?v=206';
-import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=206';
-import { PARTES } from '../../data/inspector.js?v=206';
-import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=206';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=206';
+import Phaser from '../../phaser.js?v=219';
+import { AudioSys } from '../../audio.js?v=219';
+import { HUD_BASE_DEPTH, getWorldEntityDepth, formatTime, getDpr } from '../../utils.js?v=219';
+import { PARTES } from '../../data/inspector.js?v=219';
+import { MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, getWeaponSlotInfo, getPassiveSlotInfo } from '../../data/upgrades.js?v=219';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=219';
 
 // Textos flotantes: duración de la animación, tope de números de daño a la vez y tamaño de la caché.
 const FLOATING_LABEL_DURATION = 0.65; // números de daño
@@ -23,6 +23,14 @@ function getMessageDuration(text) {
 }
 const MAX_DAMAGE_NUMBERS = 40;
 const FLOATING_LABEL_CACHE_MAX = 300;
+// Números de daño con fuente de mapa de bits (getDamageFontKey): solo estos caracteres.
+const DAMAGE_FONT_CHARS = '0123456789!';
+const DAMAGE_FONT_TEXT_RE = /^[0-9!]+$/;
+// Animación de los números de daño (15/12/2026): popFrom → escala inicial del 'pop' (vuelve a 1 en popTime s),
+// rise px que sube, drift px de desvío lateral (al azar ±), fadeFrom fracción del tiempo desde la que se
+// desvanece, y los críticos: critScale más grandes, critDuration s y temblor de shakePx durante shakeTime s.
+// Colores: normal blanco y crítico amarillo, ambos con contorno negro (combat.js → damageEnemy).
+const DAMAGE_ANIM = { popFrom: 1.55, popTime: 0.12, rise: 26, drift: 8, fadeFrom: 0.62, critScale: 1.35, critDuration: 0.8, shakePx: 2.2, shakeTime: 0.2 };
 
 // Panel de vida/XP (pixel art). El retrato ocupa x/y 7-55 y su marco llega a 59, así que las barras
 // empiezan en x 64. La placa de fondo es una textura que se genera una sola vez; las barras se
@@ -121,6 +129,9 @@ export const HudMethods = {
       fontSize: '16px',
       color: '#f8fafc'
     }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2);
+    // Relojito de Horas extra a la izquierda del tiempo (updateOvertimeHud).
+    this.hudOvertimeIcon = this.add.image(0, 19, 'hud_overtime_clock').setScale(1.5)
+      .setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 2).setVisible(false);
 
     this.hudKillsText = this.add.text(10, 62, 'BAJAS: 0', {
       ...hudInfoStyle,
@@ -669,6 +680,7 @@ export const HudMethods = {
     this.hudXpText.setText(`XP ${st.xp}/${st.xpToNext}`);
 
     this.hudTimeText.setPosition(this.scale.width / 2, 10).setText(`${formatTime(this.elapsedTime)} / ${formatTime(this.shift ? this.shift.bossAt : 720)}`);
+    this.updateOvertimeHud();
     this.hudKillsText.setPosition(10, 62 + yo).setText(`BAJAS: ${this.kills}`);
     if (this.hudChapaIcon) this.hudChapaIcon.setPosition(18, 87 + yo);
     if (this.hudChapaText) this.hudChapaText.setPosition(30, 80 + yo).setText(`${this.runChapasCollected || 0}`);
@@ -1085,8 +1097,119 @@ export const HudMethods = {
     return entry;
   },
 
+  // Fuente de mapa de bits para los números de daño (dígitos y "!"), una por color, dibujada con el
+  // mismo sello (Chakra Petch 11px negrita con contorno). Antes cada número distinto ("137", "274!")
+  // creaba un canvas y una textura nueva en la GPU; con multiplicadores y críticos casi todos eran
+  // distintos y en hordas se creaban decenas por segundo. Ahora no se crea ninguna durante la partida.
+  getDamageFontKey(color) {
+    const key = `__dmgfont_${this.floatingLabelFontGen}_${color}`;
+    if (this.cache.bitmapFont.exists(key)) return key;
+    const stamp = this.floatingLabelStamp;
+    const res = getDpr();
+    stamp.setColor(color);
+    const glyphs = [];
+    let atlasW = 0;
+    let atlasH = 0;
+    for (const ch of DAMAGE_FONT_CHARS) {
+      stamp.setText(ch);
+      const src = stamp.canvas;
+      const c = document.createElement('canvas');
+      c.width = src.width;
+      c.height = src.height;
+      c.getContext('2d').drawImage(src, 0, 0);
+      // Avance: lo que ocupa el carácter en el texto (sin el margen del contorno), en píxeles del lienzo.
+      const adv = Math.max(1, Math.round(stamp.context.measureText(ch).width * res));
+      glyphs.push({ ch, c, x: atlasW, adv });
+      atlasW += c.width + 2;
+      atlasH = Math.max(atlasH, c.height);
+    }
+    const atlas = document.createElement('canvas');
+    atlas.width = atlasW;
+    atlas.height = atlasH;
+    const ag = atlas.getContext('2d');
+    glyphs.forEach(gl => ag.drawImage(gl.c, gl.x, 0));
+    const texKey = `${key}_tex`;
+    if (this.textures.exists(texKey)) this.textures.remove(texKey);
+    this.textures.addCanvas(texKey, atlas);
+    // Mismo formato que genera Phaser (ParseRetroFont / ParseXMLBitmapFont), con ancho por carácter.
+    const data = { retroFont: true, font: key, size: atlasH, lineHeight: atlasH, chars: {} };
+    glyphs.forEach(gl => {
+      const w = gl.c.width;
+      const h = gl.c.height;
+      data.chars[gl.ch.charCodeAt(0)] = {
+        x: gl.x, y: 0, width: w, height: h,
+        centerX: Math.floor(w / 2), centerY: Math.floor(h / 2),
+        xOffset: 0, yOffset: 0, xAdvance: gl.adv, data: {}, kerning: {},
+        u0: gl.x / atlasW, v0: 1, u1: (gl.x + w) / atlasW, v1: 1 - h / atlasH
+      };
+    });
+    this.cache.bitmapFont.add(key, { data, frame: null, texture: texKey });
+    return key;
+  },
+
+  // Número de daño: BitmapText reutilizable (pool propio) con la fuente de su color.
+  spawnDamageLabel(x, y, text, color) {
+    const active = this.floatingLabelActive;
+    const fontKey = this.getDamageFontKey(color);
+    let item = null;
+    let damageCount = 0;
+    let oldest = null;
+    for (const it of active) {
+      if (!it.isDamage) continue;
+      damageCount++;
+      if (it.isBitmap && (!oldest || it.t > oldest.t)) oldest = it;
+    }
+    // Tope en pantalla: se recicla el número de daño más antiguo (el que más se ha desvanecido).
+    if (damageCount >= MAX_DAMAGE_NUMBERS && oldest) item = oldest;
+    if (!item) {
+      if (!this.damageLabelFree) this.damageLabelFree = [];
+      const bt = this.damageLabelFree.pop() ||
+        this.add.bitmapText(0, 0, fontKey, '').setOrigin(0.5).setScale(1 / getDpr());
+      item = { img: bt, entry: null, t: 0, y0: 0, isDamage: true, isBitmap: true };
+      active.push(item);
+    }
+    const bt = item.img;
+    if (bt.font !== fontKey) bt.setFont(fontKey).setText('');
+    // Animación (updateFloatingLabels → animateDamageLabel): 'pop' al aparecer, sube con frenada y se
+    // desvía un poco hacia un lado. Los críticos (acaban en '!') son más grandes y tiemblan al salir.
+    const crit = String(text).endsWith('!');
+    item.t = 0;
+    item.y0 = y;
+    item.x0 = x;
+    item.drift = (Math.random() * 2 - 1) * DAMAGE_ANIM.drift;
+    item.crit = crit;
+    item.baseScale = (crit ? DAMAGE_ANIM.critScale : 1) / getDpr();
+    item.duration = crit ? DAMAGE_ANIM.critDuration : FLOATING_LABEL_DURATION;
+    bt.setText(String(text))
+      .setScale(item.baseScale * DAMAGE_ANIM.popFrom)
+      .setPosition(x, y)
+      .setAlpha(1)
+      .setVisible(true)
+      .setActive(true)
+      .setDepth(getWorldEntityDepth(y, 11000));
+  },
+
+  // Un número de daño en su instante it.t (ver DAMAGE_ANIM): pop de escala, subida con frenada, desvío
+  // lateral, temblor de los críticos al aparecer y desvanecido al final.
+  animateDamageLabel(it, dur) {
+    const A = DAMAGE_ANIM;
+    const p = Math.min(1, it.t / dur);
+    const pop = it.t < A.popTime ? A.popFrom + (1 - A.popFrom) * (it.t / A.popTime) : 1;
+    const rise = 1 - (1 - p) * (1 - p);
+    const shake = it.crit && it.t < A.shakeTime ? Math.sin(it.t * 95) * A.shakePx * (1 - it.t / A.shakeTime) : 0;
+    it.img.setScale(it.baseScale * pop);
+    it.img.x = it.x0 + it.drift * rise + shake;
+    it.img.y = it.y0 - A.rise * rise;
+    it.img.alpha = p < A.fadeFrom ? 1 : 1 - (p - A.fadeFrom) / (1 - A.fadeFrom);
+  },
+
   spawnFloatingLabel(x, y, text, color, isDamage) {
     if (!this.floatingLabelCache) this.initFloatingLabels();
+    // Solo dígitos y "!": fuente de mapa de bits. Cualquier otro texto, por la vía de siempre.
+    if (isDamage && DAMAGE_FONT_TEXT_RE.test(String(text))) {
+      this.spawnDamageLabel(x, y, text, color);
+      return;
+    }
     const entry = this.getFloatingLabelTexture(text, color);
     const active = this.floatingLabelActive;
 
@@ -1097,7 +1220,7 @@ export const HudMethods = {
       for (const it of active) {
         if (!it.isDamage) continue;
         damageCount++;
-        if (!oldest || it.t > oldest.t) oldest = it;
+        if (!it.isBitmap && (!oldest || it.t > oldest.t)) oldest = it;
       }
       if (damageCount >= MAX_DAMAGE_NUMBERS && oldest) {
         // Se recicla el número de daño más antiguo (el que más se ha desvanecido).
@@ -1141,7 +1264,9 @@ export const HudMethods = {
         this.releaseFloatingLabel(it);
         continue;
       }
-      if (it.isDamage) {
+      if (it.isBitmap) {
+        this.animateDamageLabel(it, dur);
+      } else if (it.isDamage) {
         const p = it.t / dur;
         it.img.y = it.y0 - 24 * p;
         it.img.alpha = 1 - p;
@@ -1160,7 +1285,9 @@ export const HudMethods = {
     if (it.entry) it.entry.uses--;
     it.entry = null;
     it.img.setVisible(false).setActive(false);
-    this.floatingLabelFree.push(it.img);
+    // Números de daño (BitmapText) y demás textos (Image) tienen cada uno su pool.
+    if (it.isBitmap) (this.damageLabelFree || (this.damageLabelFree = [])).push(it.img);
+    else this.floatingLabelFree.push(it.img);
   },
 
   clearFloatingLabels() {
@@ -1208,12 +1335,95 @@ export const HudMethods = {
     });
   },
 
+  // ¡PARRY! (Sexto Sentido, weapons/baton.js): cartel grande en el centro de la pantalla que salta y se
+  // desvanece. Un solo texto que se reutiliza.
+  showParryBanner() {
+    if (!this._parryText || !this._parryText.scene) {
+      this._parryText = this.add.text(0, 0, 'PARRY!', {
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        fontSize: '46px',
+        color: '#facc15',
+        stroke: '#1c1003',
+        strokeThickness: 8,
+        resolution: getDpr()
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 4);
+    }
+    const t = this._parryText;
+    this.tweens.killTweensOf(t);
+    t.setPosition(this.scale.width / 2, this.scale.height * 0.34).setScale(0.6).setAlpha(1).setVisible(true).setAngle(-4);
+    // (Con la cámara lenta los tweens van a 0,15: estas duraciones son de tiempo de juego.)
+    this.tweens.add({ targets: t, scale: 1.15, angle: 0, duration: 70, ease: 'Back.easeOut', onComplete: () => {
+      this.tweens.add({ targets: t, scale: 1, duration: 90, onComplete: () => {
+        this.tweens.add({ targets: t, alpha: 0, y: t.y - 14, delay: 260, duration: 280, onComplete: () => t.setVisible(false) });
+      } });
+    } });
+  },
+
   hideBossWarning() {
     if (this._bossWarningTween) {
       this._bossWarningTween.stop();
       this._bossWarningTween = null;
     }
     if (this.bossWarningGraphics) this.bossWarningGraphics.setVisible(false);
+  },
+
+  // HORAS EXTRA (15/12/2026): relojito ámbar junto al tiempo y el tiempo en naranja suave mientras dura.
+  updateOvertimeHud() {
+    const icon = this.hudOvertimeIcon;
+    if (!icon) return;
+    const on = Boolean(this.shift?.overtime) && this.isInActiveRun();
+    if (icon.visible !== on) icon.setVisible(on);
+    const color = on ? '#fdba74' : '#f8fafc';
+    if (this._hudTimeColor !== color) {
+      this._hudTimeColor = color;
+      this.hudTimeText.setColor(color);
+    }
+    if (on) icon.setPosition(this.hudTimeText.x - this.hudTimeText.width / 2 - 12, this.hudTimeText.y + this.hudTimeText.height / 2);
+    if (this._otPill) this._otPill.setX(this.scale.width / 2);
+  },
+
+  // Aviso discreto al empezar en Horas extra: una pastilla bajo el reloj que baja, se queda un poco y se
+  // desvanece (antes era el cartel grande de las hordas, que parpadeaba).
+  showOvertimeNotice() {
+    const mult = this.shift?.overtime?.chapasMult || 1;
+    if (!this._otPill) {
+      const dpr = getDpr();
+      const text = this.add.text(0, 0, '', {
+        fontFamily: '"Chakra Petch", "Press Start 2P", monospace',
+        fontStyle: 'bold',
+        fontSize: '11px',
+        color: '#fed7aa',
+        resolution: dpr
+      }).setOrigin(0.5);
+      const bg = this.add.graphics();
+      this._otPill = this.add.container(this.scale.width / 2, 44, [bg, text])
+        .setScrollFactor(0).setDepth(HUD_BASE_DEPTH + 3);
+      this._otPillBg = bg;
+      this._otPillText = text;
+    }
+    const text = this._otPillText;
+    text.setText(`Horas extra · chatarra ×${mult}`);
+    const w = Math.ceil(text.width) + 30;
+    const h = 20;
+    const bg = this._otPillBg;
+    bg.clear();
+    bg.fillStyle(0x0f131a, 0.72).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    bg.lineStyle(1, 0xf59e0b, 0.85).strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const pill = this._otPill;
+    this.tweens.killTweensOf(pill);
+    pill.setPosition(this.scale.width / 2, 38).setAlpha(0).setVisible(true);
+    this.tweens.add({ targets: pill, y: 44, alpha: 1, duration: 300, ease: 'Cubic.easeOut' });
+    this.tweens.add({
+      targets: pill, alpha: 0, delay: 2800, duration: 600, ease: 'Sine.easeIn',
+      onComplete: () => pill.setVisible(false)
+    });
+  },
+
+  hideOvertimeNotice() {
+    if (!this._otPill) return;
+    this.tweens.killTweensOf(this._otPill);
+    this._otPill.setVisible(false);
   },
 
   showHordeBanner(msg, color = '#ef4444') {
