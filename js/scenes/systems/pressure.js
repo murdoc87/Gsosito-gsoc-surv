@@ -26,11 +26,11 @@
 //    (damageEnemy) y se ve en el HUD (hud.js).
 //
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=219';
-import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=219';
-import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=219';
-import { getShopPower, getShopToughness } from '../../data/shop.js?v=219';
-import { loadMeta, getActiveLevels } from '../../meta.js?v=219';
+import { WEAPONS, getWeaponLevel, isWeaponOwned, getWeaponMaxLevel } from '../../weapons/index.js?v=224';
+import { PASSIVE_UPGRADES, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS } from '../../data/upgrades.js?v=224';
+import { HUD_BASE_DEPTH, getWorldEntityDepth } from '../../utils.js?v=224';
+import { getShopPower, getShopToughness } from '../../data/shop.js?v=224';
+import { loadMeta, getActiveLevels } from '../../meta.js?v=224';
 
 // every: cada cuántos s se recalcula el equipo (_playerPower).
 export const POWER = { every: 2 };

@@ -5,8 +5,8 @@
 // Bloquear da DEODORANT.invuln s sin recibir daño (ni golpes ni contacto), como en VS.
 // stats.deodorant = { charges, max, t } (lo crea la pasiva al cogerla).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { getWorldEntityDepth } from '../../utils.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { getWorldEntityDepth } from '../../utils.js?v=224';
 
 // recharge: s hasta volver a llenarse · invuln: s sin daño tras bloquear · radius: tamaño de la burbuja
 export const DEODORANT = { recharge: 16, invuln: 0.8, radius: 21 }; // invuln > CONTACT_DRAIN.longInvuln

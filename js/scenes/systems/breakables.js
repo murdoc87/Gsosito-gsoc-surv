@@ -8,9 +8,9 @@
 //     si hay uno a tiro y en pantalla; los que pegan con damageEnemy (combat.js) también los rompen.
 // Al romperse sueltan un objeto (BREAKABLES.drops) y saltan unos trozos (systems/deathFx.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { getWorldEntityDepth, setDepthIfChanged } from '../../utils.js?v=219';
-import { BREAKABLES } from '../../data/breakables.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { getWorldEntityDepth, setDepthIfChanged } from '../../utils.js?v=224';
+import { BREAKABLES } from '../../data/breakables.js?v=224';
 
 // Colores de los trozos al romperse, por dibujo.
 const PIECES = {

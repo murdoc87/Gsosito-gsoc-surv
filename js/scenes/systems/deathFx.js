@@ -9,8 +9,8 @@
 // Todo con pools y topes (cientos de bajas por minuto en el móvil): los píxeles se dibujan en un solo
 // Graphics; los "fantasmas" son Images reutilizables.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=219';
-import { getWorldEntityDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=219';
+import Phaser from '../../phaser.js?v=224';
+import { getWorldEntityDepth, WORLD_BASE_DEPTH } from '../../utils.js?v=224';
 
 // ghost: duración (s), cuánto se estira en horizontal y sube (px) · pixels: cuántos saltan [mín, máx], su
 // tamaño, velocidad y vida · gravity: px/s² · max*: topes (al llegar, se recicla el más antiguo).
@@ -27,7 +27,7 @@ export const DEATH_FX = {
 const DEATH_COLORS = {
   catOrange: [0xea580c, 0xfb923c, 0x9a3412], catGray: [0x64748b, 0x94a3b8, 0x334155], catStreet: [0x4a3426, 0x7a5a43, 0xef4444],
   mutantRat: [0x4d7c0f, 0x84cc16, 0x3f6212], rat1: [0x52525b, 0xa1a1aa, 0xf9a8d4], rat2: [0xb91c1c, 0xf97316, 0xfde047], ratGray: [0xa1a1aa, 0xe4e4e7, 0xf9a8d4],
-  crow: [0x1e293b, 0x475569, 0xfacc15], eagle: [0x78350f, 0xfef3c7, 0xfacc15], vulture: [0x292524, 0x78716c, 0xfca5a5], bat: [0x6d28d9, 0xa78bfa, 0x2e1065],
+  crow: [0x1e293b, 0x475569, 0xfacc15], eagle: [0x78350f, 0xfef3c7, 0xfacc15], vulture: [0x292524, 0x78716c, 0xfca5a5], bat: [0x3b0764, 0x6b21a8, 0x52525b],
   thief: [0x1f2937, 0xfacc15, 0xf59e0b], thiefNight: [0x1f2937, 0x64748b, 0xf59e0b], cleaner: [0x0ea5e9, 0xe0f2fe, 0x1e3a8a],
   poop: [0x78350f, 0xa16207, 0xfef3c7], logistics: [0xf97316, 0x1f2937, 0xfde047], foreman: [0xfacc15, 0x1f2937, 0xf97316],
   forklift: [0xf59e0b, 0x1e293b, 0x94a3b8], execSuit: [0x111827, 0x374151, 0xe5e7eb],

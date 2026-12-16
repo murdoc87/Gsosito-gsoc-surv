@@ -2,9 +2,9 @@
 // Jefes: Tolcrap; final del nivel (cofre y puerta de salida). El Operador Corrupto está en
 // corruptOperator.js y el jefe final (Inspector de EULEN), en inspector.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=219';
-import { AudioSys } from '../../audio.js?v=219';
-import { getWorldEntityDepth, getEnemyDepth, getDpr, getBossHpScale } from '../../utils.js?v=219';
+import Phaser from '../../phaser.js?v=224';
+import { AudioSys } from '../../audio.js?v=224';
+import { getWorldEntityDepth, getEnemyDepth, getDpr, getBossHpScale } from '../../utils.js?v=224';
 
 // Giro del Tolcrap entre sus 4 vistas (lateral derecha/izquierda, frente y espaldas).
 //   duration      segundos del giro en el MISMO eje (izquierda <-> derecha, arriba <-> abajo): se
@@ -402,7 +402,8 @@ export const BossMethods = {
   fireTolcrapSaw(boss) {
     if (!boss || !boss.active || !this.player || !this.player.active) return;
     const eData = boss.getData('enemy');
-    const sawDmg = Math.max(12, Math.round((eData?.damage || 30) * 0.65));
+    // ×0,55 (16/12/2026; antes 0,65): sin mejoras, Tolcrap era el muro del turno de día.
+    const sawDmg = Math.max(12, Math.round((eData?.damage || 30) * 0.55));
     const speed = 245;
     const count = Math.max(4, eData.ringCount || 12);
     const spread = (Math.PI * 2) / count;
@@ -413,7 +414,8 @@ export const BossMethods = {
       this.spawnEnemyProjectile(boss.x + Math.cos(angle) * 24, boss.y + Math.sin(angle) * 24, 'tolcrap_saw', angle, speed, sawDmg, 3400, {
         depth: getEnemyDepth(boss, true) + 2,
         bodyCircle: [9, 2, 2],
-        angularVelocity: 580
+        angularVelocity: 580,
+        source: 'Sierras de Tolcrap'
       });
     }
     AudioSys.sawShoot();
@@ -425,7 +427,8 @@ export const BossMethods = {
     if (!boss || !boss.active || !this.player || !this.player.active) return;
     const eData = boss.getData('enemy');
     const G = eData.giant;
-    const giantDmg = Math.max(20, Math.round((eData?.damage || 32) * 1.05));
+    // ×0,85 (16/12/2026; antes 1,05: una sola quitaba un tercio de la vida sin mejoras).
+    const giantDmg = Math.max(20, Math.round((eData?.damage || 32) * 0.85));
     const sx = boss.x;
     const sy = boss.y;
     const vx = this.player.body?.velocity.x || 0;
@@ -443,6 +446,7 @@ export const BossMethods = {
       scale: G.scale,
       tint: 0xfca5a5,
       bodyCircle: [10, 1, 1],
+      source: 'Sierras de Tolcrap',
       angularVelocity: 420
     });
     AudioSys.sawShoot();

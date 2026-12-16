@@ -32,10 +32,10 @@ html, body {
   touch-action: none;
 }
 
+/* Sin forzar ancho y alto al 100 %: Phaser (Scale.FIT, js/game.js) le da su tamaño en proporción. Antes se
+   estiraba y en móviles alargados todo salía achatado. */
 #game-container canvas {
   display: block;
-  width: 100% !important;
-  height: 100% !important;
   touch-action: none;
 }
 
@@ -1735,8 +1735,11 @@ body.shop-modal-open #top-right-controls {
   text-align: center;
   pointer-events: none;
 }
+/* Hueco para la tecla en la esquina: la descripción no pasa por debajo (16/12/2026: tapaba el final del texto). */
+#levelup-screen .thermal-desc { padding-right: 24px; }
 @media (hover: none), (pointer: coarse) {
   #levelup-screen .thermal-key { display: none; }
+  #levelup-screen .thermal-desc { padding-right: 0; }
 }
 
 #levelup-screen .thermal-option:hover,

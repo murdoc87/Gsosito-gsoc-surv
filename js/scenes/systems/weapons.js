@@ -2,11 +2,11 @@
 // Armas del jugador: pool de proyectiles, bucle de disparo y utilidades compartidas (bomba, drones).
 // El comportamiento de cada arma está en su ficha: js/weapons/*.js (registro en js/weapons/index.js).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { ZDRINK } from '../../data/powerups.js?v=219';
-import { getParteMult } from '../../data/inspector.js?v=219';
-import { getWorldEntityDepth } from '../../utils.js?v=219';
-import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { ZDRINK } from '../../data/powerups.js?v=224';
+import { getParteMult } from '../../data/inspector.js?v=224';
+import { getWorldEntityDepth } from '../../utils.js?v=224';
+import { WEAPONS, isWeaponOwned } from '../../weapons/index.js?v=224';
 
 // Velocidad del empujón (px/s, 0,2 s) por nivel de Placaje (huesos de los esqueletos).
 const PROJ_KNOCK_SPEED = [0, 200, 350];

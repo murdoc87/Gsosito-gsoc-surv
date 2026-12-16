@@ -8,7 +8,7 @@
 // (eagle, eagle.png). También aparece el personal de limpieza (deja un rastro de agua que
 // ralentiza). El resto de enemigos, de momento, son los del día. Las explicaciones de cada campo están en js/data/shifts/index.js.
 
-import { buildVsWaves } from './vsTemplate.js?v=219';
+import { buildVsWaves } from './vsTemplate.js?v=224';
 
 export const AFTERNOON_SHIFT = {
   // Mapa del turno: 'city' (ciudad, data/floor.js) o 'factory' (nave logística, data/factory.js).
@@ -45,7 +45,7 @@ export const AFTERNOON_SHIFT = {
     { at: 180,  type: 'horde', id: 'first' },
     { at: 300,  type: 'miniBoss', boss: 'cleanerTech' },
     { at: 450,  type: 'horde', id: 'second' },
-    { at: 600,  type: 'miniBoss', boss: 'owlenTech' },
+    { at: 600,  type: 'miniBoss', boss: 'owlenTech', wallRing: true }, // wallRing: le acompaña el cerco de vallas de obra (una vez por turno, como el muro de flores de VS)
     { at: 750,  type: 'horde', id: 'third' },
     // Final del turno: el Jefe Supremo a los 15:00...
     { at: 900,  type: 'finalBoss', boss: 'maintenance' },

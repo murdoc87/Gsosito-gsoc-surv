@@ -3,10 +3,10 @@
 // Vampire Survivors (16/12/2026), salen un rato (CYCLE.on s, más con «Batería de dron» y la pasiva
 // Convenio colectivo) y se recogen a recargar (CYCLE.off s).
 // Evolución: Enjambre Autónomo (Drones MAX + Imán): ya no se recogen nunca y cada dron dispara láseres.
-import Phaser from '../phaser.js?v=219';
-import { AudioSys } from '../audio.js?v=219';
-import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=219';
-import { getWeaponDamageMult } from './damage.js?v=219';
+import Phaser from '../phaser.js?v=224';
+import { AudioSys } from '../audio.js?v=224';
+import { getWorldEntityDepth, setDepthIfChanged } from '../utils.js?v=224';
+import { getWeaponDamageMult } from './damage.js?v=224';
 
 const ICON = '🤖';
 

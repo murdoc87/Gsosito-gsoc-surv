@@ -391,19 +391,18 @@ export const ENEMY_IMAGE_SPRITES = {
     radius: 28,
     bodyOffset: [22, 27]
   },
-  // Murciélago provisional: el buitre (buitre.png) morado y pequeño.
+  // Murciélago (16/12/2026): dibujo propio img/Enemies/bat.png, 60x30 = 2 fotogramas de 30x30 (alas arriba y
+  // abajo). Antes era el buitre recoloreado de morado.
   bat: {
     sheetKey: 'bat_sheet',
-    path: 'img/Enemies/buitre.png',
-    recolor: { hue: 250, sat: 1.6, light: 0.9 },
-    frameRects: [[0, 0, 45, 45], [45, 0, 45, 45]],
-    outline: 'rgba(196, 181, 253, 0.9)',
+    path: 'img/Enemies/bat.png',
+    frameRects: [[0, 0, 30, 30], [30, 0, 30, 30]],
     frames: 2,
     frameRate: 12,
-    scale: 0.6,
+    scale: 1.2,
     facingLeftByDefault: false,
-    radius: 12,
-    bodyOffset: [10, 12]
+    radius: 8,
+    bodyOffset: [7, 7]
   },
   // Rata gris gorda: la rata gris (rat_1.png) más clara y azulada, y más grande.
   ratGray: {

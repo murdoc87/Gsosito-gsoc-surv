@@ -6,10 +6,10 @@
 // El ataque en curso vive en eData.goldenAct = { type, t, step, aim }. Mientras dura, su movimiento lo
 // lleva moveGoldenEnemy (desde updateEnemies, enemies.js). Aturdirlo cancela el ataque.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=219';
-import { AudioSys } from '../../audio.js?v=219';
-import { GOLDEN_FAMILY, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=219';
-import { getWorldEntityDepth } from '../../utils.js?v=219';
+import Phaser from '../../phaser.js?v=224';
+import { AudioSys } from '../../audio.js?v=224';
+import { GOLDEN_FAMILY, GOLDEN_ATTACKS } from '../../data/goldenEnemies.js?v=224';
+import { getWorldEntityDepth } from '../../utils.js?v=224';
 
 const TAU = Math.PI * 2;
 const GOLD = 0xfacc15;
@@ -18,6 +18,39 @@ const rand = ([a, b]) => Phaser.Math.FloatBetween(a, b);
 const randInt = ([a, b]) => Phaser.Math.Between(a, b);
 
 export const GoldenMethods = {
+  // Brillo, estela y chispas de las estrellas doradas (proyectiles con sparkle). Cada frame, desde update.
+  drawGoldenStarFx(dt) {
+    const g = this._goldStarGfx || (this._goldStarGfx = this.add.graphics().setDepth(AIR_DEPTH - 1));
+    g.clear();
+    const list = this.enemyProjectiles?.getChildren();
+    if (!list || !list.length) return;
+    const v = this.cameras.main.worldView;
+    const now = this.time.now / 1000;
+    this._goldSparkT = (this._goldSparkT || 0) - dt;
+    const spark = this._goldSparkT <= 0;
+    if (spark) this._goldSparkT = 0.08;
+    let sparks = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p.active || !p.body) continue;
+      const d = p.getData('enemyProj');
+      if (!d || !d.sparkle || !v.contains(p.x, p.y)) continue;
+      const vx = p.body.velocity.x;
+      const vy = p.body.velocity.y;
+      const k = 0.75 + 0.25 * Math.sin(now * 12 + i);
+      g.lineStyle(7, 0xfacc15, 0.16);
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - vx * 0.12, p.y - vy * 0.12); g.strokePath();
+      g.lineStyle(3, 0xfef08a, 0.4);
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - vx * 0.06, p.y - vy * 0.06); g.strokePath();
+      g.fillStyle(0xfacc15, 0.22 * k);
+      g.fillCircle(p.x, p.y, 13 * k);
+      if (spark && sparks < 30) {
+        sparks++;
+        this.burstPixels?.(p.x, p.y, [0xfde047, 0xffffff, 0xf59e0b], { speed: [10, 40], up: -20, life: [0.25, 0.45], size: [1, 2] }, 1);
+      }
+    }
+  },
+
   goldenFamily(eData) {
     return GOLDEN_FAMILY[eData.type] || 'rain';
   },
@@ -86,7 +119,7 @@ export const GoldenMethods = {
           const d = i === 0 ? 0 : rand(c.spread);
           const x = this.player.x + Math.cos(ang) * d;
           const y = this.player.y + 12 + Math.sin(ang) * d * 0.8;
-          const img = this.add.image(x, y, 'golden_shot').setScale(2).setVisible(false).setDepth(AIR_DEPTH);
+          const img = this.add.image(x, y, 'golden_star').setScale(1.6).setVisible(false).setDepth(AIR_DEPTH);
           this.addShiftTelegraph({ kind: 'circle', x, y, radius: c.radius, warn: c.warn + i * c.stagger, color: GOLD, owner: enemy, damage: dmg, source: src, blink: true, bomb: { img, fall: 0.35, rings: [GOLD, 0xfef08a] } });
         }
         AudioSys.paperThrow();
@@ -105,8 +138,9 @@ export const GoldenMethods = {
         const gapAt = Math.floor(Math.random() * c.coins);
         for (let k = 0; k < c.coins; k++) {
           if ((k - gapAt + c.coins) % c.coins < c.gap) continue;
-          this.spawnEnemyProjectile(enemy.x, enemy.y, 'golden_shot', (k / c.coins) * TAU, c.coinSpeed, coinDmg, 3600, {
-            depth: depth + 2, bodyCircle: [6, 3, 3], angularVelocity: 600
+          // Estrellas doradas con brillo y estela (16/12/2026; antes una moneda pequeña: drawGoldenStarFx).
+          this.spawnEnemyProjectile(enemy.x, enemy.y, 'golden_star', (k / c.coins) * TAU, c.coinSpeed, coinDmg, 3600, {
+            depth: depth + 2, bodyCircle: [7, 4, 4], angularVelocity: 360, sparkle: true
           });
         }
         this.cameras.main.shake(120, 0.006);

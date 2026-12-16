@@ -6,9 +6,9 @@
 // Los ataques "de verdad" (proyectiles, ataques de jefes, dorados, estampidas) siguen siendo golpes
 // (combat.js → damagePlayer, con 0,5 s de invulnerabilidad).
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { getParteMult } from '../../data/inspector.js?v=219';
-import { track } from '../../achievements.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { getParteMult } from '../../data/inspector.js?v=224';
+import { track } from '../../achievements.js?v=224';
 
 // perSecond: × el daño del enemigo más fuerte que te toca (2 sería un golpe entero cada 0,5 s, como antes; 1,5
 //   porque ahora los proyectiles y ataques siguen golpeando mientras te tocan: antes la invulnerabilidad lo paraba todo)

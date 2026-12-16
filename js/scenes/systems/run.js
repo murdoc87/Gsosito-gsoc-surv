@@ -1,20 +1,20 @@
 // @ts-nocheck
 // Ciclo de vida de la partida: empezar, pausar, terminar, volver al menú.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=219';
-import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=219';
-import { checkOrientation } from '../../orientation.js?v=219';
-import { formatTime, getWorldEntityDepth } from '../../utils.js?v=219';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=219';
-import { getShift } from '../../data/shifts/index.js?v=219';
-import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=219';
-import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=219';
-import { clearPunchFists } from '../../weapons/punch.js?v=219';
-import { clearPciFlames } from '../../weapons/pci.js?v=219';
-import { clearTurrets } from '../../weapons/turret.js?v=219';
-import { clearStaticCharge } from '../../weapons/tamper.js?v=219';
-import { clearSkeletons } from '../../weapons/skeletons.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { startScreen, pauseScreen, optionsModal, confirmResetModal, gameoverScreen, removeDomElement } from '../../dom.js?v=224';
+import { loadMeta, saveMeta, refreshMenuChatarraUI, getTotalPurchases, getActiveLevels } from '../../meta.js?v=224';
+import { checkOrientation } from '../../orientation.js?v=224';
+import { formatTime, getWorldEntityDepth } from '../../utils.js?v=224';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../data/levels.js?v=224';
+import { getShift } from '../../data/shifts/index.js?v=224';
+import { submitScore, startRun as startCloudRun } from '../../cloud/cloud.js?v=224';
+import { track, startRun, saveProgress, getSelectedCharacter } from '../../achievements.js?v=224';
+import { clearPunchFists } from '../../weapons/punch.js?v=224';
+import { clearPciFlames } from '../../weapons/pci.js?v=224';
+import { clearTurrets } from '../../weapons/turret.js?v=224';
+import { clearStaticCharge } from '../../weapons/tamper.js?v=224';
+import { clearSkeletons } from '../../weapons/skeletons.js?v=224';
 
 export const RunMethods = {
   handleOrientationPause(isPortrait) {
@@ -458,6 +458,8 @@ export const RunMethods = {
       // Tolcrap (variantes en systems/bosses.js) o un jefe de data/shiftBosses.js.
       if (ev.boss && ev.boss !== 'tolcrap') this.spawnShiftBoss(ev.boss);
       else this.spawnEnemy(true, false, null, null, 1, { tolcrapVariant: ev.variant || 'normal' });
+      // Cerco de vallas de obra mientras luchas con él (una vez por turno: systems/enemies.js → spawnBarrierRing).
+      if (ev.wallRing) this.spawnBarrierRing();
     } else if (ev.type === 'finalBoss') {
       // La tecla I (?debug=1) puede haberlo sacado ya.
       if (this.finalBossSpawned || this.doorCall) return;

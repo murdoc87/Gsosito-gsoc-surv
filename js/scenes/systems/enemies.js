@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Aparición de enemigos, proyectiles enemigos y hordas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES, ELITE } from '../../data/enemies.js?v=219';
-import { HORDES } from '../../data/hordes.js?v=219';
-import Phaser from '../../phaser.js?v=219';
-import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=219';
-import { GOLDEN_HP, GOLDEN_ATTACKS, GOLDEN_TIMING } from '../../data/goldenEnemies.js?v=219';
-import { getShiftToughness } from '../../data/shifts/index.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { pickEnemySpawnConfig, getCurrentWave, ENEMY_IMAGE_SPRITES, ELITE } from '../../data/enemies.js?v=224';
+import { HORDES } from '../../data/hordes.js?v=224';
+import Phaser from '../../phaser.js?v=224';
+import { getEnemyDepth, applyEnemyFacing, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=224';
+import { GOLDEN_HP, GOLDEN_ATTACKS, GOLDEN_TIMING } from '../../data/goldenEnemies.js?v=224';
+import { getShiftToughness } from '../../data/shifts/index.js?v=224';
 
 // Enemigos dorados: de vez en cuando un enemigo normal sale dorado, más duro y con un ataque según
 // su familia (embestida, lluvia de chapas, pisotón o esporas: systems/goldenEnemies.js).
@@ -341,6 +341,8 @@ export const EnemyMethods = {
     d.parte = false;
     d.slow = opts.slow ?? null; // { mult, time }: te ralentiza al golpearte (Despido masivo)
     d.mud = opts.mud ?? null;   // s de mancha de barro al golpearte (caquitas: systems/mud.js)
+    d.source = opts.source ?? null;   // nombre en el informe (p. ej. «Sierras de Tolcrap»); si no, «Proyectiles»
+    d.sparkle = Boolean(opts.sparkle); // estrella dorada con brillo y estela (systems/goldenEnemies.js)
     d.life = lifeMs / 1000;
     return proj;
   },
@@ -387,6 +389,22 @@ export const EnemyMethods = {
         this.spawnHordeGroup(group);
       }
     }
+  },
+
+  // MURO DE BARRERAS (16/12/2026; como el muro de flores de Vampire Survivors): sale UNA vez por turno, con el
+  // segundo mini-jefe (data/shifts → evento miniBoss con wallRing). Un anillo de RING.count barreras alrededor del jugador, justo fuera de la pantalla, que se va cerrando despacio (su velocidad).
+  // Al principio los huecos dejan escapar; cuanto más se cierra, más juntas van. Se rompe a golpes
+  // (vida × tu nivel: data/enemies.js → barrier).
+  spawnBarrierRing(type = 'barrier') {
+    const RING = { count: 40, margin: 40 };
+    const p = this.player;
+    const R = Math.hypot(this.scale.width / 2, this.scale.height / 2) + RING.margin;
+    const off = Math.random() * Math.PI * 2;
+    for (let i = 0; i < RING.count; i++) {
+      const a = off + (i / RING.count) * Math.PI * 2;
+      this.spawnEnemy(false, false, p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, 1, { forceType: type, noGolden: true });
+    }
+    this.showHordeBanner?.('🚧 ¡TE HAN VALLADO! ¡ROMPE EL CERCO! 🚧', '#f59e0b');
   },
 
   // Aparición continua de enemigos (como en Vampire Survivors): cada tramo de oleada del turno

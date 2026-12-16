@@ -9,7 +9,7 @@
 // nubes de esporas), tractores y los ladrones de siempre.
 // Las explicaciones de cada campo están en js/data/shifts/index.js.
 
-import { buildVsWaves } from './vsTemplate.js?v=219';
+import { buildVsWaves } from './vsTemplate.js?v=224';
 
 export const NIGHT_SHIFT = {
   map: 'forest',
@@ -33,7 +33,7 @@ export const NIGHT_SHIFT = {
       fastTank: { deer: 1 },
       heavy: { tractor: 1 },
       heavy2: { jeep: 2, tractor: 1 },
-      swarm: { bat: 1 },
+      swarm: { bat: 2, vulture: 1 }, // avalanchas de murciélagos con algún buitre (16/12/2026)
       wall: { barrier: 1 } // muro de barreras de obra (experimental: VS, muro de flores)
     }
   }),
@@ -48,7 +48,7 @@ export const NIGHT_SHIFT = {
     { at: 180,  type: 'horde', id: 'first' },
     { at: 300,  type: 'miniBoss', boss: 'anaconda' },   // 5:00 (antes 6:00)
     { at: 510,  type: 'horde', id: 'second' },
-    { at: 600,  type: 'miniBoss', boss: 'ciervanGogh' }, // 10:00 (antes 11:00)
+    { at: 600,  type: 'miniBoss', boss: 'ciervanGogh', wallRing: true }, // 10:00 (antes 11:00). // wallRing: le acompaña el cerco de vallas de obra (una vez por turno, como el muro de flores de VS)
     { at: 795,  type: 'horde', id: 'third' },
     { at: 900,  type: 'miniBoss', boss: 'setaMadre' },   // 15:00 (antes 15:15)
     { at: 1035, type: 'horde', id: 'fourth' },

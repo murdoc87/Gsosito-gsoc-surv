@@ -22,6 +22,9 @@
 //   swarm     carne de cañón de las avalanchas             VS esqueletos del min. 11, murciélagos del 28-29 · día gato callejero 40
 //   wall      muro que te rodea (experimental)             VS muro de flores 30 × nivel · barrera de obra 30 × nivel
 //             Si el turno no tiene `wall` en su reparto, en su lugar sale `swarm`.
+//             16/12/2026: en el goteo de las oleadas, el papel `wall` lo hace el `swarm` (antes salían barreras
+//             sueltas, muy lentas, que nunca llegaban a formar muro). El muro de verdad es un anillo que sale una
+//             vez por turno, con el segundo mini-jefe (data/shifts → miniBoss con wallRing).
 //
 // Cada fila: [minuto de VS, { papel: peso }, mínimo de vivos en VS, intervalo en VS (s)]
 export const VS_MAD_FOREST = [
@@ -79,7 +82,7 @@ export function buildVsWaves({ duration, cast, minMult = 0.8, midMinMult = 1, la
   return rows.map(([m, roles, vsMin, vsEvery], i) => {
     const mix = {};
     Object.entries(roles).forEach(([role, w]) => {
-      const types = cast[role] || (role === 'wall' ? cast.swarm : null);
+      const types = role === 'wall' ? cast.swarm : cast[role];
       if (!types) throw new Error(`[oleadas] el reparto no tiene el papel "${role}"`);
       const total = Object.values(types).reduce((s, v) => s + v, 0) || 1;
       Object.entries(types).forEach(([type, tw]) => { mix[type] = (mix[type] || 0) + w * tw / total; });

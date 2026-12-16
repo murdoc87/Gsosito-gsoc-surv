@@ -3,11 +3,11 @@
 // Evolución: Ataque estático (Tamper MAX + Cafeína; antes "Tormenta Eléctrica", mismo id 'tormenta'):
 // al andar te cargas de estática y, al llenarte, ¡DESCARGA!: arcos a los enemigos de alrededor que
 // saltan en cadena. Quieto no se carga (premia moverse). Los rayos del Tamper siguen cayendo.
-import Phaser from '../phaser.js?v=219';
-import { AudioSys } from '../audio.js?v=219';
-import { getWeaponDamageMult } from './damage.js?v=219';
-import { AUTO_AIM } from '../scenes/systems/enemies.js?v=219';
-import { getWorldEntityDepth } from '../utils.js?v=219';
+import Phaser from '../phaser.js?v=224';
+import { AudioSys } from '../audio.js?v=224';
+import { getWeaponDamageMult } from './damage.js?v=224';
+import { AUTO_AIM } from '../scenes/systems/enemies.js?v=224';
+import { getWorldEntityDepth } from '../utils.js?v=224';
 
 const ICON = '🌩️';
 

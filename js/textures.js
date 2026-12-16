@@ -652,6 +652,33 @@ export function buildAllTextures(scene) {
     pxRect(g, 7, 7, 2, 2, '#fef3c7');
   });
 
+  // ESTRELLA DORADA (16/12/2026): lo que disparan los enemigos dorados (systems/goldenEnemies.js), con brillo y
+  // estela. Estrella de 5 puntas de 22x22: contorno oscuro, cuerpo dorado, borde claro y corazón naranja.
+  registerCanvasTexture(scene, 'golden_star', 22, 22, (g) => {
+    const pts = (R, r) => {
+      const out = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        const rad = i % 2 ? r : R;
+        out.push([11 + Math.cos(a) * rad, 11.5 + Math.sin(a) * rad]);
+      }
+      return out;
+    };
+    const fill = (list, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      list.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fill();
+    };
+    fill(pts(11, 4.6), '#1c0f02');   // contorno
+    fill(pts(9.4, 3.8), '#facc15');  // cuerpo
+    fill(pts(5.2, 2.2), '#f97316');  // corazón
+    g.fillStyle = '#fffbeb';          // brillo
+    g.fillRect(9, 4, 2, 3);
+    g.fillRect(5, 9, 2, 1);
+  });
+
   // Icono del HUD para "Protocolo Lázaro": corazón pixel-art con un halo dorado encima
   // (el mismo motivo que el icono de la tienda, que allí se hace con CSS).
   registerCanvasTexture(scene, 'hud_halo_heart', 16, 20, (g) => {

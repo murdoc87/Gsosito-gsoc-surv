@@ -1,18 +1,18 @@
 // @ts-nocheck
 // Daño a enemigos y jugador, botín y recogida de objetos.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=219';
-import { AudioSys } from '../../audio.js?v=219';
-import { getXpValueByTier, ELITE } from '../../data/enemies.js?v=219';
-import { GOLDEN_CHEST } from '../../data/goldenEnemies.js?v=219';
-import { CLOVER_LUCK } from '../../data/breakables.js?v=219';
-import { ZDRINK } from '../../data/powerups.js?v=219';
-import { getParteMult } from '../../data/inspector.js?v=219';
-import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=219';
-import { getReadyEvolutions } from '../../data/evolutions.js?v=219';
-import { track } from '../../achievements.js?v=219';
-import { TOLCRAP_PUSH } from './bosses.js?v=219';
-import { spreadPciFire } from '../../weapons/pci.js?v=219';
+import Phaser from '../../phaser.js?v=224';
+import { AudioSys } from '../../audio.js?v=224';
+import { getXpValueByTier, ELITE } from '../../data/enemies.js?v=224';
+import { GOLDEN_CHEST } from '../../data/goldenEnemies.js?v=224';
+import { CLOVER_LUCK } from '../../data/breakables.js?v=224';
+import { ZDRINK } from '../../data/powerups.js?v=224';
+import { getParteMult } from '../../data/inspector.js?v=224';
+import { getWorldEntityDepth, getReducedDamage, setDepthIfChanged, WORLD_BASE_DEPTH } from '../../utils.js?v=224';
+import { getReadyEvolutions } from '../../data/evolutions.js?v=224';
+import { track } from '../../achievements.js?v=224';
+import { TOLCRAP_PUSH } from './bosses.js?v=224';
+import { spreadPciFire } from '../../weapons/pci.js?v=224';
 
 // Pila de XP: cada GEM_MERGE_INTERVAL segundos,
 //  · si hay al menos GEM_MERGE_MIN gemas de XP fuera de la pantalla (con margen), se juntan en una
@@ -474,7 +474,7 @@ export const CombatMethods = {
     // De dónde venía (para el contragolpe del Sexto Sentido): hacia atrás en su trayectoria.
     const from = saw.body ? { x: saw.x - saw.body.velocity.x, y: saw.y - saw.body.velocity.y } : null;
     this.releaseProjectile(saw);
-    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes de Chicote' : 'Proyectiles', from });
+    const hit = this.damagePlayer(pData.damage || 18, { shakeIntensity: 0.012, source: pData.parte ? 'Partes de Chicote' : (pData.source || 'Proyectiles'), from });
     // Hojas del Inspector: además del daño, te ponen un parte.
     if (hit && pData.parte && this.gameState === 'PLAYING') this.applyRandomParte(st);
     // Cartas del Despido masivo: además, te dejan muy lento un rato.

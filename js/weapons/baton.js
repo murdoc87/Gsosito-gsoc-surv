@@ -7,9 +7,9 @@
 // parry cada 6 s que apenas se veía): cada porrazo lanza una ONDA DE CHOQUE dorada por cada arco que
 // atraviesa a todos los enemigos a su paso, y cada porrazo que acierta te cura 1 PS (como mucho 1 por
 // segundo). Además, la porra llega más lejos.
-import { AudioSys } from '../audio.js?v=219';
-import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=219';
-import { getWeaponDamageMult } from './damage.js?v=219';
+import { AudioSys } from '../audio.js?v=224';
+import { getWorldEntityDepth, pixelIconHtml } from '../utils.js?v=224';
+import { getWeaponDamageMult } from './damage.js?v=224';
 
 // No hay emoji de porra: icono propio en pixel art (16x16). En el HUD se usa la imagen (iconImage)
 // y en los textos HTML, la misma imagen como <img>.

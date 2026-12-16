@@ -3,16 +3,16 @@
 // La lógica (estadísticas, comprobación, recompensas y guardado) está en js/achievements.js
 // y la lista editable, en data/achievements.js.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { AudioSys } from '../../audio.js?v=219';
-import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=219';
-import { CHARACTERS, LOCKED_PORTRAIT, CHARACTER_SHEET, getCharacterStatBars, getCharacterTraits } from '../../data/characters.js?v=219';
+import { AudioSys } from '../../audio.js?v=224';
+import { ACHIEVEMENT_CATEGORIES } from '../../data/achievements.js?v=224';
+import { CHARACTERS, LOCKED_PORTRAIT, CHARACTER_SHEET, getCharacterStatBars, getCharacterTraits } from '../../data/characters.js?v=224';
 import {
   tickRun, track, checkAchievements, saveProgress, getAchievementView, describeReward, isAchievementsEnabled,
   isCharacterUnlocked, isCharacterAvailable, hireCharacter, getSelectedCharacter, selectCharacter,
   isAchievementUnlocked, claimAchievement, claimAllAchievements, getClaimableAchievements, refreshAchievementBadge
-} from '../../achievements.js?v=219';
-import { loadMeta } from '../../meta.js?v=219';
-import { isWeaponOwned, isWeaponMaxed, WEAPON_BY_ID } from '../../weapons/index.js?v=219';
+} from '../../achievements.js?v=224';
+import { loadMeta } from '../../meta.js?v=224';
+import { isWeaponOwned, isWeaponMaxed, WEAPON_BY_ID } from '../../weapons/index.js?v=224';
 
 // 3.000 en vez de 3000 (toLocaleString('es-ES') no pone el punto en números de 4 cifras).
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');

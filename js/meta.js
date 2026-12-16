@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Progreso permanente (chatarra y mejoras compradas) guardado en localStorage.
 
-import { SHOP_UPGRADES } from './data/shop.js?v=219';
-import { notifyLocalSaved } from './cloud/cloud.js?v=219';
+import { SHOP_UPGRADES } from './data/shop.js?v=224';
+import { notifyLocalSaved } from './cloud/cloud.js?v=224';
 
 export const META_STORAGE_KEY = 'gsosito_survivor_meta_v1';
 

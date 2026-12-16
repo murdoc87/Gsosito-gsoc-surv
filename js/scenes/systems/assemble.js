@@ -9,11 +9,11 @@
 //   Los esqueletos van a la lista de "Alzar caídos" (_raisedSkeletons, systems/raiseDead.js), que los
 //   mueve y los hace pelear con el código del arma (weapons/skeletons.js). Van marcados `assembled`.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import { CHARACTERS } from '../../data/characters.js?v=219';
-import { getSelectedCharacter } from '../../achievements.js?v=219';
-import { AudioSys } from '../../audio.js?v=219';
-import { getWorldEntityDepth } from '../../utils.js?v=219';
-import { createSkeleton } from '../../weapons/skeletons.js?v=219';
+import { CHARACTERS } from '../../data/characters.js?v=224';
+import { getSelectedCharacter } from '../../achievements.js?v=224';
+import { AudioSys } from '../../audio.js?v=224';
+import { getWorldEntityDepth } from '../../utils.js?v=224';
+import { createSkeleton } from '../../weapons/skeletons.js?v=224';
 
 const ASSEMBLE_TINT = 0xc4b5fd;   // lila
 const ASSEMBLE_SMOKE = 0x7c3aed;  // humo morado

@@ -1,17 +1,17 @@
 // @ts-nocheck
 // XP, subidas de nivel, ticket térmico y modal de evolución de armas.
 // Métodos de SurvivorScene: se añaden a su prototipo en scenes/SurvivorScene.js.
-import Phaser from '../../phaser.js?v=219';
-import { AudioSys } from '../../audio.js?v=219';
-import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES, TICKET_BOMB, TICKET_BOMB_CHANCE } from '../../data/upgrades.js?v=219';
-import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=219';
-import { WEAPON_BY_ID } from '../../weapons/index.js?v=219';
-import { describeGrowth } from '../../data/characters.js?v=219';
-import { MAX_DAMAGE_REDUCTION } from '../../data/upgrades.js?v=219';
-import { track } from '../../achievements.js?v=219';
-import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=219';
-import { checkOrientation } from '../../orientation.js?v=219';
-import { formatTime } from '../../utils.js?v=219';
+import Phaser from '../../phaser.js?v=224';
+import { AudioSys } from '../../audio.js?v=224';
+import { getUpgradeTagLabel, isUpgradeAvailable, applyUpgradePick, syncSlotOrder, countOwnedWeapons, countOwnedPassives, getPassiveSlotInfo, MAX_WEAPON_SLOTS, MAX_PASSIVE_SLOTS, UPGRADES, FALLBACK_UPGRADES, TICKET_BOMB, TICKET_BOMB_CHANCE } from '../../data/upgrades.js?v=224';
+import { getReadyEvolutions, applyEvolution, getEvolutionHints } from '../../data/evolutions.js?v=224';
+import { WEAPON_BY_ID } from '../../weapons/index.js?v=224';
+import { describeGrowth } from '../../data/characters.js?v=224';
+import { MAX_DAMAGE_REDUCTION } from '../../data/upgrades.js?v=224';
+import { track } from '../../achievements.js?v=224';
+import { levelupScreen, cardsContainer, removeDomElement } from '../../dom.js?v=224';
+import { checkOrientation } from '../../orientation.js?v=224';
+import { formatTime } from '../../utils.js?v=224';
 
 // CURVA DE NIVEL: XP que pide el nivel `level` para pasar al siguiente.
 // Igual que antes hasta el nivel 13 (las primeras subidas, rápidas) y luego crece más deprisa, pero

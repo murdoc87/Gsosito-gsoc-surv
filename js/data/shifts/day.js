@@ -2,7 +2,7 @@
 // GUION DEL TURNO DE DÍA (06:00 – 14:00)
 // Qué pasa y cuándo en este turno. Las explicaciones de cada campo están en js/data/shifts/index.js.
 
-import { buildVsWaves } from './vsTemplate.js?v=219';
+import { buildVsWaves } from './vsTemplate.js?v=224';
 
 export const DAY_SHIFT = {
   // Mapa del turno: la ciudad (data/floor.js).
@@ -36,7 +36,7 @@ export const DAY_SHIFT = {
     { at: 300,  type: 'miniBoss', boss: 'tolcrap', variant: 'normal' },
     // 2º mini-jefe: Rabito (data/shiftBosses.js). Llega cuando suelen estar listas las evoluciones
     // (su cofre las entrega).
-    { at: 480,  type: 'miniBoss', boss: 'rabito' }, // 8:00 (antes 8:30)
+    { at: 480,  type: 'miniBoss', boss: 'rabito', wallRing: true }, // 8:00 (antes 8:30). // wallRing: le acompaña el cerco de vallas de obra (una vez por turno, como el muro de flores de VS)
     { at: 570,  type: 'horde', id: 'second' },
     { at: 720,  type: 'finalBoss', boss: 'inspector' },
     // Si a los 15:00 Chicote (jefe final) sigue vivo (3 min después de aparecer), horda mortal.
